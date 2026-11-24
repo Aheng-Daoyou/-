@@ -1,0 +1,125 @@
+[
+  {
+    "id": "class_squire",
+    "name": "见习剑士",
+    "englishName": "Squire",
+    "tier": 1,
+    "parentClassId": null,
+    "role": "稳健前排、破甲与反击",
+    "description": "以盾剑与反击架势稳守战线的边境新人剑士，擅长看穿敌方重击意图并反手破防。",
+    "skillIds": [
+      "skill_diagonal_slash",
+      "skill_shield_breaker",
+      "skill_counter_stance",
+      "skill_acid_blade"
+    ],
+    "levelGrowth": [
+      { "level": 1, "expRequired": 0, "maxHp": 105, "maxEther": 16, "atk": 15, "matk": 6, "def": 10, "spd": 9 },
+      { "level": 2, "expRequired": 60, "maxHp": 125, "maxEther": 18, "atk": 18, "matk": 7, "def": 12, "spd": 10 },
+      { "level": 3, "expRequired": 150, "maxHp": 148, "maxEther": 20, "atk": 21, "matk": 8, "def": 14, "spd": 11 },
+      { "level": 4, "expRequired": 280, "maxHp": 174, "maxEther": 22, "atk": 25, "matk": 9, "def": 17, "spd": 11 },
+      { "level": 5, "expRequired": 460, "maxHp": 204, "maxEther": 25, "atk": 29, "matk": 10, "def": 20, "spd": 12 },
+      { "level": 6, "expRequired": 700, "maxHp": 238, "maxEther": 28, "atk": 34, "matk": 11, "def": 23, "spd": 13 }
+    ],
+    "promotionRequirements": null,
+    "promotionBonus": null,
+    "passives": []
+  },
+  {
+    "id": "class_ranger",
+    "name": "林地游侠",
+    "englishName": "Ranger",
+    "tier": 1,
+    "parentClassId": null,
+    "role": "高速先手、陷阱与介质箭",
+    "description": "活跃在青苔林道的斥候弓手，依靠高先攻、酸液介质箭与荆棘领域掌控战场节奏。",
+    "skillIds": [
+      "skill_gale_volley",
+      "skill_gap_snipe",
+      "skill_acid_arrow",
+      "skill_greythorn_snare"
+    ],
+    "levelGrowth": [
+      { "level": 1, "expRequired": 0, "maxHp": 90, "maxEther": 18, "atk": 16, "matk": 8, "def": 7, "spd": 14 },
+      { "level": 2, "expRequired": 60, "maxHp": 106, "maxEther": 20, "atk": 19, "matk": 9, "def": 9, "spd": 16 },
+      { "level": 3, "expRequired": 150, "maxHp": 125, "maxEther": 23, "atk": 23, "matk": 10, "def": 11, "spd": 18 },
+      { "level": 4, "expRequired": 280, "maxHp": 146, "maxEther": 26, "atk": 27, "matk": 12, "def": 13, "spd": 20 },
+      { "level": 5, "expRequired": 460, "maxHp": 170, "maxEther": 29, "atk": 31, "matk": 13, "def": 15, "spd": 22 },
+      { "level": 6, "expRequired": 700, "maxHp": 198, "maxEther": 32, "atk": 36, "matk": 15, "def": 17, "spd": 24 }
+    ],
+    "promotionRequirements": null,
+    "promotionBonus": null,
+    "passives": []
+  },
+  {
+    "id": "class_arcanist",
+    "name": "星素学徒",
+    "englishName": "Arcanist",
+    "tier": 1,
+    "parentClassId": null,
+    "role": "咏唱爆发与战场护盾",
+    "description": "专研地脉共鸣与星素护壁的年轻术士，通过咏唱地脉聚能轰碎重甲与钻地怪。",
+    "skillIds": [
+      "skill_ether_bolt",
+      "skill_leyline_converge",
+      "skill_starlight_aegis",
+      "skill_starmoss_infusion"
+    ],
+    "levelGrowth": [
+      { "level": 1, "expRequired": 0, "maxHp": 82, "maxEther": 26, "atk": 8, "matk": 17, "def": 6, "spd": 10 },
+      { "level": 2, "expRequired": 60, "maxHp": 96, "maxEther": 30, "atk": 9, "matk": 21, "def": 7, "spd": 11 },
+      { "level": 3, "expRequired": 150, "maxHp": 112, "maxEther": 34, "atk": 10, "matk": 25, "def": 9, "spd": 12 },
+      { "level": 4, "expRequired": 280, "maxHp": 130, "maxEther": 39, "atk": 11, "matk": 30, "def": 11, "spd": 13 },
+      { "level": 5, "expRequired": 460, "maxHp": 152, "maxEther": 44, "atk": 12, "matk": 35, "def": 13, "spd": 14 },
+      { "level": 6, "expRequired": 700, "maxHp": 176, "maxEther": 50, "atk": 13, "matk": 41, "def": 15, "spd": 15 }
+    ],
+    "promotionRequirements": null,
+    "promotionBonus": null,
+    "passives": []
+  },
+  {
+    "id": "class_vanguard_knight",
+    "name": "重装破阵骑士",
+    "englishName": "Vanguard Knight",
+    "tier": 2,
+    "parentClassId": "class_squire",
+    "role": "反击联动破甲、前排铁壁",
+    "description": "见习剑士通过星环公会与铁砧工艺双重试炼后的进阶职业，可将反击直接化为震荡破甲。",
+    "skillIds": [
+      "skill_diagonal_slash",
+      "skill_shield_breaker",
+      "skill_counter_stance",
+      "skill_acid_blade",
+      "skill_ironwall_charge"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_ancient_forge_shard", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 35,
+      "maxEther": 4,
+      "atk": 5,
+      "matk": 0,
+      "def": 6,
+      "spd": 1
+    },
+    "passives": [
+      {
+        "id": "passive_concussive_counter",
+        "name": "震荡还击",
+        "trigger": "ON_COUNTER_SUCCESS",
+        "armorBreakBonus": 1,
+        "description": "每次成功触发 [反击] 时，自动对攻击者额外施加 1 层 [破甲]。"
+      }
+    ]
+  }
+]

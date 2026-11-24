@@ -1,0 +1,125 @@
+[
+  {
+    "id": "quest_moss_jackal_cull",
+    "name": "青苔林道：豺狼清剿",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_moss_trail",
+    "category": "ECOLOGY_CULL",
+    "repeatable": true,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "灰鬃豺狼近日在碎石浅滩一带愈发活跃。星环公会委托你带回 3 枚灰豺利齿作为清剿凭证。",
+    "objectives": [
+      {
+        "type": "DELIVER_MATERIAL",
+        "materialId": "mat_grey_jackal_fang",
+        "qty": 3
+      }
+    ],
+    "rewards": {
+      "copper": 110,
+      "exp": 45,
+      "reputation": 40
+    }
+  },
+  {
+    "id": "quest_clear_moss_road",
+    "name": "紧急委托：疏通伐木商路",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_moss_trail",
+    "category": "ROAD_CLEARANCE",
+    "repeatable": true,
+    "initialStatus": "LOCKED",
+    "triggerCondition": {
+      "type": "EDGE_DISRUPTED",
+      "edgeId": "edge_greythorn_moss_camp"
+    },
+    "description": "青苔林道掠食者失衡导致伐木营地商路受阻！立刻击杀 4 只灰鬃豺狼以恢复商队通行。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_grey_jackal",
+        "count": 4
+      }
+    ],
+    "rewards": {
+      "copper": 160,
+      "exp": 70,
+      "reputation": 60
+    }
+  },
+  {
+    "id": "quest_thorn_stag_hunt",
+    "name": "精英讨伐：枯树洞穴的古鹿",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_moss_trail",
+    "category": "ELITE_HUNT",
+    "repeatable": false,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "枯树洞穴深处的「棘角古鹿」正不断吸聚星素引发林道异动。击败它并向公会汇报生态数据。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_thorn_stag",
+        "count": 1
+      }
+    ],
+    "rewards": {
+      "copper": 220,
+      "exp": 110,
+      "reputation": 70
+    }
+  },
+  {
+    "id": "quest_ancient_forge_recovery",
+    "name": "铁砧委托：回收古代锻炉残片",
+    "factionId": "faction_anvil_hearth",
+    "regionId": "region_red_iron_gorge",
+    "category": "FACTION_SPECIAL",
+    "repeatable": false,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "霍尔格匠师听说赤铁矿谷的崩塌竖井中仍埋着星辉王朝的铭文锻炉残片，愿以重酬换取 1 块样本以研究双槽附魔。",
+    "objectives": [
+      {
+        "type": "DELIVER_MATERIAL",
+        "materialId": "mat_ancient_forge_shard",
+        "qty": 1
+      }
+    ],
+    "rewards": {
+      "copper": 360,
+      "exp": 130,
+      "reputation": 100
+    }
+  },
+  {
+    "id": "quest_ironclad_bear_bounty",
+    "name": "终局悬赏：讨伐铁甲岩熊",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_red_iron_gorge",
+    "category": "LORD_BOUNTY",
+    "repeatable": false,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "盘踞崩塌竖井的区域领主「铁甲岩熊」令矿谷商路长期处于高压警戒。讨伐它并呈交 1 枚岩熊晶核，即可获颁重酬与高阶声望。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_ironclad_bear",
+        "count": 1
+      },
+      {
+        "type": "DELIVER_MATERIAL",
+        "materialId": "mat_rock_bear_crystal_core",
+        "qty": 1
+      }
+    ],
+    "rewards": {
+      "copper": 520,
+      "exp": 220,
+      "reputation": 120
+    }
+  }
+]

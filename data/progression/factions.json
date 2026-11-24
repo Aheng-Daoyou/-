@@ -1,0 +1,63 @@
+[
+  {
+    "id": "faction_astral_ring",
+    "name": "星环冒险者公会",
+    "englishName": "Astral Ring Guild",
+    "tone": "务实、重实绩、简明干练",
+    "description": "跨国界生态巡查与讨伐机构，在灰棘堡设有北境前哨分部，负责生态调控委托与二转考核。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "见习", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "青铜", "minPoints": 100, "title": "边疆巡查员" },
+      { "rank": "SILVER", "label": "白银", "minPoints": 300, "title": "银翼讨伐官" }
+    ],
+    "perks": {
+      "silverExtraLootRollChance": 0.1
+    }
+  },
+  {
+    "id": "faction_anvil_hearth",
+    "name": "铁砧与炉火行会",
+    "englishName": "Anvil & Hearth Guild",
+    "tone": "粗粝厚重、崇尚工艺与纯度",
+    "description": "矮人匠师与人类锻造师共治的技术同盟，霍尔格铁匠铺即为其灰棘堡驻点。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "学徒之友", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "炉火协力者", "minPoints": 100, "title": null },
+      { "rank": "SILVER", "label": "信赖", "minPoints": 300, "title": "大炉匠之友" }
+    ],
+    "perks": {
+      "fineAffixBonusChance": 0.12
+    }
+  },
+  {
+    "id": "faction_golden_scales",
+    "name": "金色天平商联",
+    "englishName": "Golden Scales Consortium",
+    "tone": "圆滑精明、恪守契约",
+    "description": "掌控跨区商路与行市情报的商业议会，在灰棘堡经营商行并发布商路与稀缺材料悬赏。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "普通客商", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "契约行商", "minPoints": 100, "title": null },
+      { "rank": "SILVER", "label": "信赖", "minPoints": 300, "title": "天平特使" }
+    ],
+    "perks": {
+      "buyDiscountRatio": 0.1,
+      "sellBonusRatio": 0.1
+    }
+  },
+  {
+    "id": "faction_emerald_vigil",
+    "name": "翡翠守望修会",
+    "englishName": "Emerald Vigil Order",
+    "tone": "沉静克制、古雅学术",
+    "description": "研究地脉平衡与古代星素术式的学者教团，记录魔物异化谱系并收购生态样本。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "外围观察员", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "记录者", "minPoints": 100, "title": null },
+      { "rank": "SILVER", "label": "信赖", "minPoints": 300, "title": "生态观测者" }
+    ],
+    "perks": {
+      "codexProgressMultiplier": 2.0
+    }
+  }
+]

@@ -1,0 +1,62 @@
+[
+  {
+    "id": "edge_greythorn_moss_camp",
+    "fromNodeId": "town_greythorn",
+    "toNodeId": "moss_camp",
+    "regionId": "region_moss_trail",
+    "travelHours": 2,
+    "supplyCost": 1,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_moss_camp_ford",
+    "fromNodeId": "moss_camp",
+    "toNodeId": "moss_ford",
+    "regionId": "region_moss_trail",
+    "travelHours": 2,
+    "supplyCost": 1,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_moss_ford_hollow",
+    "fromNodeId": "moss_ford",
+    "toNodeId": "moss_hollow",
+    "regionId": "region_moss_trail",
+    "travelHours": 2,
+    "supplyCost": 2,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_greythorn_gorge_entrance",
+    "fromNodeId": "town_greythorn",
+    "toNodeId": "gorge_entrance",
+    "regionId": "region_red_iron_gorge",
+    "travelHours": 3,
+    "supplyCost": 2,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_gorge_entrance_vent",
+    "fromNodeId": "gorge_entrance",
+    "toNodeId": "gorge_vent",
+    "regionId": "region_red_iron_gorge",
+    "travelHours": 2,
+    "supplyCost": 2,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_gorge_vent_shaft",
+    "fromNodeId": "gorge_vent",
+    "toNodeId": "gorge_shaft",
+    "regionId": "region_red_iron_gorge",
+    "travelHours": 3,
+    "supplyCost": 3,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  }
+]

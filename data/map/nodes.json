@@ -1,0 +1,157 @@
+[
+  {
+    "id": "town_greythorn",
+    "name": "灰棘堡",
+    "regionId": "region_greythorn",
+    "type": "TOWN",
+    "dangerLevel": 0,
+    "leyDensity": 35,
+    "description": "北境开拓边疆的石堡枢纽，内设星环公会分部、霍尔格铁匠铺、金色天平商行与「断剑与麦酒」酒馆。",
+    "unlockedBy": null,
+    "facilities": ["guild", "blacksmith", "market", "tavern"],
+    "encounterPool": [],
+    "gatherSources": []
+  },
+  {
+    "id": "moss_camp",
+    "name": "伐木营地",
+    "regionId": "region_moss_trail",
+    "type": "TRAIL",
+    "dangerLevel": 1,
+    "leyDensity": 45,
+    "description": "青苔林道入口处的简易木栅营地，常见苔背甲虫与长耳岩兔出没。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_moss_beetle", "weight": 50 },
+      { "monsterId": "mon_rock_hare", "weight": 50 }
+    ],
+    "gatherSources": []
+  },
+  {
+    "id": "moss_ford",
+    "name": "碎石浅滩",
+    "regionId": "region_moss_trail",
+    "type": "GATHER",
+    "dangerLevel": 2,
+    "leyDensity": 58,
+    "description": "溪水冲刷出的砾石浅滩，岩石背阴处生长着渗出星素微光的发光星苔，灰鬃豺狼常在此伏击猎物。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_moss_beetle", "weight": 30 },
+      { "monsterId": "mon_rock_hare", "weight": 25 },
+      { "monsterId": "mon_grey_jackal", "weight": 45 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_glowing_starmoss",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.85,
+        "cycle": "隔日产"
+      }
+    ]
+  },
+  {
+    "id": "moss_hollow",
+    "name": "枯树洞穴",
+    "regionId": "region_moss_trail",
+    "type": "LAIR",
+    "dangerLevel": 3,
+    "leyDensity": 72,
+    "description": "林道深处被巨树根须盘绕的星素泉眼洞穴，精英魔物「棘角古鹿」的栖息地。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_grey_jackal", "weight": 40 },
+      { "monsterId": "mon_thorn_stag", "weight": 60 }
+    ],
+    "gatherSources": []
+  },
+  {
+    "id": "gorge_entrance",
+    "name": "旧矿道口",
+    "regionId": "region_red_iron_gorge",
+    "type": "TRAIL",
+    "dangerLevel": 2,
+    "leyDensity": 55,
+    "description": "废弃的星辉王朝露天采矿场边缘，裸露的岩壁可直接采集赤铁粗矿与矿谷粗盐。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_ore_mole", "weight": 55 },
+      { "monsterId": "mon_red_claw_lizard", "weight": 45 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_raw_red_iron",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.9,
+        "cycle": "日产"
+      },
+      {
+        "materialId": "mat_gorge_coarse_salt",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.8,
+        "cycle": "日产"
+      }
+    ]
+  },
+  {
+    "id": "gorge_vent",
+    "name": "硫磺蒸汽裂隙",
+    "regionId": "region_red_iron_gorge",
+    "type": "GATHER",
+    "dangerLevel": 3,
+    "leyDensity": 78,
+    "description": "地热与星素交汇的炙热峡谷裂隙，高纯纯净星铁砂常在岩缝结晶伴生。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_ore_mole", "weight": 40 },
+      { "monsterId": "mon_red_claw_lizard", "weight": 60 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_raw_red_iron",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.85,
+        "cycle": "日产"
+      },
+      {
+        "materialId": "mat_pure_star_iron_sand",
+        "minQty": 1,
+        "maxQty": 1,
+        "baseChance": 0.4,
+        "cycle": "隔日产"
+      }
+    ]
+  },
+  {
+    "id": "gorge_shaft",
+    "name": "崩塌竖井",
+    "regionId": "region_red_iron_gorge",
+    "type": "LAIR",
+    "dangerLevel": 4,
+    "leyDensity": 90,
+    "description": "古代锻炉坍塌形成的深井矿室，区域领主「铁甲岩熊」盘踞于此，残垣间偶尔可见古代锻炉残片。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_ironclad_bear", "weight": 100 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_ancient_forge_shard",
+        "minQty": 1,
+        "maxQty": 1,
+        "baseChance": 0.25,
+        "cycle": "领主产"
+      }
+    ]
+  }
+]

@@ -1,0 +1,1053 @@
+{
+  "schemaVersion": 1,
+  "generatedBy": "scripts/build-index.ts",
+  "warning": "自动生成文件，请勿手动修改；请运行 npm run build-index 重新生成。",
+  "counts": {
+    "materials": 14,
+    "consumables": 2,
+    "recipes": 9,
+    "monsters": 7
+  },
+  "materials": {
+    "mat_tough_moss_shell": {
+      "id": "mat_tough_moss_shell",
+      "name": "坚韧苔壳",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 16,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_moss_beetle",
+            "monsterName": "苔背甲虫",
+            "niche": "底层/食腐",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_camp",
+              "moss_ford"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_thorn_stag",
+            "monsterName": "棘角古鹿",
+            "niche": "精英/领地主",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_hollow"
+            ],
+            "slot": "B",
+            "minQty": 2,
+            "maxQty": 2,
+            "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
+            "respawnCooldownDays": 5
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_moss_shell_leather",
+            "recipeName": "锻造：苔壳皮甲",
+            "category": "EQUIPMENT",
+            "outputName": "苔壳皮甲",
+            "qtyRequired": 4
+          },
+          {
+            "recipeId": "recipe_craft_hemostatic_salve",
+            "recipeName": "调配：止血草膏",
+            "category": "CONSUMABLE",
+            "outputName": "止血草膏",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_soft_hare_pelt": {
+      "id": "mat_soft_hare_pelt",
+      "name": "柔软兔皮",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 14,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_rock_hare",
+            "monsterName": "长耳岩兔",
+            "niche": "底层/草食",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_camp",
+              "moss_ford"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_rock_hare",
+            "monsterName": "长耳岩兔",
+            "niche": "底层/草食",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_camp",
+              "moss_ford"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 40%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_jackal_sinew_shortbow",
+            "recipeName": "锻造：豺筋短弓",
+            "category": "EQUIPMENT",
+            "outputName": "豺筋短弓",
+            "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_moss_shell_leather",
+            "recipeName": "锻造：苔壳皮甲",
+            "category": "EQUIPMENT",
+            "outputName": "苔壳皮甲",
+            "qtyRequired": 3
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_grey_jackal_fang": {
+      "id": "mat_grey_jackal_fang",
+      "name": "灰豺利齿",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 22,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_grey_jackal",
+            "monsterName": "灰鬃豺狼",
+            "niche": "中层/掠食者",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_ford",
+              "moss_hollow"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_red_iron_longsword",
+            "recipeName": "锻造：赤铁长剑",
+            "category": "EQUIPMENT",
+            "outputName": "赤铁长剑",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [
+          {
+            "questId": "quest_moss_jackal_cull",
+            "questName": "青苔林道：豺狼清剿",
+            "factionId": "faction_astral_ring",
+            "qtyRequired": 3
+          }
+        ],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_raw_red_iron": {
+      "id": "mat_raw_red_iron",
+      "name": "赤铁粗矿",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 20,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ore_mole",
+            "monsterName": "噬矿地鼠",
+            "niche": "底层/食矿",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_red_claw_lizard",
+            "monsterName": "赤爪岩蜥",
+            "niche": "中层/掠食者",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "B",
+            "minQty": 2,
+            "maxQty": 2,
+            "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "gorge_entrance",
+            "nodeName": "旧矿道口",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.9,
+            "cycle": "日产"
+          },
+          {
+            "nodeId": "gorge_vent",
+            "nodeName": "硫磺蒸汽裂隙",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.85,
+            "cycle": "日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_red_iron_longsword",
+            "recipeName": "锻造：赤铁长剑",
+            "category": "EQUIPMENT",
+            "outputName": "赤铁长剑",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_smelt_refined_iron_ingot",
+            "recipeName": "熔炼：精炼铁锭",
+            "category": "SMELTING",
+            "outputName": "精炼铁锭",
+            "qtyRequired": 3
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_gorge_coarse_salt": {
+      "id": "mat_gorge_coarse_salt",
+      "name": "矿谷粗盐",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 18,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ore_mole",
+            "monsterName": "噬矿地鼠",
+            "niche": "底层/食矿",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 45%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "gorge_entrance",
+            "nodeName": "旧矿道口",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.8,
+            "cycle": "日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_moss_shell_leather",
+            "recipeName": "锻造：苔壳皮甲",
+            "category": "EQUIPMENT",
+            "outputName": "苔壳皮甲",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": [
+          "商行刚需特产贸易品"
+        ]
+      }
+    },
+    "mat_lizard_acid_sac": {
+      "id": "mat_lizard_acid_sac",
+      "name": "岩蜥酸囊",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "日产",
+      "basePrice": 52,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_red_claw_lizard",
+            "monsterName": "赤爪岩蜥",
+            "niche": "中层/掠食者",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [],
+        "quests": [],
+        "promotions": [],
+        "skills": [
+          {
+            "skillId": "skill_acid_blade",
+            "skillName": "矿酸涂刃",
+            "classId": "class_squire",
+            "qtyRequired": 1
+          },
+          {
+            "skillId": "skill_acid_arrow",
+            "skillName": "酸液涂箭",
+            "classId": "class_ranger",
+            "qtyRequired": 1
+          }
+        ],
+        "tags": [
+          "武器/技能附魔介质"
+        ]
+      }
+    },
+    "mat_refined_iron_ingot": {
+      "id": "mat_refined_iron_ingot",
+      "name": "精炼铁锭",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "日产",
+      "basePrice": 75,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ironclad_bear",
+            "monsterName": "铁甲岩熊",
+            "niche": "区域领主",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_shaft"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": true,
+          "dailyLimit": 3
+        },
+        "recipes": [
+          {
+            "recipeId": "recipe_smelt_refined_iron_ingot",
+            "recipeName": "熔炼：精炼铁锭",
+            "outputQty": 1,
+            "craftFee": 45
+          }
+        ]
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_red_iron_longsword",
+            "recipeName": "锻造：赤铁长剑",
+            "category": "EQUIPMENT",
+            "outputName": "赤铁长剑",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_jackal_sinew_shortbow",
+            "recipeName": "锻造：豺筋短弓",
+            "category": "EQUIPMENT",
+            "outputName": "豺筋短弓",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_iron_bear_heavy_armor",
+            "recipeName": "锻造：铁熊重甲",
+            "category": "EQUIPMENT",
+            "outputName": "铁熊重甲",
+            "qtyRequired": 3
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_supple_jackal_sinew": {
+      "id": "mat_supple_jackal_sinew",
+      "name": "柔韧豺筋",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "日产",
+      "basePrice": 58,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_grey_jackal",
+            "monsterName": "灰鬃豺狼",
+            "niche": "中层/掠食者",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_ford",
+              "moss_hollow"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 45%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_jackal_sinew_shortbow",
+            "recipeName": "锻造：豺筋短弓",
+            "category": "EQUIPMENT",
+            "outputName": "豺筋短弓",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_glowing_starmoss": {
+      "id": "mat_glowing_starmoss",
+      "name": "发光星苔",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "隔日产",
+      "basePrice": 64,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_moss_beetle",
+            "monsterName": "苔背甲虫",
+            "niche": "底层/食腐",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_camp",
+              "moss_ford"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 35%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_thorn_stag",
+            "monsterName": "棘角古鹿",
+            "niche": "精英/领地主",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_hollow"
+            ],
+            "slot": "A",
+            "minQty": 2,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 5
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "moss_ford",
+            "nodeName": "碎石浅滩",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.85,
+            "cycle": "隔日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_starmoss_oak_staff",
+            "recipeName": "锻造：星苔橡木杖",
+            "category": "EQUIPMENT",
+            "outputName": "星苔橡木杖",
+            "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_thorn_resonance_amulet",
+            "recipeName": "锻造：棘角共鸣护符",
+            "category": "EQUIPMENT",
+            "outputName": "棘角共鸣护符",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_craft_starmoss_vial",
+            "recipeName": "萃取：星苔微光瓶",
+            "category": "CONSUMABLE",
+            "outputName": "星苔微光瓶",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [
+          {
+            "skillId": "skill_starmoss_infusion",
+            "skillName": "星苔灌注",
+            "classId": "class_arcanist",
+            "qtyRequired": 1
+          }
+        ],
+        "tags": [
+          "武器/技能附魔介质"
+        ]
+      }
+    },
+    "mat_hard_rock_bear_hide": {
+      "id": "mat_hard_rock_bear_hide",
+      "name": "坚硬岩熊皮",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "领主产",
+      "basePrice": 95,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ironclad_bear",
+            "monsterName": "铁甲岩熊",
+            "niche": "区域领主",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_shaft"
+            ],
+            "slot": "A",
+            "minQty": 2,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_iron_bear_heavy_armor",
+            "recipeName": "锻造：铁熊重甲",
+            "category": "EQUIPMENT",
+            "outputName": "铁熊重甲",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_thorn_antler_branch": {
+      "id": "mat_thorn_antler_branch",
+      "name": "棘角枝杈",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "周产/精英",
+      "basePrice": 190,
+      "originRegionId": "region_moss_trail",
+      "originRegionName": "青苔林道",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_thorn_stag",
+            "monsterName": "棘角古鹿",
+            "niche": "精英/领地主",
+            "regionId": "region_moss_trail",
+            "regionName": "青苔林道",
+            "habitatNodeIds": [
+              "moss_hollow"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 25%（保底 4 次必出）",
+            "respawnCooldownDays": 5
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_starmoss_oak_staff",
+            "recipeName": "锻造：星苔橡木杖",
+            "category": "EQUIPMENT",
+            "outputName": "星苔橡木杖",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_thorn_resonance_amulet",
+            "recipeName": "锻造：棘角共鸣护符",
+            "category": "EQUIPMENT",
+            "outputName": "棘角共鸣护符",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_pure_star_iron_sand": {
+      "id": "mat_pure_star_iron_sand",
+      "name": "纯净星铁砂",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "隔日/精英",
+      "basePrice": 210,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ore_mole",
+            "monsterName": "噬矿地鼠",
+            "niche": "底层/食矿",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 15%（保底 7 次必出）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_red_claw_lizard",
+            "monsterName": "赤爪岩蜥",
+            "niche": "中层/掠食者",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_entrance",
+              "gorge_vent"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 18%（保底 6 次必出）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_ironclad_bear",
+            "monsterName": "铁甲岩熊",
+            "niche": "区域领主",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_shaft"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "gorge_vent",
+            "nodeName": "硫磺蒸汽裂隙",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "minQty": 1,
+            "maxQty": 1,
+            "baseChance": 0.4,
+            "cycle": "隔日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_iron_bear_heavy_armor",
+            "recipeName": "锻造：铁熊重甲",
+            "category": "EQUIPMENT",
+            "outputName": "铁熊重甲",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_thorn_resonance_amulet",
+            "recipeName": "锻造：棘角共鸣护符",
+            "category": "EQUIPMENT",
+            "outputName": "棘角共鸣护符",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": [
+          "武器/技能附魔介质"
+        ]
+      }
+    },
+    "mat_rock_bear_crystal_core": {
+      "id": "mat_rock_bear_crystal_core",
+      "name": "岩熊晶核",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "领主产",
+      "basePrice": 320,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ironclad_bear",
+            "monsterName": "铁甲岩熊",
+            "niche": "区域领主",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_shaft"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 35%（保底 3 次必出）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_iron_bear_heavy_armor",
+            "recipeName": "锻造：铁熊重甲",
+            "category": "EQUIPMENT",
+            "outputName": "铁熊重甲",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [
+          {
+            "questId": "quest_ironclad_bear_bounty",
+            "questName": "终局悬赏：讨伐铁甲岩熊",
+            "factionId": "faction_astral_ring",
+            "qtyRequired": 1
+          }
+        ],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_ancient_forge_shard": {
+      "id": "mat_ancient_forge_shard",
+      "name": "古代锻炉残片",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "领主产",
+      "basePrice": 280,
+      "originRegionId": "region_red_iron_gorge",
+      "originRegionName": "赤铁矿谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_ironclad_bear",
+            "monsterName": "铁甲岩熊",
+            "niche": "区域领主",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "habitatNodeIds": [
+              "gorge_shaft"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 30%（保底 3 次必出）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "gorge_shaft",
+            "nodeName": "崩塌竖井",
+            "regionId": "region_red_iron_gorge",
+            "regionName": "赤铁矿谷",
+            "minQty": 1,
+            "maxQty": 1,
+            "baseChance": 0.25,
+            "cycle": "领主产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [],
+        "quests": [
+          {
+            "questId": "quest_ancient_forge_recovery",
+            "questName": "铁砧委托：回收古代锻炉残片",
+            "factionId": "faction_anvil_hearth",
+            "qtyRequired": 1
+          }
+        ],
+        "promotions": [
+          {
+            "classId": "class_vanguard_knight",
+            "className": "重装破阵骑士",
+            "qtyRequired": 1
+          }
+        ],
+        "skills": [],
+        "tags": []
+      }
+    }
+  },
+  "consumables": {
+    "cons_hemostatic_salve": {
+      "id": "cons_hemostatic_salve",
+      "name": "止血草膏",
+      "rarityLabel": "凡品",
+      "basePrice": 30,
+      "sellPrice": 15,
+      "effect": {
+        "type": "HEAL_HP",
+        "amount": 45
+      },
+      "sources": {
+        "shop": {
+          "available": true,
+          "dailyLimit": 5
+        },
+        "recipes": [
+          {
+            "recipeId": "recipe_craft_hemostatic_salve",
+            "recipeName": "调配：止血草膏",
+            "craftFee": 16,
+            "ingredients": [
+              {
+                "materialId": "mat_tough_moss_shell",
+                "materialName": "坚韧苔壳",
+                "qty": 2
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "cons_starmoss_vial": {
+      "id": "cons_starmoss_vial",
+      "name": "星苔微光瓶",
+      "rarityLabel": "精良",
+      "basePrice": 48,
+      "sellPrice": 24,
+      "effect": {
+        "type": "RESTORE_ETHER",
+        "amount": 12
+      },
+      "sources": {
+        "shop": {
+          "available": true,
+          "dailyLimit": 4
+        },
+        "recipes": [
+          {
+            "recipeId": "recipe_craft_starmoss_vial",
+            "recipeName": "萃取：星苔微光瓶",
+            "craftFee": 15,
+            "ingredients": [
+              {
+                "materialId": "mat_glowing_starmoss",
+                "materialName": "发光星苔",
+                "qty": 1
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
+}

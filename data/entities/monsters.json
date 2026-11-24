@@ -1,0 +1,306 @@
+[
+  {
+    "id": "mon_moss_beetle",
+    "name": "苔背甲虫",
+    "niche": "PREY",
+    "nicheLabel": "底层/食腐",
+    "regionId": "region_moss_trail",
+    "habitatNodeIds": ["moss_camp", "moss_ford"],
+    "description": "背甲覆满潮湿星苔的巨型食腐甲虫，惯于蜷缩硬壳抵挡钝击。",
+    "stats": {
+      "hp": 55,
+      "atk": 11,
+      "def": 8,
+      "spd": 6
+    },
+    "initialArmorStacks": 2,
+    "traits": ["HIGH_ARMOR_VULNERABLE_TO_BREAK"],
+    "mechanicSummary": "初始带 2 层护甲，受 [破甲] 后极易破防。",
+    "respawnCooldownDays": 0,
+    "expReward": 18,
+    "copperReward": { "min": 8, "max": 14 },
+    "intentPattern": [
+      { "id": "beetle_ram", "type": "ATTACK", "label": "甲壳冲撞", "damageMultiplier": 1.0 },
+      { "id": "beetle_harden", "type": "BUFF_ARMOR", "label": "蜷壳凝甲", "armorGain": 1 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_tough_moss_shell", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 65,
+        "entries": [
+          { "materialId": "mat_glowing_starmoss", "minQty": 1, "maxQty": 1, "weight": 35 }
+        ]
+      },
+      "slotC": []
+    }
+  },
+  {
+    "id": "mon_rock_hare",
+    "name": "长耳岩兔",
+    "niche": "PREY",
+    "nicheLabel": "底层/草食",
+    "regionId": "region_moss_trail",
+    "habitatNodeIds": ["moss_camp", "moss_ford"],
+    "description": "在碎石浅滩与伐木营地间高速穿梭的草食野兽，受惊或重伤时极善逃遁。",
+    "stats": {
+      "hp": 45,
+      "atk": 9,
+      "def": 4,
+      "spd": 14
+    },
+    "initialArmorStacks": 0,
+    "traits": ["HIGH_SPEED", "FLEE_AT_LOW_HP"],
+    "fleeThresholdHpRatio": 0.3,
+    "mechanicSummary": "高先攻，残血有概率逃跑。",
+    "respawnCooldownDays": 0,
+    "expReward": 16,
+    "copperReward": { "min": 6, "max": 12 },
+    "intentPattern": [
+      { "id": "hare_kick", "type": "ATTACK", "label": "疾蹄蹬击", "damageMultiplier": 0.95 },
+      { "id": "hare_dart", "type": "ATTACK", "label": "碎石跃踢", "damageMultiplier": 1.1 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_soft_hare_pelt", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 60,
+        "entries": [
+          { "materialId": "mat_soft_hare_pelt", "minQty": 1, "maxQty": 1, "weight": 40 }
+        ]
+      },
+      "slotC": []
+    }
+  },
+  {
+    "id": "mon_grey_jackal",
+    "name": "灰鬃豺狼",
+    "niche": "PREDATOR",
+    "nicheLabel": "中层/掠食者",
+    "regionId": "region_moss_trail",
+    "habitatNodeIds": ["moss_ford", "moss_hollow"],
+    "description": "成群游荡在林道深处的灰毛掠食者，猎物稀缺时会南下袭击伐木营地商路。",
+    "stats": {
+      "hp": 85,
+      "atk": 17,
+      "def": 7,
+      "spd": 12
+    },
+    "initialArmorStacks": 0,
+    "traits": ["TARGETS_LOW_DEF", "ROAD_BLOCKADE_DRIVER"],
+    "mechanicSummary": "偏爱攻击低防目标，种群高或底层猎物枯竭时封锁伐木营地商路。",
+    "respawnCooldownDays": 0,
+    "expReward": 32,
+    "copperReward": { "min": 16, "max": 26 },
+    "intentPattern": [
+      { "id": "jackal_bite", "type": "ATTACK", "label": "撕喉扑咬", "damageMultiplier": 1.0 },
+      { "id": "jackal_rend", "type": "HEAVY_ATTACK", "label": "疾袭裂伤", "damageMultiplier": 1.3 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_grey_jackal_fang", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 55,
+        "entries": [
+          { "materialId": "mat_supple_jackal_sinew", "minQty": 1, "maxQty": 1, "weight": 45 }
+        ]
+      },
+      "slotC": []
+    }
+  },
+  {
+    "id": "mon_thorn_stag",
+    "name": "棘角古鹿",
+    "niche": "APEX",
+    "nicheLabel": "精英/领地主",
+    "regionId": "region_moss_trail",
+    "habitatNodeIds": ["moss_hollow"],
+    "description": "盘踞枯树洞穴的星素异化古鹿，枯枝般的双角缠满发光星苔，能引导地脉愈合伤势。",
+    "stats": {
+      "hp": 190,
+      "atk": 24,
+      "def": 12,
+      "spd": 11
+    },
+    "initialArmorStacks": 2,
+    "traits": ["ELITE", "PERIODIC_HEAL_INTERRUPTIBLE"],
+    "mechanicSummary": "每 3 回合蓄力展开星苔微光回复生命，需用 [破甲] 破防打断。",
+    "respawnCooldownDays": 5,
+    "expReward": 85,
+    "copperReward": { "min": 45, "max": 65 },
+    "intentPattern": [
+      { "id": "stag_gore", "type": "ATTACK", "label": "棘角顶刺", "damageMultiplier": 1.05 },
+      { "id": "stag_charge_heal", "type": "CHARGE", "label": "聚拢星苔微光（蓄力回血）", "interruptible": true },
+      { "id": "stag_release_heal", "type": "HEAL", "label": "星苔微光愈合", "healAmount": 42, "armorGain": 1 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_glowing_starmoss", "minQty": 2, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 50,
+        "entries": [
+          { "materialId": "mat_tough_moss_shell", "minQty": 2, "maxQty": 2, "weight": 50 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_thorn_antler_branch",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.25,
+          "pityThreshold": 4
+        }
+      ]
+    }
+  },
+  {
+    "id": "mon_ore_mole",
+    "name": "噬矿地鼠",
+    "niche": "PREY",
+    "nicheLabel": "底层/食矿",
+    "regionId": "region_red_iron_gorge",
+    "habitatNodeIds": ["gorge_entrance", "gorge_vent"],
+    "description": "以啃食赤铁脉和矿谷粗盐为生的掘地兽，受惊时会钻入矿渣规避直击。",
+    "stats": {
+      "hp": 75,
+      "atk": 14,
+      "def": 11,
+      "spd": 8
+    },
+    "initialArmorStacks": 1,
+    "traits": ["BURROW_EVADE_BASIC"],
+    "mechanicSummary": "钻地规避单次普攻，[领域] 或 [附魔] 及法术伤害可有效克制。",
+    "respawnCooldownDays": 0,
+    "expReward": 28,
+    "copperReward": { "min": 14, "max": 22 },
+    "intentPattern": [
+      { "id": "mole_claw", "type": "ATTACK", "label": "矿爪掘击", "damageMultiplier": 1.0 },
+      { "id": "mole_burrow", "type": "BURROW", "label": "钻入矿渣（规避下一次普攻）" }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_raw_red_iron", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 55,
+        "entries": [
+          { "materialId": "mat_gorge_coarse_salt", "minQty": 1, "maxQty": 1, "weight": 45 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_pure_star_iron_sand",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.15,
+          "pityThreshold": 7
+        }
+      ]
+    }
+  },
+  {
+    "id": "mon_red_claw_lizard",
+    "name": "赤爪岩蜥",
+    "niche": "PREDATOR",
+    "nicheLabel": "中层/掠食者",
+    "regionId": "region_red_iron_gorge",
+    "habitatNodeIds": ["gorge_entrance", "gorge_vent"],
+    "description": "潜伏于硫磺蒸汽裂隙的厚鳞岩蜥，咽喉酸囊能喷出腐蚀盔甲的强酸。",
+    "stats": {
+      "hp": 120,
+      "atk": 22,
+      "def": 10,
+      "spd": 10
+    },
+    "initialArmorStacks": 1,
+    "traits": ["CORROSIVE_DEBUFF", "TELEGRAPHED_ACID_SPIT"],
+    "mechanicSummary": "攻击附带腐蚀（降防），蓄力酸液喷吐前有明确意图预告。",
+    "respawnCooldownDays": 0,
+    "expReward": 48,
+    "copperReward": { "min": 26, "max": 38 },
+    "intentPattern": [
+      { "id": "lizard_slash", "type": "ATTACK", "label": "赤爪横扫", "damageMultiplier": 1.0 },
+      { "id": "lizard_charge_acid", "type": "CHARGE", "label": "鼓起酸囊（下回合酸液喷吐）", "interruptible": true },
+      { "id": "lizard_acid_spit", "type": "DEBUFF_ATTACK", "label": "腐蚀酸液喷吐", "damageMultiplier": 1.35, "debuff": "CORRODED" }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_lizard_acid_sac", "minQty": 1, "maxQty": 1 }
+      ],
+      "slotB": {
+        "emptyWeight": 50,
+        "entries": [
+          { "materialId": "mat_raw_red_iron", "minQty": 2, "maxQty": 2, "weight": 50 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_pure_star_iron_sand",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.18,
+          "pityThreshold": 6
+        }
+      ]
+    }
+  },
+  {
+    "id": "mon_ironclad_bear",
+    "name": "铁甲岩熊",
+    "niche": "LORD",
+    "nicheLabel": "区域领主",
+    "regionId": "region_red_iron_gorge",
+    "habitatNodeIds": ["gorge_shaft"],
+    "description": "常年吞食赤铁与星素结晶的巨兽，体表凝结四层厚重赤铁岩甲，是 MVP 阶段的终局讨伐目标。",
+    "stats": {
+      "hp": 340,
+      "atk": 34,
+      "def": 18,
+      "spd": 8
+    },
+    "initialArmorStacks": 4,
+    "traits": ["REGION_LORD", "HEAVY_ROCK_ARMOR", "TELEGRAPHED_SLAM"],
+    "mechanicSummary": "初始 4 层岩甲，蓄力重拍需用 [反击] 或 [破甲] 化解；讨伐后使赤铁矿谷进入 14 日丰饶期。",
+    "respawnCooldownDays": 14,
+    "expReward": 180,
+    "copperReward": { "min": 110, "max": 150 },
+    "intentPattern": [
+      { "id": "bear_swipe", "type": "ATTACK", "label": "铁掌横拍", "damageMultiplier": 1.0 },
+      { "id": "bear_charge_slam", "type": "CHARGE", "label": "高举岩臂（下回合地裂重拍）", "interruptible": true },
+      { "id": "bear_seismic_slam", "type": "HEAVY_ATTACK", "label": "地裂重拍", "damageMultiplier": 1.65 },
+      { "id": "bear_rock_shell", "type": "BUFF_ARMOR", "label": "赤铁凝甲", "armorGain": 2 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_hard_rock_bear_hide", "minQty": 2, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 0,
+        "entries": [
+          { "materialId": "mat_refined_iron_ingot", "minQty": 1, "maxQty": 1, "weight": 50 },
+          { "materialId": "mat_pure_star_iron_sand", "minQty": 1, "maxQty": 1, "weight": 50 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_rock_bear_crystal_core",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.35,
+          "pityThreshold": 3
+        },
+        {
+          "materialId": "mat_ancient_forge_shard",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.3,
+          "pityThreshold": 3
+        }
+      ]
+    }
+  }
+]

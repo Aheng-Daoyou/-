@@ -1,0 +1,60 @@
+[
+  {
+    "id": "region_greythorn",
+    "name": "灰棘堡",
+    "englishName": "Greythorn Keep",
+    "isWilderness": false,
+    "description": "北境赤铁矿脉与林地商路的交汇石堡，城墙爬满耐寒灰棘藤，是冒险者进入荒野前的最后补给站。",
+    "baseLeyDensity": 35,
+    "climateTags": ["fortified", "temperate"],
+    "defaultEcology": null,
+    "monsterNiches": {
+      "prey": [],
+      "predator": [],
+      "apex": [],
+      "lord": []
+    }
+  },
+  {
+    "id": "region_moss_trail",
+    "name": "青苔林道",
+    "englishName": "Moss Trail",
+    "isWilderness": true,
+    "description": "灰棘堡东门外的潮湿林地与浅滩，地脉微光沿溪流渗出，滋养了苔背甲虫、岩兔与灰鬃豺狼。",
+    "baseLeyDensity": 52,
+    "climateTags": ["humid", "temperate", "forest"],
+    "defaultEcology": {
+      "prey": 55,
+      "predator": 48,
+      "apex": 25,
+      "lord": 0
+    },
+    "monsterNiches": {
+      "prey": ["mon_moss_beetle", "mon_rock_hare"],
+      "predator": ["mon_grey_jackal"],
+      "apex": ["mon_thorn_stag"],
+      "lord": []
+    }
+  },
+  {
+    "id": "region_red_iron_gorge",
+    "name": "赤铁矿谷",
+    "englishName": "Red Iron Gorge",
+    "isWilderness": true,
+    "description": "灰棘堡北门外热气蒸腾的赤铁裂谷，蕴藏丰富粗矿与星铁砂，深处崩塌竖井盘踞着区域领主铁甲岩熊。",
+    "baseLeyDensity": 68,
+    "climateTags": ["arid", "sulfuric", "canyon"],
+    "defaultEcology": {
+      "prey": 52,
+      "predator": 50,
+      "apex": 0,
+      "lord": 100
+    },
+    "monsterNiches": {
+      "prey": ["mon_ore_mole"],
+      "predator": ["mon_red_claw_lizard"],
+      "apex": [],
+      "lord": ["mon_ironclad_bear"]
+    }
+  }
+]

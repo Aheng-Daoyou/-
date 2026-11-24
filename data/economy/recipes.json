@@ -1,0 +1,209 @@
+[
+  {
+    "id": "recipe_red_iron_longsword",
+    "name": "锻造：赤铁长剑",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 80,
+    "ingredients": [
+      { "materialId": "mat_refined_iron_ingot", "qty": 2 },
+      { "materialId": "mat_raw_red_iron", "qty": 2 },
+      { "materialId": "mat_grey_jackal_fang", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_red_iron_longsword",
+      "name": "赤铁长剑",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "basePrice": 200,
+      "sellPrice": 100,
+      "stats": { "atk": 14 },
+      "affix": {
+        "id": "affix_extra_armor_break",
+        "description": "使用带 [破甲] 标签的技能时额外削减 1 层护甲。"
+      }
+    }
+  },
+  {
+    "id": "recipe_jackal_sinew_shortbow",
+    "name": "锻造：豺筋短弓",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 80,
+    "ingredients": [
+      { "materialId": "mat_supple_jackal_sinew", "qty": 2 },
+      { "materialId": "mat_soft_hare_pelt", "qty": 3 },
+      { "materialId": "mat_refined_iron_ingot", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_jackal_sinew_shortbow",
+      "name": "豺筋短弓",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_ranger"],
+      "basePrice": 200,
+      "sellPrice": 100,
+      "stats": { "atk": 12, "spd": 4 },
+      "affix": {
+        "id": "affix_opening_crit",
+        "description": "战斗首回合先攻提升，首击暴击率 +25%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_starmoss_oak_staff",
+    "name": "锻造：星苔橡木杖",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 90,
+    "ingredients": [
+      { "materialId": "mat_glowing_starmoss", "qty": 3 },
+      { "materialId": "mat_thorn_antler_branch", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_starmoss_oak_staff",
+      "name": "星苔橡木杖",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_arcanist"],
+      "basePrice": 300,
+      "sellPrice": 150,
+      "stats": { "matk": 15 },
+      "affix": {
+        "id": "affix_chant_shield",
+        "description": "进入 [咏唱] 态时自动获得 15 点临时护盾。"
+      }
+    }
+  },
+  {
+    "id": "recipe_moss_shell_leather",
+    "name": "锻造：苔壳皮甲",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 70,
+    "ingredients": [
+      { "materialId": "mat_tough_moss_shell", "qty": 4 },
+      { "materialId": "mat_soft_hare_pelt", "qty": 3 },
+      { "materialId": "mat_gorge_coarse_salt", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_moss_shell_leather",
+      "name": "苔壳皮甲",
+      "qty": 1,
+      "slot": "ARMOR",
+      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight"],
+      "basePrice": 140,
+      "sellPrice": 70,
+      "stats": { "def": 10, "maxHp": 25 },
+      "affix": {
+        "id": "affix_acid_resist_once",
+        "description": "每场战斗可免疫 1 次赤爪岩蜥的降防腐蚀效果。"
+      }
+    }
+  },
+  {
+    "id": "recipe_iron_bear_heavy_armor",
+    "name": "锻造：铁熊重甲",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 180,
+    "ingredients": [
+      { "materialId": "mat_refined_iron_ingot", "qty": 3 },
+      { "materialId": "mat_hard_rock_bear_hide", "qty": 2 },
+      { "materialId": "mat_pure_star_iron_sand", "qty": 1 },
+      { "materialId": "mat_rock_bear_crystal_core", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_iron_bear_heavy_armor",
+      "name": "铁熊重甲",
+      "qty": 1,
+      "slot": "ARMOR",
+      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "basePrice": 720,
+      "sellPrice": 360,
+      "stats": { "def": 22, "maxHp": 60 },
+      "affix": {
+        "id": "affix_counter_fortify",
+        "description": "处于 [反击] 架势时受到的伤害额外降低 20%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_thorn_resonance_amulet",
+    "name": "锻造：棘角共鸣护符",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 150,
+    "ingredients": [
+      { "materialId": "mat_thorn_antler_branch", "qty": 1 },
+      { "materialId": "mat_glowing_starmoss", "qty": 2 },
+      { "materialId": "mat_pure_star_iron_sand", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_thorn_resonance_amulet",
+      "name": "棘角共鸣护符",
+      "qty": 1,
+      "slot": "ACCESSORY",
+      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight"],
+      "basePrice": 440,
+      "sellPrice": 220,
+      "stats": { "etherRegenPerTurn": 2 },
+      "affix": {
+        "id": "affix_enchant_extend",
+        "description": "星素回复 +2/回合；触发任意 [附魔] 效果时持续时间 +1 回合。"
+      }
+    }
+  },
+  {
+    "id": "recipe_smelt_refined_iron_ingot",
+    "name": "熔炼：精炼铁锭",
+    "category": "SMELTING",
+    "station": "blacksmith",
+    "craftFee": 45,
+    "ingredients": [
+      { "materialId": "mat_raw_red_iron", "qty": 3 }
+    ],
+    "output": {
+      "kind": "MATERIAL",
+      "materialId": "mat_refined_iron_ingot",
+      "qty": 1
+    }
+  },
+  {
+    "id": "recipe_craft_hemostatic_salve",
+    "name": "调配：止血草膏",
+    "category": "CONSUMABLE",
+    "station": "blacksmith",
+    "craftFee": 16,
+    "ingredients": [
+      { "materialId": "mat_tough_moss_shell", "qty": 2 }
+    ],
+    "output": {
+      "kind": "CONSUMABLE",
+      "consumableId": "cons_hemostatic_salve",
+      "qty": 1
+    }
+  },
+  {
+    "id": "recipe_craft_starmoss_vial",
+    "name": "萃取：星苔微光瓶",
+    "category": "CONSUMABLE",
+    "station": "blacksmith",
+    "craftFee": 15,
+    "ingredients": [
+      { "materialId": "mat_glowing_starmoss", "qty": 1 }
+    ],
+    "output": {
+      "kind": "CONSUMABLE",
+      "consumableId": "cons_starmoss_vial",
+      "qty": 1
+    }
+  }
+]

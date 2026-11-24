@@ -1,0 +1,24 @@
+{
+  "shopSellRatio": 0.5,
+  "priceMultiplierMin": 0.65,
+  "priceMultiplierMax": 2.1,
+  "maxDailyPriceChangeRatio": 0.15,
+  "craftSellToBaseIngredientMaxRatio": 0.85,
+  "supplyFactor": {
+    "baselineDensity": 50,
+    "slope": 0.012,
+    "minFactor": 0.7,
+    "maxFactor": 1.8
+  },
+  "blockadeEventMultiplier": 1.3,
+  "tavernRestCopperCost": 15,
+  "shopDailyStock": {
+    "materials": [
+      { "materialId": "mat_refined_iron_ingot", "dailyLimit": 3 }
+    ],
+    "consumables": [
+      { "consumableId": "cons_hemostatic_salve", "dailyLimit": 5 },
+      { "consumableId": "cons_starmoss_vial", "dailyLimit": 4 }
+    ]
+  }
+}

@@ -1,0 +1,30 @@
+{
+  "combatMode": "TURN_BASED_WITH_INTENT_PREVIEW",
+  "armorBreak": {
+    "brokenBonusDamageRatio": 0.35,
+    "brokenDurationTurns": 1,
+    "interruptsEnemyCharge": true
+  },
+  "chant": {
+    "interruptChanceOnHeavyHit": 0.35,
+    "priorityOnRelease": true
+  },
+  "enchant": {
+    "defaultDurationTurns": 3
+  },
+  "domain": {
+    "defaultDurationTurns": 3,
+    "maxActiveDomains": 1
+  },
+  "defeatPenalty": {
+    "rescueFactionId": "faction_astral_ring",
+    "returnNodeId": "town_greythorn",
+    "copperLossRatio": 0.1,
+    "copperLossRounding": "FLOOR",
+    "loseEquipment": false,
+    "loseInventoryMaterials": false,
+    "restoreHpRatio": 0.5,
+    "restoreEtherRatio": 0.5,
+    "summary": "战败后由星环公会救援队拖回灰棘堡，扣除当前持有铜币的 10%（向下取整），绝不丢失任何装备与背包材料。"
+  }
+}

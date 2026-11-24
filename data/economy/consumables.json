@@ -1,0 +1,32 @@
+[
+  {
+    "id": "cons_hemostatic_salve",
+    "name": "止血草膏",
+    "rarity": "COMMON",
+    "rarityLabel": "凡品",
+    "basePrice": 30,
+    "sellPrice": 15,
+    "usableInCombat": true,
+    "usableInExploration": true,
+    "effect": {
+      "type": "HEAL_HP",
+      "amount": 45
+    },
+    "description": "以坚韧苔壳内层浆液调配的便携止血膏，在战斗或野外使用可立刻恢复 45 点生命值。"
+  },
+  {
+    "id": "cons_starmoss_vial",
+    "name": "星苔微光瓶",
+    "rarity": "UNCOMMON",
+    "rarityLabel": "精良",
+    "basePrice": 48,
+    "sellPrice": 24,
+    "usableInCombat": true,
+    "usableInExploration": true,
+    "effect": {
+      "type": "RESTORE_ETHER",
+      "amount": 12
+    },
+    "description": "封存发光星苔萃取液的小玻璃瓶，饮用后可立刻回复 12 点星素，保证持久战与咏唱不断档。"
+  }
+]
