@@ -17,6 +17,7 @@ import {
   type RecipeCategory,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
+import ArtSlot from '../components/ArtSlot.tsx';
 
 const FACILITY_TABS: readonly { readonly id: FacilityId; readonly label: string }[] = [
   { id: 'guild', label: '🏛️ 星环公会' },
@@ -24,6 +25,25 @@ const FACILITY_TABS: readonly { readonly id: FacilityId; readonly label: string 
   { id: 'market', label: '⚖️ 金色天平商行' },
   { id: 'tavern', label: '🍺 断剑与麦酒酒馆' },
 ];
+
+const FACILITY_BANNERS: Record<FacilityId, { readonly title: string; readonly subtitle: string }> = {
+  guild: {
+    title: '星环冒险者公会 · 灰棘分部',
+    subtitle: '悬赏告示板与开拓委托账簿，野外击杀与采集自动登记进度，凭印记领赏。',
+  },
+  blacksmith: {
+    title: '霍尔格铁匠铺 · 锻炉工坊',
+    subtitle: '赤铁炉火日夜不熄，承接边境装备锻造、3:1 矿石熔炼与野外补给调配。',
+  },
+  market: {
+    title: '金色天平商行 · 边境货栈',
+    subtitle: '灰棘堡唯一官许商行，按基准市价收购战利品并供应每日限量补给。',
+  },
+  tavern: {
+    title: '「断剑与麦酒」酒馆 · 炉火厅堂',
+    subtitle: '暖烛与麦芽香交织的避风港，投宿休整可恢复状态并听取北境传闻。',
+  },
+};
 
 const QUEST_STATUS_LABELS: Record<string, { readonly label: string; readonly cls: string }> = {
   LOCKED: { label: '未解锁', cls: '' },
@@ -107,17 +127,27 @@ export default function TownPanel() {
         ))}
       </div>
 
+      {/* 城镇设施抬头插画槽位 */}
+      <ArtSlot
+        variant="facility"
+        artworkKey={activeFacility}
+        alt={FACILITY_BANNERS[activeFacility].title}
+        assetPathHint={`/assets/facilities/${activeFacility}.webp`}
+        overlay={
+          <>
+            <div className="art-banner-title">{FACILITY_BANNERS[activeFacility].title}</div>
+            <div className="art-banner-sub">{FACILITY_BANNERS[activeFacility].subtitle}</div>
+          </>
+        }
+      />
+
       {/* === 1. 星环公会 === */}
       {activeFacility === 'guild' && (
         <div className="card-stack">
-          <div className="muted" style={{ fontSize: 12 }}>
-            星环冒险者公会灰棘分部：接取清剿与悬赏委托，野外击杀与采集会自动追踪进度，完成后在此领取铜币、经验与势力声望。
-          </div>
-
           {questViews.map((q) => {
             const statusMeta = QUEST_STATUS_LABELS[q.status] ?? { label: q.status, cls: '' };
             return (
-              <div key={q.questId} className="item-card">
+              <div key={q.questId} className="item-card quest-card">
                 <div className="item-card-head">
                   <div>
                     <span className="item-card-title">{q.name}</span>{' '}
@@ -167,7 +197,7 @@ export default function TownPanel() {
                   ))}
                 </div>
 
-                <div style={{ fontSize: 12, color: '#f6c96b' }}>
+                <div className="quest-bounty-row">
                   报酬：{q.rewards.copper} 铜币 · {q.rewards.exp} EXP · +{q.rewards.reputation}{' '}
                   {q.factionName}声望
                 </div>
@@ -484,7 +514,7 @@ export default function TownPanel() {
                       <td>{q.rarityLabel}</td>
                       <td className="muted">{q.cycle}</td>
                       <td>{q.basePrice} 铜</td>
-                      <td style={{ color: '#f6c96b' }}>{q.sellPrice} 铜</td>
+                      <td className="text-gold">{q.sellPrice} 铜</td>
                       <td>{player.inventory.materials[q.materialId] ?? 0}</td>
                     </tr>
                   ))}

@@ -5,10 +5,14 @@ import {
   getClassSkills,
   getEffectivePlayerDef,
   getMaterialById,
+  getMonsterById,
   type CombatAction,
+  type FactEvent,
+  type MonsterData,
   type SkillTag,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
+import ArtSlot from '../components/ArtSlot.tsx';
 
 const TAG_LABELS: Record<SkillTag, string> = {
   ARMOR_BREAK: '[破甲]',
@@ -29,6 +33,42 @@ const INTENT_TYPE_LABELS: Record<string, string> = {
   BURROW: '钻地规避',
 };
 
+function getCombatLogClass(event: FactEvent): string {
+  switch (event.type) {
+    case 'ATTACK_EVADED':
+      return 'evade';
+    case 'ARMOR_BROKEN':
+    case 'ENEMY_CHARGE_INTERRUPTED':
+      return 'break';
+    case 'COUNTER_STANCE_ENTERED':
+    case 'COUNTER_TRIGGERED':
+      return 'counter';
+    case 'CHANT_STARTED':
+    case 'CHANT_RELEASED':
+      return 'chant';
+    case 'DOMAIN_ACTIVATED':
+    case 'DOMAIN_REPLACED':
+    case 'DOMAIN_TICK':
+      return 'domain';
+    case 'COMBAT_DEFEAT_RESCUE':
+    case 'CHANT_INTERRUPTED':
+    case 'DEBUFF_APPLIED':
+      return 'danger';
+    case 'COMBAT_VICTORY':
+    case 'LOOT_RESOLVED':
+      return 'victory';
+    default:
+      return '';
+  }
+}
+
+function getEnemyTraitHint(monster: MonsterData): string {
+  if (monster.traits.includes('HIGH_SPEED')) {
+    return '身法敏捷，常规物理攻击可能被闪避（可尝试必中技如「疾风连射」、法术或破防后攻击）；残血有概率逃跑。';
+  }
+  return monster.mechanicSummary;
+}
+
 export default function CombatPanel() {
   const gameState = useGameStore((s) => s.gameState);
   const combatAction = useGameStore((s) => s.combatAction);
@@ -42,6 +82,8 @@ export default function CombatPanel() {
   const combat = gameState.activeCombat;
   const lastLoot = gameState.lastCombatLoot;
   const { player, enemy } = combat;
+  const monsterData = getMonsterById(enemy.monsterId);
+  const hasHighSpeed = monsterData.traits.includes('HIGH_SPEED');
   const classSkills = getClassSkills(player.classId);
   const effectivePlayerDef = getEffectivePlayerDef(player);
 
@@ -85,11 +127,33 @@ export default function CombatPanel() {
       <div className="combatants-grid">
         {/* 我方状态 */}
         <div className="stat-card">
-          <div className="stat-card-header">
-            <span className="stat-card-name">
-              {gameState.player.name} · {player.className} Lv.{player.level}
-            </span>
+          <div className="stat-card-top">
+            <ArtSlot
+              variant="portrait"
+              className="combat-avatar"
+              artworkKey={player.classId}
+              alt={player.className}
+              assetPathHint={`/assets/portraits/${player.classId}.webp`}
+            />
+            <div className="stat-card-top-body">
+              <div className="stat-card-header">
+                <span className="stat-card-name">
+                  {gameState.player.name} · {player.className}
+                </span>
+                <span className="stat-meta">Lv.{player.level}</span>
+              </div>
+              <div className="stats-inline">
+                <span>ATK {player.atk}</span>
+                <span>MATK {player.matk}</span>
+                <span>
+                  DEF {effectivePlayerDef}
+                  {player.corrodedTurns > 0 ? ` (原 ${player.def})` : ''}
+                </span>
+                <span>SPD {player.spd}</span>
+              </div>
+            </div>
           </div>
+
           <div className="bar-row">
             <div className="bar-label">
               <span>生命 HP</span>
@@ -101,6 +165,7 @@ export default function CombatPanel() {
               <div className="bar-fill hp" style={{ width: `${hpPct}%` }} />
             </div>
           </div>
+
           <div className="bar-row">
             <div className="bar-label">
               <span>星素 Ether</span>
@@ -112,15 +177,7 @@ export default function CombatPanel() {
               <div className="bar-fill ether" style={{ width: `${etherPct}%` }} />
             </div>
           </div>
-          <div className="stats-inline">
-            <span>ATK {player.atk}</span>
-            <span>MATK {player.matk}</span>
-            <span>
-              DEF {effectivePlayerDef}
-              {player.corrodedTurns > 0 ? ` (原 ${player.def})` : ''}
-            </span>
-            <span>SPD {player.spd}</span>
-          </div>
+
           <div className="badge-row">
             {player.shield > 0 && <span className="badge shield">护盾 {player.shield}</span>}
             {player.chanting && (
@@ -142,15 +199,41 @@ export default function CombatPanel() {
             {player.acidResistCharges > 0 && (
               <span className="badge">苔壳抗蚀 ×{player.acidResistCharges}</span>
             )}
+            {player.shield === 0 &&
+              !player.chanting &&
+              !player.enchant &&
+              !player.counterStance &&
+              player.corrodedTurns === 0 &&
+              player.acidResistCharges === 0 && (
+                <span className="muted" style={{ fontSize: 11 }}>
+                  状态平稳 · 每回合初自动恢复 +{player.etherRegenPerTurn} 星素
+                </span>
+              )}
           </div>
         </div>
 
-        {/* 敌方状态与下回合意图 */}
+        {/* 敌方状态、特性栏与固定高度下回合意图 */}
         <div className="stat-card">
-          <div className="stat-card-header">
-            <span className="stat-card-name">{enemy.name}</span>
-            <span className="stat-meta">{enemy.nicheLabel}</span>
+          <div className="stat-card-top">
+            <ArtSlot
+              variant="monster"
+              artworkKey={enemy.monsterId}
+              alt={enemy.name}
+              assetPathHint={`/assets/monsters/${enemy.monsterId}.webp`}
+            />
+            <div className="stat-card-top-body">
+              <div className="stat-card-header">
+                <span className="stat-card-name">{enemy.name}</span>
+                <span className="stat-meta">{enemy.nicheLabel}</span>
+              </div>
+              <div className="stats-inline">
+                <span>ATK {enemy.atk}</span>
+                <span>DEF {enemy.def}</span>
+                <span>SPD {enemy.spd}</span>
+              </div>
+            </div>
           </div>
+
           <div className="bar-row">
             <div className="bar-label">
               <span>生命 HP</span>
@@ -162,16 +245,20 @@ export default function CombatPanel() {
               <div className="bar-fill hp" style={{ width: `${enemyHpPct}%` }} />
             </div>
           </div>
-          <div className="stats-inline">
-            <span>ATK {enemy.atk}</span>
-            <span>DEF {enemy.def}</span>
-            <span>SPD {enemy.spd}</span>
-          </div>
+
           <div className="badge-row">
             {enemy.armorStacks > 0 ? (
               <span className="badge armor">🛡️ 护甲 ×{enemy.armorStacks}</span>
             ) : (
               <span className="badge">护甲 0 层</span>
+            )}
+            {hasHighSpeed && (
+              <span
+                className="badge agility"
+                title="高敏捷魔物可闪避常规物理攻击，建议改用必中技（疾风连射）、法术/真实伤害或破防后攻击"
+              >
+                ⚡ 身法敏捷·易闪避
+              </span>
             )}
             {enemy.brokenTurns > 0 && (
               <span className="badge broken">💥 破防中（+35% 易伤）</span>
@@ -185,6 +272,11 @@ export default function CombatPanel() {
             )}
           </div>
 
+          <div className="enemy-trait-strip">
+            <strong>魔物特性</strong>
+            <span>{getEnemyTraitHint(monsterData)}</span>
+          </div>
+
           {combat.nextEnemyIntent && (
             <div
               className={`intent-box ${
@@ -195,8 +287,10 @@ export default function CombatPanel() {
               }`}
             >
               <div className="intent-title">
-                <span>📌 敌人下回合意图：{combat.nextEnemyIntent.label}</span>
-                <span>
+                <span className="intent-label-text">
+                  📌 下回合意图：{combat.nextEnemyIntent.label}
+                </span>
+                <span className="intent-type-badge">
                   [{INTENT_TYPE_LABELS[combat.nextEnemyIntent.type] ?? combat.nextEnemyIntent.type}]
                 </span>
               </div>
@@ -326,8 +420,8 @@ export default function CombatPanel() {
                 {lastLoot && (
                   <div className="loot-list" style={{ marginTop: 4 }}>
                     <div style={{ fontSize: 12 }}>
-                      收获：<strong>+{lastLoot.expReward} EXP</strong> ·{' '}
-                      <strong>+{lastLoot.copperReward} 铜币</strong>
+                      收获：<strong className="text-gold">+{lastLoot.expReward} EXP</strong> ·{' '}
+                      <strong className="text-gold">+{lastLoot.copperReward} 铜币</strong>
                     </div>
                     {lastLoot.drops.map((drop, idx) => (
                       <div key={`${drop.slot}-${drop.materialId}-${idx}`} className="loot-row">
@@ -349,7 +443,7 @@ export default function CombatPanel() {
                 <div>{combat.defeatRescue.summary}</div>
                 <div>
                   铜币：{combat.defeatRescue.copperBefore} →{' '}
-                  <strong>{combat.defeatRescue.copperAfter}</strong>（扣除{' '}
+                  <strong className="text-gold">{combat.defeatRescue.copperAfter}</strong>（扣除{' '}
                   {combat.defeatRescue.copperLost} 铜）；状态恢复至 HP{' '}
                   {combat.defeatRescue.restoredHp} / 星素 {combat.defeatRescue.restoredEther}
                   ，装备与背包材料完好保留。
@@ -376,11 +470,11 @@ export default function CombatPanel() {
       {/* 本场逐回合明细 */}
       <div style={{ marginTop: 12 }}>
         <div className="muted" style={{ fontSize: 12, fontWeight: 700, marginBottom: 6 }}>
-          本场回合战报（{combat.log.length} 条）
+          📜 本场回合战报（{combat.log.length} 条）
         </div>
         <div className="log-list" style={{ maxHeight: 190 }}>
           {[...combat.log].reverse().map((ev, idx) => (
-            <div key={`${ev.turn}-${ev.type}-${idx}`} className="log-item">
+            <div key={`${ev.turn}-${ev.type}-${idx}`} className={`log-item ${getCombatLogClass(ev)}`}>
               <span className="log-turn">[第 {ev.turn} 回合]</span>
               <span>{ev.message}</span>
             </div>

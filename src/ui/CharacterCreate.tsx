@@ -6,6 +6,8 @@ import {
   type SkillTag,
 } from '../engine/index.ts';
 import { useGameStore } from '../state/index.ts';
+import ArtSlot from './components/ArtSlot.tsx';
+import { CloseIcon, DebugArenaIcon } from './components/Icons.tsx';
 
 const BASE_CLASSES = getBaseClasses();
 
@@ -72,11 +74,12 @@ export default function CharacterCreate() {
           />
           <button
             type="button"
-            className="mini-btn"
+            className="debug-link-btn"
             onClick={() => setShowTrialArena(true)}
             title="调试入口：打开原 M2 战斗与三层掉落试炼场"
           >
-            ⚔️ M2 试炼场
+            <DebugArenaIcon />
+            <span>M2 试炼场</span>
           </button>
         </div>
       </header>
@@ -84,8 +87,14 @@ export default function CharacterCreate() {
       {notice && (
         <div className={`notice-bar ${notice.type}`}>
           <span>{notice.text}</span>
-          <button type="button" className="notice-close" onClick={clearNotice}>
-            ✕
+          <button
+            type="button"
+            className="notice-close"
+            onClick={clearNotice}
+            aria-label="关闭通知"
+            title="关闭"
+          >
+            <CloseIcon size={14} />
           </button>
         </div>
       )}
@@ -126,14 +135,25 @@ export default function CharacterCreate() {
                 className={`class-choice-card ${selected ? 'selected' : ''}`}
                 onClick={() => setSelectedClassId(cls.id)}
               >
-                <div className="item-card-head">
-                  <span className="item-card-title">
-                    {selected ? '✅ ' : ''}
-                    {cls.name}
-                  </span>
-                  <span className="pill accent">{cls.englishName}</span>
+                <div className="stat-card-top">
+                  <ArtSlot
+                    variant="portrait"
+                    className="create-avatar"
+                    artworkKey={cls.id}
+                    alt={cls.name}
+                    assetPathHint={`/assets/portraits/${cls.id}.webp`}
+                  />
+                  <div className="stat-card-top-body">
+                    <div className="item-card-head">
+                      <span className="item-card-title">
+                        {selected ? '✦ ' : ''}
+                        {cls.name}
+                      </span>
+                      <span className="pill accent">{cls.englishName}</span>
+                    </div>
+                    <div className="class-card-role">{cls.role}</div>
+                  </div>
                 </div>
-                <div style={{ fontSize: 12, color: '#9ed0ff', fontWeight: 600 }}>{cls.role}</div>
                 <div className="item-card-desc">{cls.description}</div>
 
                 <div className="stat-grid-compact">

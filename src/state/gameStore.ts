@@ -15,6 +15,7 @@ import {
   sellConsumableToShop,
   sellEquipmentToShop,
   sellMaterialToShop,
+  travelShortestPathToTown,
   travelToNode,
   unequipSlot,
   useExplorationConsumable,
@@ -61,6 +62,7 @@ export interface GameStoreState {
   clearNotice: () => void;
 
   travel: (targetNodeId: string) => void;
+  returnToTown: () => void;
   gather: () => void;
   explore: () => void;
   combatAction: (action: CombatAction) => void;
@@ -256,6 +258,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     travel: (targetNodeId) =>
       applyEngineAction(
         (s) => travelToNode(s, targetNodeId),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    returnToTown: () =>
+      applyEngineAction(
+        (s) => travelShortestPathToTown(s),
         (out) => out.events[0]?.message ?? null,
       ),
 

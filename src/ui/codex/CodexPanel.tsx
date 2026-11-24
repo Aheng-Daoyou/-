@@ -1,5 +1,6 @@
 import { buildAllMonsterCodexEntries } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
+import ArtSlot from '../components/ArtSlot.tsx';
 
 const TIER_LABELS: Record<0 | 1 | 2 | 3, string> = {
   0: '未遭遇',
@@ -23,17 +24,29 @@ export default function CodexPanel() {
 
       {entries.map((entry) => (
         <div key={entry.monsterId} className="codex-card">
-          <div className="item-card-head">
-            <div>
-              <strong>{entry.displayName}</strong>{' '}
-              <span className="muted">（{entry.regionName}）</span>
-            </div>
-            <span className={`codex-tier t${entry.tier}`}>{TIER_LABELS[entry.tier]}</span>
-          </div>
+          <div className="codex-card-header">
+            <ArtSlot
+              variant="codex"
+              artworkKey={entry.tier >= 1 ? entry.monsterId : 'unknown'}
+              alt={entry.displayName}
+              assetPathHint={`/assets/monsters/${entry.monsterId}.webp`}
+            />
+            <div className="codex-card-header-body">
+              <div className="item-card-head">
+                <div>
+                  <strong className="item-card-title" style={{ fontSize: 13 }}>
+                    {entry.displayName}
+                  </strong>{' '}
+                  <span className="muted">（{entry.regionName}）</span>
+                </div>
+                <span className={`codex-tier t${entry.tier}`}>{TIER_LABELS[entry.tier]}</span>
+              </div>
 
-          <div className="muted" style={{ fontSize: 11 }}>
-            遭遇 {entry.encounters} 次 · 击杀 {entry.kills} 次
-            {entry.nextTierLabel ? ` ｜ ${entry.nextTierLabel}` : ' ｜ 已全部解剖完成'}
+              <div className="muted" style={{ fontSize: 11 }}>
+                遭遇 {entry.encounters} 次 · 击杀 {entry.kills} 次
+                {entry.nextTierLabel ? ` ｜ ${entry.nextTierLabel}` : ' ｜ 已全部解剖完成'}
+              </div>
+            </div>
           </div>
 
           {entry.tier >= 1 && (
@@ -47,12 +60,12 @@ export default function CodexPanel() {
           )}
 
           {entry.tier >= 2 && entry.stats && (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+            <div className="codex-section">
               <div style={{ marginBottom: 4 }}>
                 属性：HP {entry.stats.hp} · ATK {entry.stats.atk} · DEF {entry.stats.def} · SPD{' '}
                 {entry.stats.spd} · 初始护甲 {entry.stats.initialArmorStacks} 层
               </div>
-              <div style={{ color: '#f6c96b', marginBottom: 4 }}>
+              <div className="text-gold" style={{ marginBottom: 4 }}>
                 机制与弱点：{entry.mechanicSummary}
               </div>
               <div>
@@ -75,7 +88,7 @@ export default function CodexPanel() {
           )}
 
           {entry.tier >= 3 && (
-            <div style={{ borderTop: '1px solid var(--border)', paddingTop: 6 }}>
+            <div className="codex-section">
               <div className="muted" style={{ fontWeight: 700, marginBottom: 3 }}>
                 Slot C 稀有掉落与保底进度（刷新周期：{entry.respawnCooldownDays} 日）：
               </div>
@@ -86,7 +99,10 @@ export default function CodexPanel() {
                   <div key={`${entry.monsterId}-c-${drop.materialId}`} style={{ marginBottom: 4 }}>
                     <span className="slot-tag C">Slot C</span>{' '}
                     <strong>{drop.materialName}</strong>（{drop.dropRateDetail}）
-                    <div style={{ fontSize: 11, color: drop.guaranteedNext ? '#7ee787' : '#d8b4fe' }}>
+                    <div
+                      className={drop.guaranteedNext ? 'text-safe' : 'text-rare'}
+                      style={{ fontSize: 11 }}
+                    >
                       当前保底计数：{drop.pityCount} / {drop.pityThreshold}
                       {drop.guaranteedNext ? '（下一次击杀必出！）' : ''}
                     </div>

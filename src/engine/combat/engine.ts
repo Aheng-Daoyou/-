@@ -537,7 +537,7 @@ export function resolveCombatTurn(
         pushEvent({
           type: 'ATTACK_EVADED',
           actor: 'ENEMY',
-          message: `${enemy.name} 凭高机动灵巧闪开了「${skill.name}」！`,
+          message: `💨 ${enemy.name} 身法敏捷，闪避了本次「${skill.name}」！（目标为高敏捷魔物，可尝试必中/高命中技能如「疾风连射」、法术/真实伤害，或破防后攻击）`,
           payload: {
             reason: 'HIGH_SPEED',
             skillId: skill.id,

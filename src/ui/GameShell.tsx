@@ -7,6 +7,7 @@ import {
 } from '../engine/index.ts';
 import { useGameStore } from '../state/index.ts';
 import CodexPanel from './codex/CodexPanel.tsx';
+import { CloseIcon, DebugArenaIcon } from './components/Icons.tsx';
 import CombatPanel from './panels/CombatPanel.tsx';
 import InventoryPanel from './panels/InventoryPanel.tsx';
 import LeftSidebar from './panels/LeftSidebar.tsx';
@@ -119,11 +120,12 @@ export default function GameShell({ centerStageSlot }: GameShellProps) {
 
           <button
             type="button"
-            className="mini-btn"
+            className="debug-link-btn"
             onClick={() => setShowTrialArena(true)}
             title="调试入口：切换至 M2 战斗与三层掉落试炼场"
           >
-            ⚔️ M2 试炼场
+            <DebugArenaIcon />
+            <span>M2 试炼场</span>
           </button>
         </div>
       </header>
@@ -132,8 +134,14 @@ export default function GameShell({ centerStageSlot }: GameShellProps) {
       {notice && (
         <div className={`notice-bar ${notice.type}`}>
           <span>{notice.text}</span>
-          <button type="button" className="notice-close" onClick={clearNotice}>
-            ✕
+          <button
+            type="button"
+            className="notice-close"
+            onClick={clearNotice}
+            aria-label="关闭通知"
+            title="关闭"
+          >
+            <CloseIcon size={14} />
           </button>
         </div>
       )}

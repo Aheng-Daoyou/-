@@ -11,6 +11,7 @@ import {
   EDGES_DATA,
   FACTIONS_DATA,
   findConnectingEdge,
+  getAdjacentConnections,
   getClassById,
   getConsumableById,
   getEquippedIdList,
@@ -42,7 +43,14 @@ import type {
   GameState,
   WorldState,
 } from '../types.ts';
-import type { CreateNewGameOptions, GatherDropSummary, GatherResultMeta, TravelResultMeta } from './types.ts';
+import type {
+  CreateNewGameOptions,
+  GatherDropSummary,
+  GatherResultMeta,
+  ReturnToTownResultMeta,
+  ShortestPathPlan,
+  TravelResultMeta,
+} from './types.ts';
 
 export const STARTING_NODE_ID = 'town_greythorn';
 export const STARTING_COPPER = 100;
@@ -231,6 +239,173 @@ export function travelToNode(
       travelHours: edge.travelHours,
       day: nextWorld.day,
       hour: nextWorld.hour,
+    },
+  };
+}
+
+/**
+ * 纯函数：使用 Dijkstra 算法计算两点间仅经由畅通道路（非 BLOCKED）的最短耗时路径。
+ */
+export function findShortestPath(
+  fromNodeId: string,
+  toNodeId: string,
+  edgeStatuses?: Readonly<Record<string, EdgeStatus>>,
+): ShortestPathPlan | null {
+  // 校验节点是否存在
+  getNodeById(fromNodeId);
+  getNodeById(toNodeId);
+
+  if (fromNodeId === toNodeId) {
+    return {
+      fromNodeId,
+      toNodeId,
+      nodeIds: [fromNodeId],
+      edgeIds: [],
+      totalHours: 0,
+      steps: 0,
+    };
+  }
+
+  const dist = new Map<string, number>([[fromNodeId, 0]]);
+  const prevNode = new Map<string, string>();
+  const prevEdge = new Map<string, string>();
+  const visited = new Set<string>();
+
+  while (true) {
+    let currentId: string | null = null;
+    let bestDist = Number.POSITIVE_INFINITY;
+
+    for (const [nodeId, d] of dist.entries()) {
+      if (!visited.has(nodeId) && d < bestDist) {
+        bestDist = d;
+        currentId = nodeId;
+      }
+    }
+
+    if (currentId === null) {
+      break;
+    }
+    if (currentId === toNodeId) {
+      break;
+    }
+
+    visited.add(currentId);
+
+    for (const { edge, targetNode } of getAdjacentConnections(currentId)) {
+      if (visited.has(targetNode.id)) {
+        continue;
+      }
+      const status = edgeStatuses?.[edge.id] ?? edge.defaultStatus;
+      if (status === 'BLOCKED') {
+        continue;
+      }
+      const nextDist = bestDist + edge.travelHours;
+      const existing = dist.get(targetNode.id);
+      if (existing === undefined || nextDist < existing) {
+        dist.set(targetNode.id, nextDist);
+        prevNode.set(targetNode.id, currentId);
+        prevEdge.set(targetNode.id, edge.id);
+      }
+    }
+  }
+
+  const totalHours = dist.get(toNodeId);
+  if (totalHours === undefined) {
+    return null;
+  }
+
+  const nodeIds: string[] = [];
+  const edgeIds: string[] = [];
+  let cursor: string | undefined = toNodeId;
+  while (cursor !== undefined) {
+    nodeIds.push(cursor);
+    const edgeId = prevEdge.get(cursor);
+    if (edgeId) {
+      edgeIds.push(edgeId);
+    }
+    cursor = prevNode.get(cursor);
+  }
+  nodeIds.reverse();
+  edgeIds.reverse();
+
+  return {
+    fromNodeId,
+    toNodeId,
+    nodeIds,
+    edgeIds,
+    totalHours,
+    steps: edgeIds.length,
+  };
+}
+
+/**
+ * 沿最短畅通道路一键返回灰棘堡，累加全程各段道路耗时并推进游戏内时间。
+ */
+export function travelShortestPathToTown(
+  state: GameState,
+): EngineActionOutcome<ReturnToTownResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗尚未结束，无法返回灰棘堡。', state, events: [] };
+  }
+
+  if (state.world.currentNodeId === STARTING_NODE_ID) {
+    return { ok: false, reason: '你已经位于灰棘堡。', state, events: [] };
+  }
+
+  const plan = findShortestPath(
+    state.world.currentNodeId,
+    STARTING_NODE_ID,
+    state.world.edgeStatuses,
+  );
+  if (!plan) {
+    return { ok: false, reason: '通往灰棘堡的道路当前受阻，无法沿路返回。', state, events: [] };
+  }
+
+  const fromNode = getNodeById(state.world.currentNodeId);
+  const toNode = getNodeById(STARTING_NODE_ID);
+  const viaNames = plan.nodeIds.slice(1, -1).map((id) => getNodeById(id).name);
+  const viaText = viaNames.length > 0 ? `经由「${viaNames.join(' → ')}」` : '';
+
+  const nextWorld: WorldState = {
+    ...advanceWorldClock(state.world, plan.totalHours),
+    currentNodeId: toNode.id,
+  };
+
+  const event: FactEvent = {
+    turn: 0,
+    type: 'TRAVEL_MOVED',
+    actor: 'PLAYER',
+    message: `从「${fromNode.name}」出发，${viaText}沿路返回「${toNode.name}」，共耗时 ${plan.totalHours} 小时（${formatWorldClock(nextWorld.day, nextWorld.hour)}）。`,
+    payload: {
+      fromNodeId: fromNode.id,
+      toNodeId: toNode.id,
+      routeNodeIds: [...plan.nodeIds],
+      edgeIds: [...plan.edgeIds],
+      travelHours: plan.totalHours,
+      steps: plan.steps,
+    },
+  };
+
+  const nextState = appendFactLogs(
+    {
+      ...state,
+      world: nextWorld,
+    },
+    [event],
+  );
+
+  return {
+    ok: true,
+    state: nextState,
+    events: [event],
+    meta: {
+      fromNodeId: fromNode.id,
+      toNodeId: toNode.id,
+      travelHours: plan.totalHours,
+      day: nextWorld.day,
+      hour: nextWorld.hour,
+      routeNodeIds: plan.nodeIds,
+      steps: plan.steps,
     },
   };
 }

@@ -26,6 +26,7 @@ import {
   type RngState,
   type SkillTag,
 } from '../engine/index.ts';
+import ArtSlot from './components/ArtSlot.tsx';
 import './trialArena.css';
 
 const BASE_CLASSES = getBaseClasses();
@@ -69,6 +70,8 @@ function formatEquipmentStats(equip: EquipmentData): string {
 
 function getLogClass(event: FactEvent): string {
   switch (event.type) {
+    case 'ATTACK_EVADED':
+      return 'evade';
     case 'ARMOR_BROKEN':
     case 'ENEMY_CHARGE_INTERRUPTED':
       return 'break';
@@ -257,6 +260,8 @@ export default function TrialArena() {
 
   const player = combatState.player;
   const enemy = combatState.enemy;
+  const currentMonsterData = getMonsterById(enemy.monsterId);
+  const enemyHasHighSpeed = currentMonsterData.traits.includes('HIGH_SPEED');
   const effectivePlayerDef = getEffectivePlayerDef(player);
   const hpPercent = Math.round((player.hp / Math.max(1, player.maxHp)) * 100);
   const etherPercent = Math.round((player.ether / Math.max(1, player.maxEther)) * 100);
@@ -430,11 +435,31 @@ export default function TrialArena() {
             <div className="combatants-grid">
               {/* 玩家卡 */}
               <div className="stat-card">
-                <div className="stat-card-header">
-                  <span className="stat-card-name">
-                    {player.className} Lv.{player.level}
-                  </span>
-                  <span className="stat-meta">持有铜币：{player.copper}</span>
+                <div className="stat-card-top">
+                  <ArtSlot
+                    variant="portrait"
+                    className="combat-avatar"
+                    artworkKey={player.classId}
+                    alt={player.className}
+                    assetPathHint={`/assets/portraits/${player.classId}.webp`}
+                  />
+                  <div className="stat-card-top-body">
+                    <div className="stat-card-header">
+                      <span className="stat-card-name">
+                        {player.className} Lv.{player.level}
+                      </span>
+                      <span className="stat-meta">持有铜币：{player.copper}</span>
+                    </div>
+                    <div className="stats-inline">
+                      <span>ATK {player.atk}</span>
+                      <span>MATK {player.matk}</span>
+                      <span>
+                        DEF {effectivePlayerDef}
+                        {player.corrodedTurns > 0 ? ` (原 ${player.def})` : ''}
+                      </span>
+                      <span>SPD {player.spd}</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bar-row">
@@ -459,16 +484,6 @@ export default function TrialArena() {
                   <div className="bar-track">
                     <div className="bar-fill ether" style={{ width: `${etherPercent}%` }} />
                   </div>
-                </div>
-
-                <div className="stats-inline">
-                  <span>ATK {player.atk}</span>
-                  <span>MATK {player.matk}</span>
-                  <span>
-                    DEF {effectivePlayerDef}
-                    {player.corrodedTurns > 0 ? ` (原 ${player.def})` : ''}
-                  </span>
-                  <span>SPD {player.spd}</span>
                 </div>
 
                 <div className="badge-row">
@@ -512,9 +527,24 @@ export default function TrialArena() {
 
               {/* 敌人卡 */}
               <div className="stat-card">
-                <div className="stat-card-header">
-                  <span className="stat-card-name">{enemy.name}</span>
-                  <span className="stat-meta">{enemy.nicheLabel}</span>
+                <div className="stat-card-top">
+                  <ArtSlot
+                    variant="monster"
+                    artworkKey={enemy.monsterId}
+                    alt={enemy.name}
+                    assetPathHint={`/assets/monsters/${enemy.monsterId}.webp`}
+                  />
+                  <div className="stat-card-top-body">
+                    <div className="stat-card-header">
+                      <span className="stat-card-name">{enemy.name}</span>
+                      <span className="stat-meta">{enemy.nicheLabel}</span>
+                    </div>
+                    <div className="stats-inline">
+                      <span>ATK {enemy.atk}</span>
+                      <span>DEF {enemy.def}</span>
+                      <span>SPD {enemy.spd}</span>
+                    </div>
+                  </div>
                 </div>
 
                 <div className="bar-row">
@@ -529,17 +559,14 @@ export default function TrialArena() {
                   </div>
                 </div>
 
-                <div className="stats-inline">
-                  <span>ATK {enemy.atk}</span>
-                  <span>DEF {enemy.def}</span>
-                  <span>SPD {enemy.spd}</span>
-                </div>
-
                 <div className="badge-row">
                   {enemy.armorStacks > 0 ? (
                     <span className="badge armor">🛡️ 护甲层数 ×{enemy.armorStacks}</span>
                   ) : (
                     <span className="badge">护甲 0 层</span>
+                  )}
+                  {enemyHasHighSpeed && (
+                    <span className="badge agility">⚡ 身法敏捷·易闪避</span>
                   )}
                   {enemy.brokenTurns > 0 && (
                     <span className="badge broken">
@@ -557,6 +584,15 @@ export default function TrialArena() {
                   )}
                 </div>
 
+                <div className="enemy-trait-strip">
+                  <strong>魔物特性</strong>
+                  <span>
+                    {enemyHasHighSpeed
+                      ? '身法敏捷，常规物理攻击可能被闪避（可尝试必中技如「疾风连射」、法术或破防后攻击）；残血有概率逃跑。'
+                      : currentMonsterData.mechanicSummary}
+                  </span>
+                </div>
+
                 {/* 敌人下回合意图预告 */}
                 {combatState.nextEnemyIntent && (
                   <div
@@ -568,8 +604,10 @@ export default function TrialArena() {
                     }`}
                   >
                     <div className="intent-title">
-                      <span>📌 敌人下回合意图：{combatState.nextEnemyIntent.label}</span>
-                      <span>
+                      <span className="intent-label-text">
+                        📌 下回合意图：{combatState.nextEnemyIntent.label}
+                      </span>
+                      <span className="intent-type-badge">
                         [{INTENT_TYPE_LABELS[combatState.nextEnemyIntent.type] ?? combatState.nextEnemyIntent.type}]
                       </span>
                     </div>
