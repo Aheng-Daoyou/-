@@ -1,0 +1,538 @@
+import { useState } from 'react';
+import {
+  buildQuestViews,
+  canCraftRecipe,
+  CONSUMABLES_DATA,
+  FALLBACK_TEMPLATES_DATA,
+  getConsumableById,
+  getConsumableMarketQuotes,
+  getEquipmentById,
+  getEquipmentSellPrice,
+  getMaterialById,
+  getMaterialMarketQuotes,
+  MARKET_RULES_DATA,
+  RECIPES_DATA,
+  type EquipmentData,
+  type FacilityId,
+  type RecipeCategory,
+} from '../../engine/index.ts';
+import { useGameStore } from '../../state/index.ts';
+
+const FACILITY_TABS: readonly { readonly id: FacilityId; readonly label: string }[] = [
+  { id: 'guild', label: '🏛️ 星环公会' },
+  { id: 'blacksmith', label: '⚒️ 霍尔格铁匠铺' },
+  { id: 'market', label: '⚖️ 金色天平商行' },
+  { id: 'tavern', label: '🍺 断剑与麦酒酒馆' },
+];
+
+const QUEST_STATUS_LABELS: Record<string, { readonly label: string; readonly cls: string }> = {
+  LOCKED: { label: '未解锁', cls: '' },
+  AVAILABLE: { label: '可接取', cls: 'accent' },
+  ACTIVE: { label: '进行中', cls: 'warn' },
+  READY: { label: '可提交', cls: 'safe' },
+  COMPLETED: { label: '已完成', cls: 'gold' },
+  EXPIRED: { label: '已过期', cls: 'danger' },
+};
+
+function formatEquipStats(eq: EquipmentData): string {
+  const parts: string[] = [];
+  if (eq.stats.atk) parts.push(`ATK +${eq.stats.atk}`);
+  if (eq.stats.matk) parts.push(`MATK +${eq.stats.matk}`);
+  if (eq.stats.def) parts.push(`DEF +${eq.stats.def}`);
+  if (eq.stats.spd) parts.push(`SPD +${eq.stats.spd}`);
+  if (eq.stats.maxHp) parts.push(`HP +${eq.stats.maxHp}`);
+  if (eq.stats.etherRegenPerTurn) parts.push(`星素/回合 +${eq.stats.etherRegenPerTurn}`);
+  return parts.join(' · ');
+}
+
+export default function TownPanel() {
+  const gameState = useGameStore((s) => s.gameState);
+  const activeFacility = useGameStore((s) => s.activeFacility);
+  const setActiveFacility = useGameStore((s) => s.setActiveFacility);
+  const acceptQuest = useGameStore((s) => s.acceptQuest);
+  const completeQuest = useGameStore((s) => s.completeQuest);
+  const craft = useGameStore((s) => s.craft);
+  const buyMaterial = useGameStore((s) => s.buyMaterial);
+  const buyConsumable = useGameStore((s) => s.buyConsumable);
+  const sellMaterial = useGameStore((s) => s.sellMaterial);
+  const sellConsumable = useGameStore((s) => s.sellConsumable);
+  const sellEquipment = useGameStore((s) => s.sellEquipment);
+  const restAtTavern = useGameStore((s) => s.restAtTavern);
+
+  const [craftTab, setCraftTab] = useState<RecipeCategory>('EQUIPMENT');
+  const [marketTab, setMarketTab] = useState<'BUY' | 'SELL' | 'BOARD'>('BUY');
+  const [gossipIndex, setGossipIndex] = useState(0);
+
+  if (!gameState) return null;
+
+  const { player, world } = gameState;
+  const questViews = buildQuestViews(gameState);
+  const materialQuotes = getMaterialMarketQuotes(gameState);
+  const consumableQuotes = getConsumableMarketQuotes(gameState);
+
+  const ownedMaterialEntries = Object.entries(player.inventory.materials).filter(([, qty]) => qty > 0);
+  const ownedConsumableEntries = Object.entries(player.inventory.consumables).filter(
+    ([, qty]) => qty > 0,
+  );
+  const ownedEquipmentEntries = Object.entries(player.inventory.equipment).filter(([, qty]) => qty > 0);
+
+  const currentGossipTemplate =
+    FALLBACK_TEMPLATES_DATA.tavern_gossip[
+      gossipIndex % FALLBACK_TEMPLATES_DATA.tavern_gossip.length
+    ] ?? '';
+  const renderedGossip = currentGossipTemplate
+    .replaceAll('{regionName}', '青苔林道')
+    .replaceAll('{hotMaterialName}', '精炼铁锭')
+    .replaceAll('{hotMaterialPrice}', '75');
+
+  return (
+    <section className="panel">
+      <div className="panel-title">
+        <span>🏰 灰棘堡（安全枢纽）</span>
+        <span className="muted" style={{ fontSize: 12 }}>
+          M3 阶段：基准物价 · 道路畅通 · 静态生态
+        </span>
+      </div>
+
+      <div className="tab-strip">
+        {FACILITY_TABS.map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            className={`tab-btn ${activeFacility === tab.id ? 'active' : ''}`}
+            onClick={() => setActiveFacility(tab.id)}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
+
+      {/* === 1. 星环公会 === */}
+      {activeFacility === 'guild' && (
+        <div className="card-stack">
+          <div className="muted" style={{ fontSize: 12 }}>
+            星环冒险者公会灰棘分部：接取清剿与悬赏委托，野外击杀与采集会自动追踪进度，完成后在此领取铜币、经验与势力声望。
+          </div>
+
+          {questViews.map((q) => {
+            const statusMeta = QUEST_STATUS_LABELS[q.status] ?? { label: q.status, cls: '' };
+            return (
+              <div key={q.questId} className="item-card">
+                <div className="item-card-head">
+                  <div>
+                    <span className="item-card-title">{q.name}</span>{' '}
+                    <span className={`pill ${statusMeta.cls}`}>{statusMeta.label}</span>{' '}
+                    {q.repeatable && <span className="pill">可重复</span>}
+                    {q.completedCount > 0 && (
+                      <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>
+                        已完成 {q.completedCount} 次
+                      </span>
+                    )}
+                  </div>
+                  <div style={{ display: 'flex', gap: 6 }}>
+                    {q.canAccept && (
+                      <button
+                        type="button"
+                        className="mini-btn primary"
+                        onClick={() => acceptQuest(q.questId)}
+                      >
+                        {q.status === 'COMPLETED' ? '再次接取' : '接取委托'}
+                      </button>
+                    )}
+                    {q.canComplete && (
+                      <button
+                        type="button"
+                        className="mini-btn success"
+                        onClick={() => completeQuest(q.questId)}
+                      >
+                        提交领奖
+                      </button>
+                    )}
+                  </div>
+                </div>
+
+                <div className="item-card-desc">
+                  发布方：{q.factionName} · 目标区域：{q.regionName} — {q.description}
+                </div>
+
+                <div className="ingredient-list">
+                  {q.objectives.map((obj, idx) => (
+                    <span
+                      key={`${q.questId}-obj-${idx}`}
+                      className={`ing-chip ${obj.satisfied ? 'ok' : ''}`}
+                    >
+                      {obj.satisfied ? '✓ ' : ''}
+                      {obj.label}：{obj.current}/{obj.required}
+                    </span>
+                  ))}
+                </div>
+
+                <div style={{ fontSize: 12, color: '#f6c96b' }}>
+                  报酬：{q.rewards.copper} 铜币 · {q.rewards.exp} EXP · +{q.rewards.reputation}{' '}
+                  {q.factionName}声望
+                </div>
+                {q.status === 'LOCKED' && (
+                  <div className="muted" style={{ fontSize: 11 }}>
+                    说明：道路封锁时自动解锁的紧急委托（M3 阶段道路全畅通，待 M4 生态事件开放）。
+                  </div>
+                )}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* === 2. 霍尔格铁匠铺 === */}
+      {activeFacility === 'blacksmith' && (
+        <div className="card-stack">
+          <div className="tab-strip" style={{ marginBottom: 4 }}>
+            <button
+              type="button"
+              className={`chip-btn ${craftTab === 'EQUIPMENT' ? 'active' : ''}`}
+              onClick={() => setCraftTab('EQUIPMENT')}
+            >
+              ⚔️ 装备锻造（6 件）
+            </button>
+            <button
+              type="button"
+              className={`chip-btn ${craftTab === 'SMELTING' ? 'active' : ''}`}
+              onClick={() => setCraftTab('SMELTING')}
+            >
+              🔥 矿石熔炼（3:1）
+            </button>
+            <button
+              type="button"
+              className={`chip-btn ${craftTab === 'CONSUMABLE' ? 'active' : ''}`}
+              onClick={() => setCraftTab('CONSUMABLE')}
+            >
+              🧪 消耗品合成
+            </button>
+          </div>
+
+          {RECIPES_DATA.filter((r) => r.category === craftTab).map((recipe) => {
+            const check = canCraftRecipe(gameState, recipe.id);
+            const hasEnoughCopper = player.copper >= recipe.craftFee;
+            return (
+              <div key={recipe.id} className="item-card">
+                <div className="item-card-head">
+                  <div>
+                    <span className="item-card-title">{recipe.name}</span>{' '}
+                    <span className="pill gold">手工费 {recipe.craftFee} 铜</span>
+                  </div>
+                  <button
+                    type="button"
+                    className={`mini-btn ${check.ok ? 'primary' : ''}`}
+                    disabled={!check.ok}
+                    title={check.ok ? '点击立即打造' : check.reason}
+                    onClick={() => craft(recipe.id)}
+                  >
+                    {recipe.category === 'SMELTING'
+                      ? '立即熔炼'
+                      : recipe.category === 'CONSUMABLE'
+                        ? '立即合成'
+                        : '立即锻造'}
+                  </button>
+                </div>
+
+                {recipe.output.kind === 'EQUIPMENT' && (
+                  <div className="item-card-desc">
+                    <strong>{formatEquipStats(recipe.output)}</strong> · {recipe.output.affix.description}
+                  </div>
+                )}
+                {recipe.output.kind === 'MATERIAL' && (
+                  <div className="item-card-desc">
+                    产出：{getMaterialById(recipe.output.materialId).name} ×{recipe.output.qty}
+                  </div>
+                )}
+                {recipe.output.kind === 'CONSUMABLE' && (
+                  <div className="item-card-desc">
+                    产出：{getConsumableById(recipe.output.consumableId).description}
+                  </div>
+                )}
+
+                <div className="ingredient-list">
+                  {recipe.ingredients.map((ing) => {
+                    const mat = getMaterialById(ing.materialId);
+                    const owned = player.inventory.materials[ing.materialId] ?? 0;
+                    const ok = owned >= ing.qty;
+                    return (
+                      <span key={ing.materialId} className={`ing-chip ${ok ? 'ok' : 'lack'}`}>
+                        {mat.name} {owned}/{ing.qty}
+                      </span>
+                    );
+                  })}
+                  <span className={`ing-chip ${hasEnoughCopper ? 'ok' : 'lack'}`}>
+                    铜币 {player.copper}/{recipe.craftFee}
+                  </span>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* === 3. 金色天平商行 === */}
+      {activeFacility === 'market' && (
+        <div className="card-stack">
+          <div className="tab-strip" style={{ marginBottom: 4 }}>
+            <button
+              type="button"
+              className={`chip-btn ${marketTab === 'BUY' ? 'active' : ''}`}
+              onClick={() => setMarketTab('BUY')}
+            >
+              🛒 购买补给与限量材
+            </button>
+            <button
+              type="button"
+              className={`chip-btn ${marketTab === 'SELL' ? 'active' : ''}`}
+              onClick={() => setMarketTab('SELL')}
+            >
+              💰 出售背包物资（50% 收购）
+            </button>
+            <button
+              type="button"
+              className={`chip-btn ${marketTab === 'BOARD' ? 'active' : ''}`}
+              onClick={() => setMarketTab('BOARD')}
+            >
+              📊 灰棘堡行市表（14 种材料）
+            </button>
+          </div>
+
+          {marketTab === 'BUY' && (
+            <>
+              <div className="muted" style={{ fontSize: 12 }}>
+                每日限量补货（酒馆休整至次日刷新库存）；当前为 M3 静态基准价。
+              </div>
+              {materialQuotes
+                .filter((q) => q.shopBuyable)
+                .map((q) => {
+                  const canAfford = player.copper >= q.buyPrice && (q.remainingStock ?? 0) >= 1;
+                  return (
+                    <div key={q.materialId} className="item-card">
+                      <div className="item-card-head">
+                        <div>
+                          <span className="item-card-title">{q.name}</span>{' '}
+                          <span className="pill">{q.rarityLabel}</span>{' '}
+                          <span className="pill gold">{q.buyPrice} 铜/件</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="muted" style={{ fontSize: 12 }}>
+                            今日余货 {q.remainingStock}/{q.dailyLimit}
+                          </span>
+                          <button
+                            type="button"
+                            className="mini-btn primary"
+                            disabled={!canAfford}
+                            onClick={() => buyMaterial(q.materialId, 1)}
+                          >
+                            买 1 件
+                          </button>
+                        </div>
+                      </div>
+                      <div className="item-card-desc">{getMaterialById(q.materialId).description}</div>
+                    </div>
+                  );
+                })}
+
+              {consumableQuotes
+                .filter((q) => q.shopBuyable)
+                .map((q) => {
+                  const cons = CONSUMABLES_DATA.find((c) => c.id === q.consumableId)!;
+                  const canAfford = player.copper >= q.buyPrice && (q.remainingStock ?? 0) >= 1;
+                  return (
+                    <div key={q.consumableId} className="item-card">
+                      <div className="item-card-head">
+                        <div>
+                          <span className="item-card-title">🧪 {q.name}</span>{' '}
+                          <span className="pill gold">{q.buyPrice} 铜/份</span>
+                        </div>
+                        <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+                          <span className="muted" style={{ fontSize: 12 }}>
+                            今日余货 {q.remainingStock}/{q.dailyLimit}
+                          </span>
+                          <button
+                            type="button"
+                            className="mini-btn primary"
+                            disabled={!canAfford}
+                            onClick={() => buyConsumable(q.consumableId, 1)}
+                          >
+                            买 1 份
+                          </button>
+                        </div>
+                      </div>
+                      <div className="item-card-desc">{cons.description}</div>
+                    </div>
+                  );
+                })}
+            </>
+          )}
+
+          {marketTab === 'SELL' && (
+            <>
+              <div className="muted" style={{ fontSize: 12 }}>
+                商行按市价 {Math.round(MARKET_RULES_DATA.shopSellRatio * 100)}% 收购材料、消耗品与未穿戴装备。
+              </div>
+
+              {ownedMaterialEntries.length === 0 &&
+              ownedConsumableEntries.length === 0 &&
+              ownedEquipmentEntries.length === 0 ? (
+                <div className="item-card">
+                  <span className="muted">背包中暂无可出售物资，先出城狩猎或采集吧！</span>
+                </div>
+              ) : (
+                <>
+                  {ownedMaterialEntries.map(([matId, qty]) => {
+                    const quote = materialQuotes.find((q) => q.materialId === matId);
+                    if (!quote) return null;
+                    return (
+                      <div key={matId} className="item-card">
+                        <div className="item-card-head">
+                          <span>
+                            <strong>{quote.name}</strong> ×{qty}{' '}
+                            <span className="muted">（收购价 {quote.sellPrice} 铜/件）</span>
+                          </span>
+                          <div style={{ display: 'flex', gap: 6 }}>
+                            <button
+                              type="button"
+                              className="mini-btn"
+                              onClick={() => sellMaterial(matId, 1)}
+                            >
+                              卖 1 (+{quote.sellPrice}铜)
+                            </button>
+                            {qty > 1 && (
+                              <button
+                                type="button"
+                                className="mini-btn primary"
+                                onClick={() => sellMaterial(matId, qty)}
+                              >
+                                全卖 (+{quote.sellPrice * qty}铜)
+                              </button>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {ownedConsumableEntries.map(([consId, qty]) => {
+                    const quote = consumableQuotes.find((q) => q.consumableId === consId);
+                    if (!quote) return null;
+                    return (
+                      <div key={consId} className="item-card">
+                        <div className="item-card-head">
+                          <span>
+                            🧪 <strong>{quote.name}</strong> ×{qty}{' '}
+                            <span className="muted">（收购价 {quote.sellPrice} 铜/份）</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="mini-btn"
+                            onClick={() => sellConsumable(consId, 1)}
+                          >
+                            卖 1 (+{quote.sellPrice}铜)
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+
+                  {ownedEquipmentEntries.map(([eqId, qty]) => {
+                    const eq = getEquipmentById(eqId);
+                    const sellPrice = getEquipmentSellPrice(eqId);
+                    return (
+                      <div key={eqId} className="item-card">
+                        <div className="item-card-head">
+                          <span>
+                            ⚔️ <strong>{eq.name}</strong> ×{qty}{' '}
+                            <span className="muted">（回收价 {sellPrice} 铜/件）</span>
+                          </span>
+                          <button
+                            type="button"
+                            className="mini-btn"
+                            onClick={() => sellEquipment(eqId, 1)}
+                          >
+                            卖 1 (+{sellPrice}铜)
+                          </button>
+                        </div>
+                      </div>
+                    );
+                  })}
+                </>
+              )}
+            </>
+          )}
+
+          {marketTab === 'BOARD' && (
+            <div style={{ overflowX: 'auto' }}>
+              <table className="market-table">
+                <thead>
+                  <tr>
+                    <th>材料</th>
+                    <th>稀有度</th>
+                    <th>周期</th>
+                    <th>基准价</th>
+                    <th>商行收购(50%)</th>
+                    <th>背包持有</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {materialQuotes.map((q) => (
+                    <tr key={q.materialId}>
+                      <td>
+                        <strong>{q.name}</strong>
+                      </td>
+                      <td>{q.rarityLabel}</td>
+                      <td className="muted">{q.cycle}</td>
+                      <td>{q.basePrice} 铜</td>
+                      <td style={{ color: '#f6c96b' }}>{q.sellPrice} 铜</td>
+                      <td>{player.inventory.materials[q.materialId] ?? 0}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+        </div>
+      )}
+
+      {/* === 4. 「断剑与麦酒」酒馆 === */}
+      {activeFacility === 'tavern' && (
+        <div className="card-stack">
+          <div className="item-card">
+            <div className="item-card-head">
+              <div>
+                <span className="item-card-title">🛏️ 客房休整至次日清晨</span>{' '}
+                <span className="pill gold">费用 {MARKET_RULES_DATA.tavernRestCopperCost} 铜</span>
+              </div>
+              <button
+                type="button"
+                className="mini-btn success"
+                disabled={player.copper < MARKET_RULES_DATA.tavernRestCopperCost}
+                onClick={restAtTavern}
+              >
+                休整过夜（进入第 {world.day + 1} 日 08:00）
+              </button>
+            </div>
+            <div className="item-card-desc">
+              回满全部生命值与星素，推进时间至次日 08:00，并刷新金色天平商行的每日限量库存。
+            </div>
+          </div>
+
+          <div className="item-card">
+            <div className="item-card-head">
+              <span className="item-card-title">🍺 吧台传闻（本地模板 · M6 将接入 AI 对话）</span>
+              <button
+                type="button"
+                className="mini-btn"
+                onClick={() => setGossipIndex((i) => i + 1)}
+              >
+                再听一条传闻
+              </button>
+            </div>
+            <div className="tavern-quote">{renderedGossip}</div>
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

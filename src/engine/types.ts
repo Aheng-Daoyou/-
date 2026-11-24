@@ -1,3 +1,7 @@
+import type { CombatState } from './combat/types.ts';
+import type { LootResult } from './loot/types.ts';
+import type { PityTracker, RngState } from './rng.ts';
+
 export type SkillTag =
   | 'ARMOR_BREAK'
   | 'CHANT'
@@ -253,6 +257,277 @@ export interface EquipmentData {
   };
 }
 
+export interface RecipeIngredient {
+  readonly materialId: string;
+  readonly qty: number;
+}
+
+export type RecipeOutput =
+  | ({
+      readonly kind: 'EQUIPMENT';
+      readonly qty: number;
+    } & EquipmentData)
+  | {
+      readonly kind: 'MATERIAL';
+      readonly materialId: string;
+      readonly qty: number;
+    }
+  | {
+      readonly kind: 'CONSUMABLE';
+      readonly consumableId: string;
+      readonly qty: number;
+    };
+
+export type RecipeCategory = 'EQUIPMENT' | 'SMELTING' | 'CONSUMABLE';
+
+export interface RecipeData {
+  readonly id: string;
+  readonly name: string;
+  readonly category: RecipeCategory;
+  readonly station: 'blacksmith';
+  readonly craftFee: number;
+  readonly ingredients: readonly RecipeIngredient[];
+  readonly output: RecipeOutput;
+}
+
+export interface MarketRulesData {
+  readonly shopSellRatio: number;
+  readonly priceMultiplierMin: number;
+  readonly priceMultiplierMax: number;
+  readonly maxDailyPriceChangeRatio: number;
+  readonly craftSellToBaseIngredientMaxRatio: number;
+  readonly supplyFactor: {
+    readonly baselineDensity: number;
+    readonly slope: number;
+    readonly minFactor: number;
+    readonly maxFactor: number;
+  };
+  readonly blockadeEventMultiplier: number;
+  readonly tavernRestCopperCost: number;
+  readonly shopDailyStock: {
+    readonly materials: readonly { readonly materialId: string; readonly dailyLimit: number }[];
+    readonly consumables: readonly { readonly consumableId: string; readonly dailyLimit: number }[];
+  };
+}
+
+export type FacilityId = 'guild' | 'blacksmith' | 'market' | 'tavern';
+export type NodeType = 'TOWN' | 'TRAIL' | 'GATHER' | 'LAIR';
+export type EdgeStatus = 'OPEN' | 'HAZARD' | 'BLOCKED';
+
+export interface RegionData {
+  readonly id: string;
+  readonly name: string;
+  readonly englishName: string;
+  readonly isWilderness: boolean;
+  readonly description: string;
+  readonly baseLeyDensity: number;
+  readonly climateTags: readonly string[];
+  readonly defaultEcology: {
+    readonly prey: number;
+    readonly predator: number;
+    readonly apex: number;
+    readonly lord: number;
+  } | null;
+  readonly monsterNiches: {
+    readonly prey: readonly string[];
+    readonly predator: readonly string[];
+    readonly apex: readonly string[];
+    readonly lord: readonly string[];
+  };
+}
+
+export interface GatherSourceData {
+  readonly materialId: string;
+  readonly minQty: number;
+  readonly maxQty: number;
+  readonly baseChance: number;
+  readonly cycle: string;
+}
+
+export interface EncounterPoolEntry {
+  readonly monsterId: string;
+  readonly weight: number;
+}
+
+export interface NodeData {
+  readonly id: string;
+  readonly name: string;
+  readonly regionId: string;
+  readonly type: NodeType;
+  readonly dangerLevel: number;
+  readonly leyDensity: number;
+  readonly description: string;
+  readonly unlockedBy: string | null;
+  readonly facilities: readonly FacilityId[];
+  readonly encounterPool: readonly EncounterPoolEntry[];
+  readonly gatherSources: readonly GatherSourceData[];
+}
+
+export interface EdgeData {
+  readonly id: string;
+  readonly fromNodeId: string;
+  readonly toNodeId: string;
+  readonly regionId: string;
+  readonly travelHours: number;
+  readonly supplyCost: number;
+  readonly defaultStatus: EdgeStatus;
+  readonly bidirectional: boolean;
+}
+
+export type FactionRankId = 'INITIATE' | 'BRONZE' | 'SILVER';
+
+export interface FactionRankEntry {
+  readonly rank: FactionRankId;
+  readonly label: string;
+  readonly minPoints: number;
+  readonly title: string | null;
+}
+
+export interface FactionData {
+  readonly id: string;
+  readonly name: string;
+  readonly englishName: string;
+  readonly tone: string;
+  readonly description: string;
+  readonly ranks: readonly FactionRankEntry[];
+  readonly perks: Readonly<Record<string, number>>;
+}
+
+export type QuestStatus = 'LOCKED' | 'AVAILABLE' | 'ACTIVE' | 'READY' | 'COMPLETED' | 'EXPIRED';
+
+export type QuestObjective =
+  | {
+      readonly type: 'DELIVER_MATERIAL';
+      readonly materialId: string;
+      readonly qty: number;
+    }
+  | {
+      readonly type: 'KILL_MONSTER';
+      readonly monsterId: string;
+      readonly count: number;
+    };
+
+export interface QuestData {
+  readonly id: string;
+  readonly name: string;
+  readonly factionId: string;
+  readonly regionId: string;
+  readonly category: 'ECOLOGY_CULL' | 'ROAD_CLEARANCE' | 'ELITE_HUNT' | 'FACTION_SPECIAL' | 'LORD_BOUNTY';
+  readonly repeatable: boolean;
+  readonly initialStatus: 'LOCKED' | 'AVAILABLE';
+  readonly triggerCondition: {
+    readonly type: 'EDGE_DISRUPTED';
+    readonly edgeId: string;
+  } | null;
+  readonly description: string;
+  readonly objectives: readonly QuestObjective[];
+  readonly rewards: {
+    readonly copper: number;
+    readonly exp: number;
+    readonly reputation: number;
+  };
+}
+
+export interface ReverseIndexMonsterSource {
+  readonly monsterId: string;
+  readonly monsterName: string;
+  readonly niche: string;
+  readonly regionId: string;
+  readonly regionName: string;
+  readonly habitatNodeIds: readonly string[];
+  readonly slot: 'A' | 'B' | 'C';
+  readonly minQty: number;
+  readonly maxQty: number;
+  readonly dropRateDetail: string;
+  readonly respawnCooldownDays: number;
+}
+
+export interface ReverseIndexGatherSource {
+  readonly nodeId: string;
+  readonly nodeName: string;
+  readonly regionId: string;
+  readonly regionName: string;
+  readonly minQty: number;
+  readonly maxQty: number;
+  readonly baseChance: number;
+  readonly cycle: string;
+}
+
+export interface ReverseIndexMaterialEntry {
+  readonly id: string;
+  readonly name: string;
+  readonly rarity: string;
+  readonly rarityLabel: string;
+  readonly cycle: string;
+  readonly basePrice: number;
+  readonly originRegionId: string;
+  readonly originRegionName: string;
+  readonly sources: {
+    readonly monsters: readonly ReverseIndexMonsterSource[];
+    readonly gatherNodes: readonly ReverseIndexGatherSource[];
+    readonly shop: {
+      readonly available: boolean;
+      readonly dailyLimit: number | null;
+    };
+    readonly recipes: readonly {
+      readonly recipeId: string;
+      readonly recipeName: string;
+      readonly craftFee: number;
+    }[];
+  };
+  readonly usages: {
+    readonly recipes: readonly {
+      readonly recipeId: string;
+      readonly recipeName: string;
+      readonly category: string;
+      readonly outputName: string;
+      readonly qtyRequired: number;
+    }[];
+    readonly quests: readonly {
+      readonly questId: string;
+      readonly questName: string;
+      readonly factionId: string;
+      readonly qtyRequired: number;
+    }[];
+    readonly promotions: readonly {
+      readonly classId: string;
+      readonly className: string;
+      readonly qtyRequired: number;
+    }[];
+    readonly skills: readonly {
+      readonly skillId: string;
+      readonly skillName: string;
+      readonly qtyRequired: number;
+    }[];
+    readonly tags: readonly string[];
+  };
+}
+
+export interface ReverseIndexData {
+  readonly schemaVersion: number;
+  readonly generatedBy: string;
+  readonly warning: string;
+  readonly counts: {
+    readonly materials: number;
+    readonly consumables: number;
+    readonly recipes: number;
+    readonly monsters: number;
+  };
+  readonly materials: Readonly<Record<string, ReverseIndexMaterialEntry>>;
+  readonly consumables: Readonly<Record<string, unknown>>;
+}
+
+export interface FallbackTemplatesData {
+  readonly tavern_gossip: readonly string[];
+  readonly quest_accept: readonly string[];
+  readonly quest_complete: readonly string[];
+  readonly blacksmith_craft: readonly string[];
+  readonly combat_victory: readonly string[];
+  readonly combat_defeat_rescue: readonly string[];
+  readonly ecology_briefing: readonly string[];
+  readonly npc_greeting: readonly string[];
+}
+
 export interface ComputedPlayerStats {
   readonly maxHp: number;
   readonly maxEther: number;
@@ -264,6 +539,91 @@ export interface ComputedPlayerStats {
   readonly equippedItems: readonly EquipmentData[];
   readonly affixIds: readonly string[];
   readonly passives: readonly ClassPassive[];
+}
+
+export interface EquippedSlots {
+  readonly WEAPON: string | null;
+  readonly ARMOR: string | null;
+  readonly ACCESSORY: string | null;
+}
+
+export interface PlayerInventory {
+  readonly materials: Readonly<Record<string, number>>;
+  readonly consumables: Readonly<Record<string, number>>;
+  readonly equipment: Readonly<Record<string, number>>;
+}
+
+export interface PlayerState {
+  readonly name: string;
+  readonly classId: string;
+  readonly level: number;
+  readonly exp: number;
+  readonly hp: number;
+  readonly ether: number;
+  readonly copper: number;
+  readonly equipped: EquippedSlots;
+  readonly inventory: PlayerInventory;
+}
+
+export interface ShopDailyPurchaseRecord {
+  readonly day: number;
+  readonly materials: Readonly<Record<string, number>>;
+  readonly consumables: Readonly<Record<string, number>>;
+}
+
+export interface WorldState {
+  readonly day: number;
+  readonly hour: number;
+  readonly currentNodeId: string;
+  readonly edgeStatuses: Readonly<Record<string, EdgeStatus>>;
+  readonly shopDailyPurchased: ShopDailyPurchaseRecord;
+}
+
+export interface QuestProgressState {
+  readonly questId: string;
+  readonly status: QuestStatus;
+  readonly killProgress: Readonly<Record<string, number>>;
+  readonly completedCount: number;
+}
+
+export interface MonsterCodexProgress {
+  readonly monsterId: string;
+  readonly encountered: boolean;
+  readonly encounters: number;
+  readonly kills: number;
+  readonly samplesSubmitted: number;
+}
+
+export interface GameLogEntry {
+  readonly id: number;
+  readonly day: number;
+  readonly hour: number;
+  readonly type: FactEventType;
+  readonly actor: FactEventActor;
+  readonly message: string;
+}
+
+export interface GameState {
+  readonly schemaVersion: number;
+  readonly player: PlayerState;
+  readonly world: WorldState;
+  readonly quests: Readonly<Record<string, QuestProgressState>>;
+  readonly reputation: Readonly<Record<string, number>>;
+  readonly codex: Readonly<Record<string, MonsterCodexProgress>>;
+  readonly pityTracker: PityTracker;
+  readonly rng: RngState;
+  readonly activeCombat: CombatState | null;
+  readonly lastCombatLoot: LootResult | null;
+  readonly nextLogId: number;
+  readonly logs: readonly GameLogEntry[];
+}
+
+export interface EngineActionOutcome<TMeta = undefined> {
+  readonly ok: boolean;
+  readonly reason?: string;
+  readonly state: GameState;
+  readonly events: readonly FactEvent[];
+  readonly meta?: TMeta;
 }
 
 export type FactEventActor = 'PLAYER' | 'ENEMY' | 'DOMAIN' | 'SYSTEM';
@@ -302,7 +662,23 @@ export type FactEventType =
   | 'ENEMY_FLED'
   | 'COMBAT_VICTORY'
   | 'COMBAT_DEFEAT_RESCUE'
-  | 'LOOT_RESOLVED';
+  | 'LOOT_RESOLVED'
+  | 'GAME_STARTED'
+  | 'CRAFT_COMPLETED'
+  | 'EQUIP_CHANGED'
+  | 'MARKET_BUY'
+  | 'MARKET_SELL'
+  | 'QUEST_ACCEPTED'
+  | 'QUEST_PROGRESS_UPDATED'
+  | 'QUEST_READY'
+  | 'QUEST_COMPLETED'
+  | 'TRAVEL_MOVED'
+  | 'GATHER_EXECUTED'
+  | 'ENCOUNTER_TRIGGERED'
+  | 'TAVERN_RESTED'
+  | 'PLAYER_LEVELED_UP'
+  | 'EXPLORATION_CONSUMABLE_USED'
+  | 'CODEX_UPDATED';
 
 export interface FactEvent {
   readonly turn: number;

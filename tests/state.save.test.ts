@@ -1,0 +1,214 @@
+import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
+import { afterEach, describe, expect, it } from 'vitest';
+import {
+  acceptQuest,
+  craftRecipe,
+  createNewGameState,
+  equipItem,
+  travelToNode,
+  type GameState,
+} from '../src/engine/index.ts';
+import {
+  clearAllSaves,
+  computeSha256Hex,
+  createKalainDatabase,
+  exportSaveToJson,
+  importSaveFromJson,
+  loadGameDualSlot,
+  saveGameDualSlot,
+  type KalainDatabase,
+} from '../src/state/index.ts';
+
+const openDbs: KalainDatabase[] = [];
+
+function createTestDb(suffix: string): KalainDatabase {
+  const db = createKalainDatabase(`KalainTestDB_${suffix}_${Date.now()}_${Math.random()}`, {
+    indexedDB,
+    IDBKeyRange,
+  });
+  openDbs.push(db);
+  return db;
+}
+
+afterEach(async () => {
+  while (openDbs.length > 0) {
+    const db = openDbs.pop()!;
+    await db.delete();
+  }
+});
+
+function buildProgressedState(): GameState {
+  let state = createNewGameState({
+    playerName: '存档守护者',
+    classId: 'class_squire',
+    seed: 'save-test-seed',
+  });
+
+  // 注入足够材料并实际走完：接委托 -> 锻造赤铁长剑 -> 装备 -> 移动到青苔林道
+  state = {
+    ...state,
+    player: {
+      ...state.player,
+      copper: 300,
+      inventory: {
+        ...state.player.inventory,
+        materials: {
+          mat_refined_iron_ingot: 2,
+          mat_raw_red_iron: 2,
+          mat_grey_jackal_fang: 2,
+        },
+      },
+    },
+  };
+
+  state = acceptQuest(state, 'quest_moss_jackal_cull').state;
+  state = craftRecipe(state, 'recipe_red_iron_longsword').state;
+  state = equipItem(state, 'equip_red_iron_longsword').state;
+  state = travelToNode(state, 'moss_camp').state;
+  return state;
+}
+
+describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManager）', () => {
+  it('原子双槽写入同时落盘 backup_slot 与 active_slot，并写入一致的 SHA-256 校验和与 schemaVersion', async () => {
+    const db = createTestDb('dual-write');
+    const state = buildProgressedState();
+
+    const saveResult = await saveGameDualSlot(db, state);
+    expect(saveResult.ok).toBe(true);
+    expect(saveResult.schemaVersion).toBe(1);
+    expect(saveResult.checksum).toMatch(/^[a-f0-9]{64}$/);
+
+    const active = await db.saves.get('active_slot');
+    const backup = await db.saves.get('backup_slot');
+    expect(active).toBeDefined();
+    expect(backup).toBeDefined();
+    expect(active!.checksum).toBe(saveResult.checksum);
+    expect(backup!.checksum).toBe(saveResult.checksum);
+    expect(active!.payload).toBe(backup!.payload);
+    expect(await computeSha256Hex(active!.payload)).toBe(active!.checksum);
+
+    const loaded = await loadGameDualSlot(db);
+    expect(loaded.status).toBe('LOADED_ACTIVE');
+    expect(loaded.state).toEqual(state);
+  });
+
+  it('模拟主槽 active_slot JSON 截断损坏时，自动回滚至 backup_slot 并修复主槽', async () => {
+    const db = createTestDb('corrupt-json');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state);
+
+    // 人为破坏 active_slot 的 payload（模拟断电/崩溃写入半截 JSON）
+    const active = (await db.saves.get('active_slot'))!;
+    await db.saves.put({
+      ...active,
+      payload: '{"schemaVersion":1,"player":{"name":"已截断',
+    });
+
+    const loaded = await loadGameDualSlot(db);
+    expect(loaded.status).toBe('RECOVERED_FROM_BACKUP');
+    if (loaded.status === 'RECOVERED_FROM_BACKUP') {
+      expect(loaded.state).toEqual(state);
+      expect(loaded.warning).toContain('备份槽');
+    }
+
+    // 确认自动回滚后已顺带修复了 active_slot，下一次读取恢复正常主槽命中
+    const reloadAfterRepair = await loadGameDualSlot(db);
+    expect(reloadAfterRepair.status).toBe('LOADED_ACTIVE');
+    expect(reloadAfterRepair.state).toEqual(state);
+  });
+
+  it('模拟主槽 active_slot 遭篡改（JSON 合法但 SHA-256 校验和不匹配）时，自动回滚备份槽', async () => {
+    const db = createTestDb('tampered-checksum');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state);
+
+    const tamperedState: GameState = {
+      ...state,
+      player: {
+        ...state.player,
+        copper: 999999,
+      },
+    };
+    const active = (await db.saves.get('active_slot'))!;
+    await db.saves.put({
+      ...active,
+      payload: JSON.stringify(tamperedState), // 未更新 checksum，触发 SHA-256 报警
+    });
+
+    const loaded = await loadGameDualSlot(db);
+    expect(loaded.status).toBe('RECOVERED_FROM_BACKUP');
+    expect(loaded.state?.player.copper).toBe(state.player.copper);
+    expect(loaded.state?.player.copper).not.toBe(999999);
+  });
+
+  it('主槽与备份槽双双损坏时安全返回 CORRUPTED 而不崩溃', async () => {
+    const db = createTestDb('both-corrupt');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state);
+
+    const active = (await db.saves.get('active_slot'))!;
+    const backup = (await db.saves.get('backup_slot'))!;
+    await db.saves.put({ ...active, payload: 'broken-1' });
+    await db.saves.put({ ...backup, payload: 'broken-2' });
+
+    const loaded = await loadGameDualSlot(db);
+    expect(loaded.status).toBe('CORRUPTED');
+    expect(loaded.state).toBeNull();
+  });
+
+  it('JSON 导出 -> 清空数据库 -> JSON 导入后完整恢复全部角色装备、背包、委托、位置与 RNG 状态', async () => {
+    const db = createTestDb('export-import');
+    const originalState = buildProgressedState();
+    await saveGameDualSlot(db, originalState);
+
+    const exportedJson = await exportSaveToJson(originalState);
+    const parsedEnvelope = JSON.parse(exportedJson) as {
+      format: string;
+      schemaVersion: number;
+      checksum: string;
+    };
+    expect(parsedEnvelope.format).toBe('kalain-rpg-save');
+    expect(parsedEnvelope.schemaVersion).toBe(1);
+    expect(parsedEnvelope.checksum).toMatch(/^[a-f0-9]{64}$/);
+
+    // 清空本地双槽存档，验证当前为 EMPTY
+    await clearAllSaves(db);
+    const emptyCheck = await loadGameDualSlot(db);
+    expect(emptyCheck.status).toBe('EMPTY');
+
+    // 重新导入 JSON 存档
+    const importRes = await importSaveFromJson(db, exportedJson);
+    expect(importRes.ok).toBe(true);
+    if (importRes.ok) {
+      expect(importRes.state).toEqual(originalState);
+    }
+
+    // 导入后应同步写入双槽，读取结果与原状态分毫不差
+    const reloaded = await loadGameDualSlot(db);
+    expect(reloaded.status).toBe('LOADED_ACTIVE');
+    expect(reloaded.state).toEqual(originalState);
+  });
+
+  it('导入被篡改校验和的 JSON 存档应被安全拒绝且不污染现有数据库', async () => {
+    const db = createTestDb('reject-tampered-import');
+    const originalState = buildProgressedState();
+    await saveGameDualSlot(db, originalState);
+
+    const exportedJson = await exportSaveToJson(originalState);
+    const tampered = exportedJson.replace(
+      `"copper": ${originalState.player.copper}`,
+      '"copper": 888888',
+    );
+
+    const importRes = await importSaveFromJson(db, tampered);
+    expect(importRes.ok).toBe(false);
+    if (!importRes.ok) {
+      expect(importRes.error).toContain('校验和');
+    }
+
+    // 现有存档毫发无损
+    const stillIntact = await loadGameDualSlot(db);
+    expect(stillIntact.status).toBe('LOADED_ACTIVE');
+    expect(stillIntact.state).toEqual(originalState);
+  });
+});

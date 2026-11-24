@@ -1,0 +1,389 @@
+import { z } from 'zod';
+import {
+  CURRENT_SCHEMA_VERSION,
+  type FactEvent,
+  type GameState,
+} from '../engine/index.ts';
+import type { KalainDatabase, SaveSlotRecord } from './db.ts';
+
+const NonNegInt = z.number().int().min(0);
+
+const RngStateSchema = z.object({
+  seed: z.number().int().min(0),
+  state: z.number().int().min(0),
+  calls: NonNegInt,
+});
+
+const EquippedSlotsSchema = z.object({
+  WEAPON: z.string().nullable(),
+  ARMOR: z.string().nullable(),
+  ACCESSORY: z.string().nullable(),
+});
+
+const PlayerInventorySchema = z.object({
+  materials: z.record(z.string(), NonNegInt),
+  consumables: z.record(z.string(), NonNegInt),
+  equipment: z.record(z.string(), NonNegInt),
+});
+
+const PlayerStateSchema = z.object({
+  name: z.string().min(1),
+  classId: z.string().min(1),
+  level: z.number().int().min(1),
+  exp: NonNegInt,
+  hp: NonNegInt,
+  ether: NonNegInt,
+  copper: NonNegInt,
+  equipped: EquippedSlotsSchema,
+  inventory: PlayerInventorySchema,
+});
+
+const WorldStateSchema = z.object({
+  day: z.number().int().min(1),
+  hour: z.number().int().min(0).max(23),
+  currentNodeId: z.string().min(1),
+  edgeStatuses: z.record(z.string(), z.enum(['OPEN', 'HAZARD', 'BLOCKED'])),
+  shopDailyPurchased: z.object({
+    day: z.number().int().min(1),
+    materials: z.record(z.string(), NonNegInt),
+    consumables: z.record(z.string(), NonNegInt),
+  }),
+});
+
+const QuestProgressStateSchema = z.object({
+  questId: z.string().min(1),
+  status: z.enum(['LOCKED', 'AVAILABLE', 'ACTIVE', 'READY', 'COMPLETED', 'EXPIRED']),
+  killProgress: z.record(z.string(), NonNegInt),
+  completedCount: NonNegInt,
+});
+
+const MonsterCodexProgressSchema = z.object({
+  monsterId: z.string().min(1),
+  encountered: z.boolean(),
+  encounters: NonNegInt,
+  kills: NonNegInt,
+  samplesSubmitted: NonNegInt,
+});
+
+const GameLogEntrySchema = z.object({
+  id: NonNegInt,
+  day: z.number().int().min(1),
+  hour: z.number().int().min(0).max(23),
+  type: z.string().min(1),
+  actor: z.enum(['PLAYER', 'ENEMY', 'DOMAIN', 'SYSTEM']),
+  message: z.string(),
+});
+
+export const GameStateV1Schema = z.object({
+  schemaVersion: z.literal(1),
+  player: PlayerStateSchema,
+  world: WorldStateSchema,
+  quests: z.record(z.string(), QuestProgressStateSchema),
+  reputation: z.record(z.string(), NonNegInt),
+  codex: z.record(z.string(), MonsterCodexProgressSchema),
+  pityTracker: z.record(z.string(), NonNegInt),
+  rng: RngStateSchema,
+  activeCombat: z.any().nullable(),
+  lastCombatLoot: z.any().nullable(),
+  nextLogId: z.number().int().min(1),
+  logs: z.array(GameLogEntrySchema),
+});
+
+export const SaveExportEnvelopeSchema = z.object({
+  format: z.literal('kalain-rpg-save'),
+  schemaVersion: z.number().int().min(1),
+  exportedAt: z.string().min(1),
+  checksum: z.string().regex(/^[a-f0-9]{64}$/i, '无效的 SHA-256 校验和格式'),
+  state: z.unknown(),
+});
+
+export type SaveExportEnvelope = z.infer<typeof SaveExportEnvelopeSchema>;
+
+/**
+ * 使用 Web Crypto API 计算 UTF-8 字符串的 SHA-256 十六进制摘要。
+ */
+export async function computeSha256Hex(input: string): Promise<string> {
+  const bytes = new TextEncoder().encode(input);
+  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', bytes);
+  const hashArray = Array.from(new Uint8Array(hashBuffer));
+  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+/**
+ * 存档版本迁移器入口。
+ * 当前为 v1，后续数据结构升级时在此追加 migrateV1toV2 等迁移步骤。
+ */
+export function migrateAndValidateGameState(raw: unknown): GameState {
+  if (!raw || typeof raw !== 'object') {
+    throw new Error('存档内容必须是合法 JSON 对象。');
+  }
+  const version = (raw as { schemaVersion?: unknown }).schemaVersion;
+  if (version !== CURRENT_SCHEMA_VERSION) {
+    throw new Error(`不支持的存档 schemaVersion: ${String(version)}（当前支持 v${CURRENT_SCHEMA_VERSION}）。`);
+  }
+  const parsed = GameStateV1Schema.safeParse(raw);
+  if (!parsed.success) {
+    const firstIssue = parsed.error.issues[0];
+    throw new Error(
+      `存档 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
+    );
+  }
+  return parsed.data as unknown as GameState;
+}
+
+export interface DualSlotSaveResult {
+  readonly ok: boolean;
+  readonly checksum: string;
+  readonly savedAt: string;
+  readonly schemaVersion: number;
+}
+
+export type DualSlotLoadResult =
+  | {
+      readonly status: 'LOADED_ACTIVE';
+      readonly state: GameState;
+      readonly savedAt: string;
+      readonly checksum: string;
+    }
+  | {
+      readonly status: 'RECOVERED_FROM_BACKUP';
+      readonly state: GameState;
+      readonly savedAt: string;
+      readonly checksum: string;
+      readonly warning: string;
+    }
+  | {
+      readonly status: 'EMPTY';
+      readonly state: null;
+    }
+  | {
+      readonly status: 'CORRUPTED';
+      readonly state: null;
+      readonly error: string;
+    };
+
+async function verifyAndDecodeSlotRecord(
+  record: SaveSlotRecord | undefined,
+): Promise<{ readonly ok: true; readonly state: GameState } | { readonly ok: false; readonly reason: string }> {
+  if (!record) {
+    return { ok: false, reason: '槽位为空' };
+  }
+  if (typeof record.payload !== 'string' || typeof record.checksum !== 'string') {
+    return { ok: false, reason: '槽位缺少 payload 或 checksum 字段' };
+  }
+
+  const computed = await computeSha256Hex(record.payload);
+  if (computed !== record.checksum) {
+    return { ok: false, reason: `SHA-256 校验和不匹配（期望 ${record.checksum}，实算 ${computed}）` };
+  }
+
+  let parsedJson: unknown;
+  try {
+    parsedJson = JSON.parse(record.payload);
+  } catch {
+    return { ok: false, reason: 'payload JSON 解析失败' };
+  }
+
+  try {
+    const state = migrateAndValidateGameState(parsedJson);
+    if (record.schemaVersion !== state.schemaVersion) {
+      return { ok: false, reason: '槽位头 schemaVersion 与状态内 schemaVersion 不一致' };
+    }
+    return { ok: true, state };
+  } catch (err) {
+    return { ok: false, reason: err instanceof Error ? err.message : String(err) };
+  }
+}
+
+/**
+ * 原子双槽写入：
+ * 1. 先计算 SHA-256 校验和并写入 backup_slot
+ * 2. 回读 backup_slot 复核 SHA-256 与载荷完全一致
+ * 3. 校验通过后再覆写 active_slot，并记录事实事件日志
+ */
+export async function saveGameDualSlot(
+  db: KalainDatabase,
+  state: GameState,
+  recentEvents: readonly FactEvent[] = [],
+): Promise<DualSlotSaveResult> {
+  // 先在内存中确认待写状态完全符合 Schema，防止将坏状态写入磁盘
+  migrateAndValidateGameState(state);
+
+  const payload = JSON.stringify(state);
+  const checksum = await computeSha256Hex(payload);
+  const savedAt = new Date().toISOString();
+
+  const backupRecord: SaveSlotRecord = {
+    slot: 'backup_slot',
+    schemaVersion: state.schemaVersion,
+    savedAt,
+    checksum,
+    payload,
+  };
+
+  // 第一步：写入 backup_slot
+  await db.saves.put(backupRecord);
+
+  // 第二步：回读并复核 backup_slot 完整性
+  const persistedBackup = await db.saves.get('backup_slot');
+  const verified = await verifyAndDecodeSlotRecord(persistedBackup);
+  if (!verified.ok || persistedBackup?.checksum !== checksum) {
+    throw new Error(
+      `备份槽写入校验失败，已中止覆写主槽：${verified.ok ? '校验和不一致' : verified.reason}`,
+    );
+  }
+
+  // 第三步：校验通过后覆写 active_slot
+  const activeRecord: SaveSlotRecord = {
+    slot: 'active_slot',
+    schemaVersion: state.schemaVersion,
+    savedAt,
+    checksum,
+    payload,
+  };
+  await db.saves.put(activeRecord);
+
+  // 追加持久化事实日志（失败不阻塞存档主流程）
+  if (recentEvents.length > 0) {
+    const logRows = recentEvents.map((ev) => ({
+      savedAt,
+      day: state.world.day,
+      hour: state.world.hour,
+      type: ev.type,
+      actor: ev.actor,
+      message: ev.message,
+    }));
+    await db.factLogs.bulkAdd(logRows);
+  }
+
+  return {
+    ok: true,
+    checksum,
+    savedAt,
+    schemaVersion: state.schemaVersion,
+  };
+}
+
+/**
+ * 读取本地双槽存档：
+ * - 优先校验并读取 active_slot
+ * - 若 active_slot 损坏（JSON 破坏 / 校验和不匹配 / Schema 失败），自动回滚读取 backup_slot 并修复 active_slot
+ */
+export async function loadGameDualSlot(db: KalainDatabase): Promise<DualSlotLoadResult> {
+  const activeRecord = await db.saves.get('active_slot');
+  const backupRecord = await db.saves.get('backup_slot');
+
+  if (!activeRecord && !backupRecord) {
+    return { status: 'EMPTY', state: null };
+  }
+
+  const activeCheck = await verifyAndDecodeSlotRecord(activeRecord);
+  if (activeCheck.ok && activeRecord) {
+    return {
+      status: 'LOADED_ACTIVE',
+      state: activeCheck.state,
+      savedAt: activeRecord.savedAt,
+      checksum: activeRecord.checksum,
+    };
+  }
+
+  // 主槽缺失或损坏 -> 回滚尝试 backup_slot
+  const backupCheck = await verifyAndDecodeSlotRecord(backupRecord);
+  if (backupCheck.ok && backupRecord) {
+    // 自动修复主槽
+    await db.saves.put({
+      ...backupRecord,
+      slot: 'active_slot',
+    });
+    return {
+      status: 'RECOVERED_FROM_BACKUP',
+      state: backupCheck.state,
+      savedAt: backupRecord.savedAt,
+      checksum: backupRecord.checksum,
+      warning: `检测到主槽存档异常（${activeCheck.ok ? '未知原因' : activeCheck.reason}），已自动从备份槽完整恢复并修复主槽！`,
+    };
+  }
+
+  return {
+    status: 'CORRUPTED',
+    state: null,
+    error: `主槽与备份槽均校验失败（主槽：${activeCheck.ok ? 'OK' : activeCheck.reason}；备份槽：${backupCheck.ok ? 'OK' : backupCheck.reason}）。`,
+  };
+}
+
+/**
+ * 导出带 schemaVersion 与 SHA-256 校验和的标准 JSON 存档文件文本。
+ */
+export async function exportSaveToJson(state: GameState): Promise<string> {
+  migrateAndValidateGameState(state);
+  const canonicalPayload = JSON.stringify(state);
+  const checksum = await computeSha256Hex(canonicalPayload);
+  const envelope: SaveExportEnvelope = {
+    format: 'kalain-rpg-save',
+    schemaVersion: state.schemaVersion,
+    exportedAt: new Date().toISOString(),
+    checksum,
+    state,
+  };
+  return JSON.stringify(envelope, null, 2);
+}
+
+/**
+ * 校验并导入 JSON 存档文本，校验通过后通过原子双槽写入本地 IndexedDB。
+ */
+export async function importSaveFromJson(
+  db: KalainDatabase,
+  rawJson: string,
+): Promise<
+  | { readonly ok: true; readonly state: GameState; readonly checksum: string; readonly savedAt: string }
+  | { readonly ok: false; readonly error: string }
+> {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(rawJson);
+  } catch {
+    return { ok: false, error: '导入失败：文件内容不是合法的 JSON。' };
+  }
+
+  const envelopeCheck = SaveExportEnvelopeSchema.safeParse(parsed);
+  if (!envelopeCheck.success) {
+    const issue = envelopeCheck.error.issues[0];
+    return {
+      ok: false,
+      error: `导入失败：存档信封格式不正确（${issue?.path.join('.') || 'root'}：${issue?.message ?? '格式错误'}）。`,
+    };
+  }
+
+  const envelope = envelopeCheck.data;
+  const canonicalPayload = JSON.stringify(envelope.state);
+  const computedChecksum = await computeSha256Hex(canonicalPayload);
+  if (computedChecksum !== envelope.checksum) {
+    return {
+      ok: false,
+      error: '导入失败：存档 SHA-256 校验和不匹配，文件可能已被篡改或截断。',
+    };
+  }
+
+  let validatedState: GameState;
+  try {
+    validatedState = migrateAndValidateGameState(envelope.state);
+  } catch (err) {
+    return {
+      ok: false,
+      error: `导入失败：${err instanceof Error ? err.message : String(err)}`,
+    };
+  }
+
+  const saved = await saveGameDualSlot(db, validatedState);
+  return {
+    ok: true,
+    state: validatedState,
+    checksum: saved.checksum,
+    savedAt: saved.savedAt,
+  };
+}
+
+export async function clearAllSaves(db: KalainDatabase): Promise<void> {
+  await db.saves.clear();
+  await db.factLogs.clear();
+}
