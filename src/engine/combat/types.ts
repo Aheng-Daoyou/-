@@ -155,6 +155,7 @@ export interface CreateCombatConfig {
   readonly initialCopper?: number;
   readonly initialHp?: number;
   readonly initialEther?: number;
+  readonly initialShield?: number;
   readonly consumables?: Readonly<Record<string, number>>;
   readonly reagents?: Readonly<Record<string, number>>;
 }

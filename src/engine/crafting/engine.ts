@@ -10,6 +10,7 @@ import {
   isEquipmentAllowedForClass,
 } from '../data.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
+import { renderTemplateFromState } from '../narrative/index.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
 import type {
   EngineActionOutcome,
@@ -156,18 +157,20 @@ export function craftRecipe(
   }
 
   const outputInfo = getRecipeOutputDisplay(recipe);
-  const verb =
-    recipe.category === 'SMELTING'
-      ? '熔炼'
-      : recipe.category === 'CONSUMABLE'
-        ? '合成'
-        : '锻造';
+  const renderedCraft = renderTemplateFromState(state, 'blacksmith_craft', {
+    itemName:
+      outputInfo.outputQty > 1
+        ? `${outputInfo.outputName}×${outputInfo.outputQty}`
+        : outputInfo.outputName,
+    craftFee: recipe.craftFee,
+    playerName: state.player.name,
+  });
 
   const craftEvent: FactEvent = {
     turn: 0,
     type: 'CRAFT_COMPLETED',
     actor: 'PLAYER',
-    message: `在霍尔格铁匠铺${verb}了「${outputInfo.outputName}」×${outputInfo.outputQty}（支付手工费 ${recipe.craftFee} 铜）。`,
+    message: renderedCraft.text,
     payload: {
       recipeId: recipe.id,
       category: recipe.category,
@@ -175,6 +178,7 @@ export function craftRecipe(
       outputKind: recipe.output.kind,
       outputId: outputInfo.outputId,
       outputQty: outputInfo.outputQty,
+      templateIndex: renderedCraft.templateIndex,
     },
   };
 
@@ -186,6 +190,8 @@ export function craftRecipe(
 
   let nextState: GameState = {
     ...state,
+    rng: renderedCraft.rng,
+    narrative: renderedCraft.narrative,
     player: {
       ...state.player,
       copper: nextCopper,

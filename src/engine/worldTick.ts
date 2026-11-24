@@ -1,4 +1,12 @@
-import { getMonsterById, getRegionById } from './data.ts';
+import { recordMonsterEncounter } from './codex/engine.ts';
+import { createCombatState } from './combat/index.ts';
+import {
+  computePlayerStats,
+  getClassGrowthTable,
+  getEquippedIdList,
+  getMonsterById,
+  getRegionById,
+} from './data.ts';
 import {
   applyMonsterKillToEcology,
   evolveAllRegionsEcology,
@@ -7,8 +15,13 @@ import {
   updateRegionEventsAndRoads,
 } from './ecology/index.ts';
 import { refreshDailyMarket } from './economy/index.ts';
-import { appendFactLogs } from './logs.ts';
-import { recordQuestMonsterKill, syncTriggeredEmergencyQuests } from './quest/engine.ts';
+import { adjustRecordCount, appendFactLogs } from './logs.ts';
+import { addFactionReputation, applyExpAndLevelUp } from './progression/index.ts';
+import {
+  recordQuestMonsterKill,
+  syncQuestReadiness,
+  syncTriggeredEmergencyQuests,
+} from './quest/engine.ts';
 import type { EngineActionOutcome, FactEvent, GameState } from './types.ts';
 
 export const MORNING_HOUR = 8;
@@ -323,4 +336,184 @@ export function debugSimulatePredatorClearance(
   working = appendFactLogs(working, [debugEvent]);
 
   return { ok: true, state: working, events: [...events, debugEvent] };
+}
+
+/**
+ * M5 制作人验收调试纯函数：
+ * 一键模拟升至 Lv.5 + 星环公会声望达「青铜」(100) + 发放「古代锻炉残片」×1（并补齐基础补给），
+ * 便于快速验收赤铁矿谷 Boss 战与星环公会二转考核闭环。
+ */
+export function debugPreparePromotionExam(state: GameState): EngineActionOutcome {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法执行调试指令。', state, events: [] };
+  }
+
+  const events: FactEvent[] = [];
+  let working = state;
+
+  // 1. 升至 Lv.5
+  const growthTable = getClassGrowthTable(working.player.classId);
+  const lv5Entry = growthTable.find((g) => g.level === 5);
+  const expNeeded = lv5Entry ? Math.max(0, lv5Entry.expRequired - working.player.exp) : 0;
+  if (expNeeded > 0) {
+    const levelRes = applyExpAndLevelUp(working.player, expNeeded);
+    working = {
+      ...working,
+      player: levelRes.player,
+    };
+    events.push(...levelRes.events);
+  }
+
+  // 2. 星环公会声望提升至青铜门槛（>= 100）
+  const currentAstralRep = working.reputation['faction_astral_ring'] ?? 0;
+  if (currentAstralRep < 100) {
+    const repRes = addFactionReputation(working, 'faction_astral_ring', 100 - currentAstralRep, {
+      appendToLogs: false,
+    });
+    working = repRes.state;
+    events.push(...repRes.events);
+  }
+
+  // 3. 发放「古代锻炉残片」×1 并补足测试补给与状态
+  const nextMaterials = adjustRecordCount(
+    working.player.inventory.materials,
+    'mat_ancient_forge_shard',
+    1,
+  );
+  const curSalve = working.player.inventory.consumables['cons_hemostatic_salve'] ?? 0;
+  const curVial = working.player.inventory.consumables['cons_starmoss_vial'] ?? 0;
+  let nextConsumables = working.player.inventory.consumables;
+  if (curSalve < 3) {
+    nextConsumables = adjustRecordCount(nextConsumables, 'cons_hemostatic_salve', 3 - curSalve);
+  }
+  if (curVial < 3) {
+    nextConsumables = adjustRecordCount(nextConsumables, 'cons_starmoss_vial', 3 - curVial);
+  }
+
+  const stats = computePlayerStats(
+    working.player.classId,
+    working.player.level,
+    getEquippedIdList(working.player.equipped),
+  );
+
+  const debugEvent: FactEvent = {
+    turn: 0,
+    type: 'GAME_STARTED',
+    actor: 'SYSTEM',
+    message: `【M5 调试验收】已将 ${working.player.name} 提升至 Lv.${working.player.level}、星环公会声望达「青铜」（${working.reputation['faction_astral_ring'] ?? 0}），并发放「古代锻炉残片」×1 及满状态补给。`,
+    payload: {
+      level: working.player.level,
+      astralRep: working.reputation['faction_astral_ring'] ?? 0,
+      grantedMaterialId: 'mat_ancient_forge_shard',
+    },
+  };
+
+  working = {
+    ...working,
+    player: {
+      ...working.player,
+      hp: stats.maxHp,
+      ether: stats.maxEther,
+      inventory: {
+        ...working.player.inventory,
+        materials: nextMaterials,
+        consumables: nextConsumables,
+      },
+    },
+  };
+  working = appendFactLogs(working, [...events, debugEvent]);
+
+  const synced = syncQuestReadiness(working);
+  return {
+    ok: true,
+    state: synced.state,
+    events: [...events, debugEvent, ...synced.events],
+  };
+}
+
+/**
+ * M5 制作人验收调试纯函数：
+ * 快捷传送至崩塌竖井（gorge_shaft），清除领主重生冷却并立即进入「铁甲岩熊」Boss 战。
+ */
+export function debugStartBossEncounter(state: GameState): EngineActionOutcome {
+  if (state.activeCombat) {
+    return { ok: false, reason: '你已经在战斗中。', state, events: [] };
+  }
+
+  const boss = getMonsterById('mon_ironclad_bear');
+  const stats = computePlayerStats(
+    state.player.classId,
+    state.player.level,
+    getEquippedIdList(state.player.equipped),
+  );
+
+  // 清除铁甲岩熊冷却（若处于冷却期）并确保领主生态位为 100
+  const prevGorgeEco = state.ecology['region_red_iron_gorge'];
+  const nextEcology = prevGorgeEco
+    ? {
+        ...state.ecology,
+        region_red_iron_gorge: {
+          ...prevGorgeEco,
+          density: {
+            ...prevGorgeEco.density,
+            lord: 100,
+          },
+          eliteRespawnDaysLeft: Object.fromEntries(
+            Object.entries(prevGorgeEco.eliteRespawnDaysLeft).filter(
+              ([id]) => id !== 'mon_ironclad_bear',
+            ),
+          ),
+        },
+      }
+    : state.ecology;
+
+  const combatState = createCombatState({
+    classId: state.player.classId,
+    level: state.player.level,
+    monsterId: boss.id,
+    equippedIds: getEquippedIdList(state.player.equipped),
+    initialCopper: state.player.copper,
+    initialHp: stats.maxHp,
+    initialEther: stats.maxEther,
+    consumables: state.player.inventory.consumables,
+    reagents: state.player.inventory.materials,
+  });
+
+  const debugBossEvent: FactEvent = {
+    turn: 0,
+    type: 'ENCOUNTER_TRIGGERED',
+    actor: 'SYSTEM',
+    message: `【M5 调试验收】已快捷抵达「崩塌竖井」并开启区域领主「${boss.name}」Boss 战（初始 4 层岩甲，蓄力重拍可破防打断）！`,
+    payload: {
+      nodeId: 'gorge_shaft',
+      monsterId: boss.id,
+      debugTriggered: true,
+    },
+  };
+
+  const nextState = appendFactLogs(
+    {
+      ...state,
+      player: {
+        ...state.player,
+        hp: stats.maxHp,
+        ether: stats.maxEther,
+      },
+      world: {
+        ...state.world,
+        currentNodeId: 'gorge_shaft',
+      },
+      ecology: nextEcology,
+      codex: recordMonsterEncounter(state.codex, boss.id),
+      activeCombat: combatState,
+      lastCombatLoot: null,
+    },
+    [debugBossEvent],
+  );
+
+  return {
+    ok: true,
+    state: nextState,
+    events: [debugBossEvent],
+  };
 }

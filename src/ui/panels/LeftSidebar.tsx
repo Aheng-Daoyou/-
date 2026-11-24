@@ -1,12 +1,11 @@
 import {
+  buildAllFactionStandings,
   computePlayerStats,
-  FACTIONS_DATA,
   findShortestPath,
   getAdjacentConnections,
   getClassById,
   getEquipmentById,
   getEquippedIdList,
-  getFactionRank,
   getNextLevelExpRequired,
   getNodeById,
   getRegionPrimaryTradeEdgeId,
@@ -18,6 +17,7 @@ import {
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import ArtSlot from '../components/ArtSlot.tsx';
+import { ClassEmblemIcon } from '../components/Icons.tsx';
 
 const SLOT_LABELS: Record<EquipmentSlot, string> = {
   WEAPON: '武器',
@@ -60,6 +60,10 @@ export default function LeftSidebar() {
 
   const anyBlockedRoad = Object.values(world.edgeStatuses).some((s) => s === 'BLOCKED');
   const anyHazardRoad = Object.values(world.edgeStatuses).some((s) => s === 'HAZARD');
+  const factionStandings = buildAllFactionStandings(gameState);
+  const visibleStandings = factionStandings.filter(
+    (f) => f.factionId === 'faction_astral_ring' || f.factionId === 'faction_anvil_hearth' || f.points > 0,
+  );
 
   return (
     <aside className="left-column">
@@ -77,12 +81,17 @@ export default function LeftSidebar() {
               <span className="hero-name" title={player.name}>
                 {player.name}
               </span>
-              <span className="pill accent">
+              <span className={`pill ${cls.tier === 2 ? 'gold' : 'accent'}`}>
+                <ClassEmblemIcon classId={cls.id} size={12} />
                 {cls.name} Lv.{player.level}
               </span>
             </div>
             <div className="hero-header-row" style={{ fontSize: 11.5 }}>
-              <span className="muted">行囊铜币</span>
+              <span className="muted">
+                {stats.passives.length > 0
+                  ? `被动：${stats.passives.map((p) => p.name).join(' / ')}`
+                  : '行囊铜币'}
+              </span>
               <strong className="text-gold">{player.copper} 铜</strong>
             </div>
           </div>
@@ -177,20 +186,36 @@ export default function LeftSidebar() {
           })}
         </div>
 
-        {/* 声望速览 */}
+        {/* 声望阶梯速览 */}
         <div className="reputation-compact">
-          {FACTIONS_DATA.slice(0, 2).map((faction) => {
-            const pts = gameState.reputation[faction.id] ?? 0;
-            const rank = getFactionRank(faction.id, pts);
-            return (
-              <div key={faction.id} className="reputation-row">
-                <span>{faction.name}</span>
+          {visibleStandings.map((standing) => (
+            <div
+              key={standing.factionId}
+              className="reputation-item-compact"
+              title={
+                standing.nextRank
+                  ? `距「${standing.nextRank.label}」还需 ${standing.pointsToNextRank} 点声望`
+                  : '已达当前版本最高声望阶位'
+              }
+            >
+              <div className="reputation-row">
                 <span>
-                  {rank.label}（{pts}）
+                  {standing.name}
+                  {standing.currentRank.title ? ` · ${standing.currentRank.title}` : ''}
                 </span>
+                <strong>
+                  {standing.currentRank.label}（{standing.points}
+                  {standing.nextRank ? `/${standing.nextRank.minPoints}` : ''}）
+                </strong>
               </div>
-            );
-          })}
+              <div className="faction-progress-track">
+                <div
+                  className={`faction-progress-fill ${standing.isMaxRank ? 'max' : ''}`}
+                  style={{ width: `${standing.progressPct}%` }}
+                />
+              </div>
+            </div>
+          ))}
         </div>
       </section>
 
@@ -205,6 +230,8 @@ export default function LeftSidebar() {
 
         {REGIONS_DATA.map((region) => {
           const regionNodes = NODES_DATA.filter((n) => n.regionId === region.id);
+          const regionEco = gameState.ecology[region.id];
+          const bountifulDays = regionEco?.bountifulDaysLeft ?? 0;
           const primaryEdgeId = region.isWilderness ? getRegionPrimaryTradeEdgeId(region.id) : null;
           const regionRoadStatus: EdgeStatus = primaryEdgeId
             ? (world.edgeStatuses[primaryEdgeId] ?? 'OPEN')
@@ -219,6 +246,10 @@ export default function LeftSidebar() {
                     <span className="road-badge blocked">⛔ 封锁 BLOCKED</span>
                   ) : regionRoadStatus === 'HAZARD' ? (
                     <span className="road-badge hazard">⚠️ 警戒 HAZARD</span>
+                  ) : bountifulDays > 0 ? (
+                    <span className="pill safe" style={{ fontSize: 10, padding: '1px 6px' }}>
+                      🌿 丰饶余 {bountifulDays} 日
+                    </span>
                   ) : (
                     <span className="nav-region-sub">野外生态区 · 畅通</span>
                   )

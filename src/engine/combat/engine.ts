@@ -55,6 +55,9 @@ const CHANT_SHIELD_AFFIX_VALUE = 15;
 const COUNTER_FORTIFY_REDUCTION_BONUS = 0.2;
 const MAX_COUNTER_REDUCTION = 0.85;
 const OPENING_SPD_BONUS = 10;
+const VANGUARD_BASE_SHIELD_DEF_RATIO = 0.8;
+const VANGUARD_MIN_SHIELD = 20;
+const VANGUARD_COUNTER_SHIELD_MIN = 15;
 
 interface MutablePlayer extends Omit<PlayerCombatState, 'consumables' | 'reagents'> {
   hp: number;
@@ -168,6 +171,13 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
 
   const defaultReagents: Record<string, number> = config.reagents ? { ...config.reagents } : {};
 
+  const startShield =
+    config.initialShield !== undefined
+      ? Math.max(0, Math.floor(config.initialShield))
+      : cls.id === 'class_vanguard_knight'
+        ? Math.max(VANGUARD_MIN_SHIELD, Math.round(computed.def * VANGUARD_BASE_SHIELD_DEF_RATIO))
+        : 0;
+
   const player: PlayerCombatState = {
     classId: cls.id,
     className: cls.name,
@@ -176,7 +186,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     maxHp,
     ether: startEther,
     maxEther,
-    shield: 0,
+    shield: startShield,
     atk: computed.atk,
     matk: computed.matk,
     def: computed.def,
@@ -289,6 +299,13 @@ export function canExecuteAction(state: CombatState, action: CombatAction): Acti
     return { ok: false, reason: `当前职业「${cls.name}」未掌握该技能。` };
   }
   const skill = getSkillById(action.skillId);
+
+  if (skill.consumesShieldAsTrueDamage && state.player.shield <= 0) {
+    return {
+      ok: false,
+      reason: '当前护盾值为 0，无法发动「铁壁突进」（开启「迎击架势」触发反击可凝聚铁壁护盾）。',
+    };
+  }
 
   if (action.useReagent && skill.optionalReagent) {
     const available = state.player.reagents[skill.optionalReagent.materialId] ?? 0;
@@ -564,9 +581,11 @@ export function resolveCombatTurn(
     const wasAlreadyBroken = enemy.brokenTurns > 0;
     let finalDamage = 0;
     let isCrit = false;
+    let consumedShield = 0;
 
     if (skill.consumesShieldAsTrueDamage) {
-      finalDamage = Math.max(1, player.shield);
+      consumedShield = Math.max(0, player.shield);
+      finalDamage = Math.max(1, consumedShield);
       player.shield = 0;
     } else if (skill.damageType === 'TRUE') {
       const mult = options.overrideMultiplier ?? skill.powerMultiplier ?? 1.0;
@@ -634,10 +653,14 @@ export function resolveCombatTurn(
         ? `（第 ${(options.hitIndex ?? 0) + 1}/${options.totalHits} 击）`
         : '';
 
+    const damageMessage = skill.consumesShieldAsTrueDamage
+      ? `🛡️ 「${skill.name}」消耗自身 ${consumedShield} 点护盾，对 ${enemy.name} 造成 ${finalDamage} 点真实破甲伤害！`
+      : `${isCounter ? '反击' : '「' + skill.name + '」'}${hitSuffix} 对 ${enemy.name} 造成 ${finalDamage} 点${skill.damageType === 'MAGICAL' ? '法术' : skill.damageType === 'TRUE' ? '真实' : '物理'}伤害${isCrit ? '（暴击！）' : ''}${wasAlreadyBroken ? '（破防易伤）' : ''}。`;
+
     pushEvent({
       type: 'DAMAGE_DEALT',
       actor: 'PLAYER',
-      message: `${isCounter ? '反击' : '「' + skill.name + '」'}${hitSuffix} 对 ${enemy.name} 造成 ${finalDamage} 点${skill.damageType === 'MAGICAL' ? '法术' : skill.damageType === 'TRUE' ? '真实' : '物理'}伤害${isCrit ? '（暴击！）' : ''}${wasAlreadyBroken ? '（破防易伤）' : ''}。`,
+      message: damageMessage,
       payload: {
         skillId: skill.id,
         damage: finalDamage,
@@ -646,15 +669,25 @@ export function resolveCombatTurn(
         isCounter,
         wasBroken: wasAlreadyBroken,
         enemyHpAfter: enemy.hp,
+        ...(skill.consumesShieldAsTrueDamage
+          ? { consumedShield, playerShieldAfter: player.shield }
+          : {}),
       },
     });
 
     // 5. 结算破甲（只在最后一次命中或每次技能命中时结算：多段技能若带 armorBreak 只在第一段结算）
     let brokeOnThisHit = false;
     if (armorBreakAmount > 0 && (options.hitIndex ?? 0) === 0) {
+      const passiveCounterName = player.passives.find(
+        (p) => p.trigger === 'ON_COUNTER_SUCCESS',
+      )?.name;
       brokeOnThisHit = applyArmorBreakToEnemy(
         armorBreakAmount,
-        isCounter ? `${skill.name}（反击）` : `「${skill.name}」`,
+        isCounter
+          ? passiveCounterName
+            ? `「${passiveCounterName}」（反击）`
+            : `${skill.name}（反击）`
+          : `「${skill.name}」`,
       );
     }
 
@@ -1200,17 +1233,24 @@ export function resolveCombatTurn(
         if (player.hp > 0 && physical && player.counterStance) {
           const stance = player.counterStance;
           const counterSkill = getSkillById(stance.skillId);
-          const counterPassiveBonus = player.passives
-            .filter((p) => p.trigger === 'ON_COUNTER_SUCCESS')
-            .reduce((sum, p) => sum + (p.armorBreakBonus ?? 0), 0);
+          const counterPassives = player.passives.filter((p) => p.trigger === 'ON_COUNTER_SUCCESS');
+          const counterPassiveBonus = counterPassives.reduce(
+            (sum, p) => sum + (p.armorBreakBonus ?? 0),
+            0,
+          );
+          const passiveLabel =
+            counterPassives.length > 0
+              ? `，触发被动「${counterPassives.map((p) => p.name).join(' / ')}」（附加 ${counterPassiveBonus} 层 [破甲]）`
+              : '';
 
           pushEvent({
             type: 'COUNTER_TRIGGERED',
             actor: 'PLAYER',
-            message: `⚔️ 「${stance.skillName}」触发！立刻对 ${enemy.name} 发动免费还击！`,
+            message: `⚔️ 「${stance.skillName}」触发！立刻对 ${enemy.name} 发动免费还击${passiveLabel}！`,
             payload: {
               skillId: stance.skillId,
               passiveArmorBreakBonus: counterPassiveBonus,
+              passiveIds: counterPassives.map((p) => p.id),
             },
           });
 
@@ -1219,6 +1259,25 @@ export function resolveCombatTurn(
             overrideMultiplier: stance.counterMultiplier,
             overrideArmorBreak: counterPassiveBonus,
           });
+
+          // 重装破阵骑士反击成功后凝聚铁壁护盾，供下回合发动「铁壁突进」消耗转化真实破甲伤害
+          if (player.classId === 'class_vanguard_knight' && player.hp > 0 && status === 'ONGOING') {
+            const shieldGain = Math.max(
+              VANGUARD_COUNTER_SHIELD_MIN,
+              Math.round(player.def * VANGUARD_BASE_SHIELD_DEF_RATIO),
+            );
+            player.shield += shieldGain;
+            pushEvent({
+              type: 'SHIELD_GAINED',
+              actor: 'PLAYER',
+              message: `🛡️ 重装反击蓄势！凝聚 ${shieldGain} 点铁壁护盾（当前护盾 ${player.shield}，可用于「铁壁突进」）。`,
+              payload: {
+                amount: shieldGain,
+                shieldAfter: player.shield,
+                source: 'passive_concussive_counter',
+              },
+            });
+          }
         }
 
         // 玩家战败判定 -> 星环公会救援结算

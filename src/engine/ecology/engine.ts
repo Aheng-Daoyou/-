@@ -166,8 +166,8 @@ export function createRegionEvent(
         id: `ev_${regionId}_bountiful_d${day}`,
         type,
         regionId,
-        title: `${region.name}丰饶期`,
-        description: `领主压制解除后地脉趋于温和，${region.name}采集产出提升且供给充裕。`,
+        title: `${region.name}丰饶期（14日）`,
+        description: `区域领主压制解除后地脉趋于温和，${region.name}进入长达 ${ECOLOGY_LORD_BOUNTIFUL_DAYS} 个游戏日的丰饶期，野外采集产出 +25% 且商行供给充裕。`,
         startedDay: day,
         affectedEdgeId: null,
         roadStatus: null,
@@ -419,6 +419,14 @@ export function applyMonsterKillToEcology(
       [mon.regionId]: updatedRegionEco,
     },
   };
+
+  // 击败区域领主后立刻刷新当日《每日生态简报》，使 14 日丰饶期即刻呈现在公会与酒馆简报中
+  if (mon.niche === 'LORD') {
+    nextState = {
+      ...nextState,
+      dailyBriefings: generateDailyEcologyBriefings(nextState),
+    };
+  }
 
   if (events.length > 0) {
     nextState = appendFactLogs(nextState, events);
@@ -724,7 +732,10 @@ export function updateRegionEventsAndRoads(
 
     // 2a. 先处理带 remainingDays 的主控事件倒计时自然到期
     if (regState.activeEvent && regState.activeEvent.remainingDays !== null) {
-      const nextRem = regState.activeEvent.remainingDays - 1;
+      const nextRem =
+        regState.activeEvent.type === 'BOUNTIFUL_HARVEST'
+          ? regState.bountifulDaysLeft
+          : regState.activeEvent.remainingDays - 1;
       if (nextRem <= 0) {
         const expired = regState.activeEvent;
         regState = clearActiveRegionEvent(regState);
@@ -942,8 +953,8 @@ export function generateDailyEcologyBriefings(
         regionId: region.id,
         regionName: region.name,
         severity: 'BOUNTY',
-        tag: '丰饶通报',
-        text: `${region.name}正处于丰饶期（余 ${eco.bountifulDaysLeft} 日），商路畅通且资源供给充沛。`,
+        tag: `丰饶期 · 余 ${eco.bountifulDaysLeft} 日`,
+        text: `${region.name}区域领主压制解除，正处于丰饶期（剩余 ${eco.bountifulDaysLeft}/${ECOLOGY_LORD_BOUNTIFUL_DAYS} 日），野外采集产出 +25%，商路畅通且资源供给充沛。`,
       });
     } else if (eco.roadRecoveryDaysLeft > 0) {
       items.push({

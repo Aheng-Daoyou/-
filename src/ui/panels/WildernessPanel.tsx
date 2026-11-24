@@ -1,10 +1,12 @@
 import {
+  ECOLOGY_LORD_BOUNTIFUL_DAYS,
   findShortestPath,
   getAdjacentConnections,
   getMaterialById,
   getMonsterById,
   getMonsterRespawnCooldownDays,
   getNodeById,
+  getPityCount,
   getRegionById,
   getRegionPrimaryPredatorId,
   getRegionPrimaryTradeEdgeId,
@@ -46,6 +48,11 @@ export default function WildernessPanel() {
   const canExplore = node.encounterPool.length > 0;
   const spilloverActive = isPredatorSpilloverActive(gameState, node.regionId);
   const spilloverPredatorId = spilloverActive ? getRegionPrimaryPredatorId(node.regionId) : null;
+  const lordEntry = node.encounterPool
+    .map((e) => getMonsterById(e.monsterId))
+    .find((m) => m.niche === 'LORD');
+  const lordCooldownDays = lordEntry ? getMonsterRespawnCooldownDays(gameState, lordEntry.id) : 0;
+  const bountifulDaysLeft = regionEco?.bountifulDaysLeft ?? 0;
 
   const isDirectlyConnectedToTown = adjacent.some((c) => c.targetNode.id === STARTING_NODE_ID);
   const returnPlan = !isDirectlyConnectedToTown
@@ -99,26 +106,86 @@ export default function WildernessPanel() {
       {regionEco?.activeEvent && (
         <div
           className={`item-card ${
-            regionEco.activeEvent.roadStatus === 'BLOCKED'
-              ? 'blockade-alert-card'
-              : 'hazard-alert-card'
+            regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST'
+              ? 'bountiful-alert-card'
+              : regionEco.activeEvent.roadStatus === 'BLOCKED'
+                ? 'blockade-alert-card'
+                : 'hazard-alert-card'
           }`}
           style={{ marginBottom: 8 }}
         >
           <div className="item-card-head">
             <span className="item-card-title">
-              {regionEco.activeEvent.roadStatus === 'BLOCKED' ? '🚨 ' : '⚠️ '}
+              {regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST'
+                ? '🌿 '
+                : regionEco.activeEvent.roadStatus === 'BLOCKED'
+                  ? '🚨 '
+                  : '⚠️ '}
               当前区域事件：{regionEco.activeEvent.title}
             </span>
             <span
               className={`pill ${
-                regionEco.activeEvent.roadStatus === 'BLOCKED' ? 'danger' : 'warn'
+                regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST'
+                  ? 'safe'
+                  : regionEco.activeEvent.roadStatus === 'BLOCKED'
+                    ? 'danger'
+                    : 'warn'
               }`}
             >
-              底层 {regionEco.density.prey} · 掠食者 {regionEco.density.predator}
+              {regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST'
+                ? `余 ${bountifulDaysLeft}/${ECOLOGY_LORD_BOUNTIFUL_DAYS} 日 · 采集产出 +25%`
+                : `底层 ${regionEco.density.prey} · 掠食者 ${regionEco.density.predator}`}
             </span>
           </div>
           <div className="item-card-desc">{regionEco.activeEvent.description}</div>
+        </div>
+      )}
+
+      {bountifulDaysLeft > 0 && regionEco?.activeEvent?.type !== 'BOUNTIFUL_HARVEST' && (
+        <div className="item-card bountiful-alert-card" style={{ marginBottom: 8 }}>
+          <div className="item-card-head">
+            <span className="item-card-title">🌿 区域丰饶期生效中（{region.name}）</span>
+            <span className="pill safe">
+              余 {bountifulDaysLeft}/{ECOLOGY_LORD_BOUNTIFUL_DAYS} 日 · 采集产出 +25%
+            </span>
+          </div>
+          <div className="item-card-desc">
+            区域领主压制已解除，本区采集成功率与丰饶附加产出提升 +25%。
+          </div>
+        </div>
+      )}
+
+      {lordEntry && (
+        <div className="item-card boss-lair-card" style={{ marginBottom: 8 }}>
+          <div className="item-card-head">
+            <span className="item-card-title">👑 区域领主巢穴：{lordEntry.name}</span>
+            {lordCooldownDays > 0 ? (
+              <span className="pill safe">已讨伐 · 重生冷却余 {lordCooldownDays} 日</span>
+            ) : (
+              <span className="pill danger">
+                初始 {lordEntry.initialArmorStacks} 层岩甲 · HP {lordEntry.stats.hp}
+              </span>
+            )}
+          </div>
+          <div className="item-card-desc">
+            {lordEntry.mechanicSummary}
+          </div>
+          <div className="ingredient-list">
+            {lordEntry.loot.slotA.map((drop) => (
+              <span key={drop.materialId} className="ing-chip ok">
+                必掉：{getMaterialById(drop.materialId).name}×{drop.minQty}
+              </span>
+            ))}
+            {lordEntry.loot.slotC.map((drop) => {
+              const mat = getMaterialById(drop.materialId);
+              const pity = getPityCount(gameState.pityTracker, lordEntry.id, drop.materialId);
+              return (
+                <span key={drop.materialId} className="ing-chip">
+                  稀有：{mat.name}（{Math.round(drop.baseChance * 100)}%，保底 {pity}/{drop.pityThreshold}）
+                </span>
+              );
+            })}
+          </div>
         </div>
       )}
 
@@ -180,13 +247,22 @@ export default function WildernessPanel() {
       {/* 核心野外动作 */}
       <div className="wilderness-actions">
         {canExplore && (
-          <button type="button" className="primary-btn" onClick={explore}>
-            ⚔️ 探索遇敌（耗时 1h{regionRoadStatus === 'HAZARD' ? ' · 掠食者遇敌翻倍' : ''}）
+          <button
+            type="button"
+            className="primary-btn"
+            disabled={Boolean(lordEntry && lordCooldownDays > 0 && node.encounterPool.length === 1)}
+            onClick={explore}
+          >
+            {lordEntry
+              ? lordCooldownDays > 0
+                ? `👑 ${lordEntry.name}重生冷却中（余 ${lordCooldownDays} 日）`
+                : `🔥 挑战区域领主：${lordEntry.name}（耗时 1h）`
+              : `⚔️ 探索遇敌（耗时 1h${regionRoadStatus === 'HAZARD' ? ' · 掠食者遇敌翻倍' : ''}）`}
           </button>
         )}
         {canGather && (
           <button type="button" className="secondary-btn" onClick={gather}>
-            ⛏️ 采集资源（耗时 1h）
+            ⛏️ 采集资源（耗时 1h{bountifulDaysLeft > 0 ? ' · 丰饶 +25%' : ''}）
           </button>
         )}
       </div>

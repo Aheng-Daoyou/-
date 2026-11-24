@@ -8,7 +8,8 @@ import {
 } from '../data.ts';
 import { resolveRegionRoadDisruption } from '../ecology/engine.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
-import { applyExpAndLevelUp } from '../progression/index.ts';
+import { renderTemplateFromState } from '../narrative/index.ts';
+import { addFactionReputation, applyExpAndLevelUp } from '../progression/index.ts';
 import type {
   EngineActionOutcome,
   FactEvent,
@@ -167,16 +168,27 @@ export function acceptQuest(state: GameState, questId: string): EngineActionOutc
     };
   }
 
+  const renderedAccept = renderTemplateFromState(state, 'quest_accept', {
+    questName: quest.name,
+    playerName: state.player.name,
+  });
+
   const acceptEvent: FactEvent = {
     turn: 0,
     type: 'QUEST_ACCEPTED',
     actor: 'PLAYER',
-    message: `在星环公会接取委托「${quest.name}」：${quest.description}`,
-    payload: { questId: quest.id, factionId: quest.factionId },
+    message: renderedAccept.text,
+    payload: {
+      questId: quest.id,
+      factionId: quest.factionId,
+      templateIndex: renderedAccept.templateIndex,
+    },
   };
 
   let nextState: GameState = {
     ...state,
+    rng: renderedAccept.rng,
+    narrative: renderedAccept.narrative,
     quests: {
       ...state.quests,
       [quest.id]: {
@@ -308,26 +320,39 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
 
   const levelResult = applyExpAndLevelUp(playerAfterDeliver, quest.rewards.exp);
   const faction = getFactionById(quest.factionId);
+  const region = getRegionById(quest.regionId);
   const prevRep = state.reputation[quest.factionId] ?? 0;
   const nextRep = prevRep + quest.rewards.reputation;
+
+  const renderedComplete = renderTemplateFromState(state, 'quest_complete', {
+    questName: quest.name,
+    playerName: state.player.name,
+    regionName: region.name,
+    rewardCopper: quest.rewards.copper,
+    rewardReputation: quest.rewards.reputation,
+  });
 
   const completeEvent: FactEvent = {
     turn: 0,
     type: 'QUEST_COMPLETED',
     actor: 'PLAYER',
-    message: `提交委托「${quest.name}」成功！获得 ${quest.rewards.copper} 铜币、${quest.rewards.exp} 经验与 ${quest.rewards.reputation} 点「${faction.name}」声望（当前 ${nextRep}）。`,
+    message: renderedComplete.text,
     payload: {
       questId: quest.id,
       factionId: quest.factionId,
+      factionName: faction.name,
       rewardCopper: quest.rewards.copper,
       rewardExp: quest.rewards.exp,
       rewardReputation: quest.rewards.reputation,
       reputationAfter: nextRep,
+      templateIndex: renderedComplete.templateIndex,
     },
   };
 
   let nextState: GameState = {
     ...state,
+    rng: renderedComplete.rng,
+    narrative: renderedComplete.narrative,
     player: levelResult.player,
     quests: {
       ...state.quests,
@@ -338,13 +363,14 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
         completedCount: current.completedCount + 1,
       },
     },
-    reputation: {
-      ...state.reputation,
-      [quest.factionId]: nextRep,
-    },
   };
 
-  const allEvents: FactEvent[] = [completeEvent, ...levelResult.events];
+  const repResult = addFactionReputation(nextState, quest.factionId, quest.rewards.reputation, {
+    appendToLogs: false,
+  });
+  nextState = repResult.state;
+
+  const allEvents: FactEvent[] = [completeEvent, ...levelResult.events, ...repResult.events];
   nextState = appendFactLogs(nextState, allEvents);
 
   // 若为疏通商路紧急委托，交付完成后立刻解除区域封锁/外溢并恢复道路为 OPEN（3 游戏日物价回落）

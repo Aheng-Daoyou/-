@@ -26,6 +26,7 @@ import {
   applyGatherToEcology,
   applyMonsterKillToEcology,
   createInitialEcologyState,
+  ECOLOGY_LORD_BOUNTIFUL_DAYS,
   generateDailyEcologyBriefings,
   getEdgeEncounterMultiplier,
   getMonsterRespawnCooldownDays,
@@ -33,10 +34,14 @@ import {
   getRegionPrimaryTradeEdgeId,
   isPredatorSpilloverActive,
 } from '../ecology/index.ts';
-import { createInitialMarketState } from '../economy/index.ts';
+import { createInitialMarketState, getMaterialMarketQuotes } from '../economy/index.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { resolveLoot } from '../loot/index.ts';
-import { applyExpAndLevelUp } from '../progression/index.ts';
+import {
+  createInitialNarrativeMemory,
+  renderTemplateFromState,
+} from '../narrative/index.ts';
+import { applyExpAndLevelUp, meetsFactionRank } from '../progression/index.ts';
 import {
   createInitialQuestStates,
   recordQuestMonsterKill,
@@ -64,6 +69,7 @@ import type {
   GatherResultMeta,
   ReturnToTownResultMeta,
   ShortestPathPlan,
+  TavernGossipResultMeta,
   TravelResultMeta,
 } from './types.ts';
 
@@ -177,6 +183,8 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     player: {
       name: trimmedName,
       classId: cls.id,
+      promotedFromClassId: null,
+      promotedOnDay: null,
       level: 1,
       exp: 0,
       hp: baseStats.maxHp,
@@ -200,6 +208,7 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     ecology: initialEcology,
     market: initialMarket,
     dailyBriefings: initialBriefings,
+    narrative: createInitialNarrativeMemory(),
     quests: createInitialQuestStates(),
     reputation,
     codex: {},
@@ -602,12 +611,14 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
   }
 
   const regionEco = state.ecology[node.regionId];
-  const bountifulBonus = (regionEco?.bountifulDaysLeft ?? 0) > 0 ? 1.25 : 1.0;
+  const bountifulActive = (regionEco?.bountifulDaysLeft ?? 0) > 0;
+  const bountifulBonus = bountifulActive ? 1.25 : 1.0;
 
   let currentRng = state.rng;
   let nextMaterials = state.player.inventory.materials;
   const drops: GatherDropSummary[] = [];
   let totalGatheredQty = 0;
+  let bountifulBonusQty = 0;
 
   for (const source of node.gatherSources) {
     const effectiveChance = Math.min(1, source.baseChance * bountifulBonus);
@@ -616,8 +627,18 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     if (!hit) {
       continue;
     }
-    const [qty, rngAfterQty] = nextInt(currentRng, source.minQty, source.maxQty);
+    const [baseQty, rngAfterQty] = nextInt(currentRng, source.minQty, source.maxQty);
     currentRng = rngAfterQty;
+    let qty = baseQty;
+    if (bountifulActive) {
+      const [extraHit, rngAfterExtra] = rollChance(currentRng, 0.25);
+      currentRng = rngAfterExtra;
+      if (extraHit) {
+        const bonus = Math.max(1, Math.round(baseQty * 0.25));
+        qty += bonus;
+        bountifulBonusQty += bonus;
+      }
+    }
     const mat = getMaterialById(source.materialId);
     nextMaterials = adjustRecordCount(nextMaterials, mat.id, qty);
     totalGatheredQty += qty;
@@ -633,15 +654,18 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     drops.length > 0
       ? drops.map((d) => `${d.materialName}×${d.qty}`).join('、')
       : '未能发现成熟素材，空手而归';
+  const bountifulSuffix = bountifulActive ? '（🌿 丰饶期采集产出 +25%）' : '';
 
   const event: FactEvent = {
     turn: 0,
     type: 'GATHER_EXECUTED',
     actor: 'PLAYER',
-    message: `在「${node.name}」采集 1 小时：${drops.length > 0 ? `收获 ${summaryText}` : summaryText}。`,
+    message: `在「${node.name}」采集 1 小时：${drops.length > 0 ? `收获 ${summaryText}` : summaryText}${bountifulSuffix}。`,
     payload: {
       nodeId: node.id,
       drops,
+      bountifulActive,
+      bountifulBonusQty,
     },
   };
 
@@ -667,6 +691,8 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
       nodeId: node.id,
       nodeName: node.name,
       drops,
+      bountifulActive,
+      bountifulBonusQty,
     },
   };
 }
@@ -824,13 +850,30 @@ export function dispatchCombatAction(
   let nextWorld = state.world;
   let nextCodex = state.codex;
   let nextPity = state.pityTracker;
+  let nextNarrative = state.narrative;
   let lastLoot = state.lastCombatLoot;
   const collectedEvents: FactEvent[] = [...step.events];
+  const globalNarrativeEvents: FactEvent[] = [];
 
   if (combatAfter.status === 'VICTORY') {
+    const monster = getMonsterById(combatAfter.enemy.monsterId);
+    const hasSilverAstralRank = meetsFactionRank(
+      'faction_astral_ring',
+      state.reputation['faction_astral_ring'] ?? 0,
+      'SILVER',
+    );
+    const silverExtraLootRollChance = hasSilverAstralRank
+      ? (FACTIONS_DATA.find((f) => f.id === 'faction_astral_ring')?.perks[
+          'silverExtraLootRollChance'
+        ] ?? 0.1)
+      : 0;
+
     const lootOutput = resolveLoot(
       combatAfter.enemy.monsterId,
-      { brokenKill: combatAfter.triggeredBreakKill },
+      {
+        brokenKill: combatAfter.triggeredBreakKill,
+        extraSlotBRollChance: silverExtraLootRollChance,
+      },
       nextPity,
       nextRng,
       combatAfter.turn,
@@ -858,12 +901,60 @@ export function dispatchCombatAction(
 
     nextCodex = recordMonsterKill(nextCodex, combatAfter.enemy.monsterId);
 
-    combatAfter = {
-      ...combatAfter,
-      log: [...combatAfter.log, ...lootOutput.events, ...levelResult.events],
+    const lootSummary =
+      lootOutput.result.drops.length > 0
+        ? lootOutput.result.drops.map((d) => `${d.materialName}×${d.qty}`).join('、')
+        : '零散战利品';
+    const isBoss = monster.niche === 'LORD';
+    const region = getRegionById(monster.regionId);
+
+    const renderedVictory = renderTemplateFromState(
+      { rng: nextRng, narrative: nextNarrative },
+      isBoss ? 'boss_victory' : 'combat_victory',
+      {
+        monsterName: monster.name,
+        playerName: nextPlayer.name,
+        regionName: region.name,
+        expGained: lootOutput.result.expReward,
+        copperGained: lootOutput.result.copperReward,
+        lootSummary,
+        bountifulDays: ECOLOGY_LORD_BOUNTIFUL_DAYS,
+      },
+    );
+    nextRng = renderedVictory.rng;
+    nextNarrative = {
+      ...renderedVictory.narrative,
+      latestVictoryNarrative: renderedVictory.text,
     };
 
-    collectedEvents.push(...lootOutput.events, ...levelResult.events);
+    const victoryNarrativeEvent: FactEvent = {
+      turn: combatAfter.turn,
+      type: isBoss ? 'BOSS_DEFEATED' : 'COMBAT_VICTORY',
+      actor: 'SYSTEM',
+      message: renderedVictory.text,
+      payload: {
+        monsterId: monster.id,
+        monsterName: monster.name,
+        isBoss,
+        expGained: lootOutput.result.expReward,
+        copperGained: lootOutput.result.copperReward,
+        lootSummary,
+        templateIndex: renderedVictory.templateIndex,
+      },
+    };
+    globalNarrativeEvents.push(victoryNarrativeEvent);
+
+    combatAfter = {
+      ...combatAfter,
+      log: [
+        ...combatAfter.log,
+        ...lootOutput.events,
+        ...(isBoss ? [victoryNarrativeEvent] : []),
+        ...levelResult.events,
+      ],
+    };
+
+    collectedEvents.push(...lootOutput.events, ...(isBoss ? [victoryNarrativeEvent] : []), ...levelResult.events);
   } else if (combatAfter.status === 'DEFEAT' && combatAfter.defeatRescue) {
     const rescue = combatAfter.defeatRescue;
     nextPlayer = {
@@ -876,6 +967,27 @@ export function dispatchCombatAction(
       ...nextWorld,
       currentNodeId: rescue.returnNodeId,
     };
+
+    const renderedRescue = renderTemplateFromState(
+      { rng: nextRng, narrative: nextNarrative },
+      'combat_defeat_rescue',
+      {
+        copperLost: rescue.copperLost,
+        playerName: nextPlayer.name,
+      },
+    );
+    nextRng = renderedRescue.rng;
+    nextNarrative = renderedRescue.narrative;
+    globalNarrativeEvents.push({
+      turn: combatAfter.turn,
+      type: 'COMBAT_DEFEAT_RESCUE',
+      actor: 'SYSTEM',
+      message: renderedRescue.text,
+      payload: {
+        ...rescue,
+        templateIndex: renderedRescue.templateIndex,
+      },
+    });
   }
 
   let nextState: GameState = {
@@ -885,19 +997,21 @@ export function dispatchCombatAction(
     codex: nextCodex,
     pityTracker: nextPity,
     rng: nextRng,
+    narrative: nextNarrative,
     activeCombat: combatAfter,
     lastCombatLoot: lastLoot,
   };
 
-  // 将关键结局/回合事件记入全局日志（战斗内细节已保存在 activeCombat.log，全局日志记录开战/结算/升级/委托进度）
+  // 将关键结局/回合事件记入全局日志（胜利与战败优先使用本地模板渲染的手账叙事）
   const globalNotableTypes = new Set([
-    'COMBAT_VICTORY',
-    'COMBAT_DEFEAT_RESCUE',
     'ENEMY_FLED',
     'LOOT_RESOLVED',
     'PLAYER_LEVELED_UP',
   ]);
-  const notableEvents = collectedEvents.filter((ev) => globalNotableTypes.has(ev.type));
+  const notableEvents = [
+    ...globalNarrativeEvents,
+    ...collectedEvents.filter((ev) => globalNotableTypes.has(ev.type)),
+  ];
   nextState = appendFactLogs(nextState, notableEvents);
 
   if (combatAfter.status === 'VICTORY') {
@@ -1095,5 +1209,79 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     ok: true,
     state: ticked.state,
     events: [restEvent, ...ticked.events],
+  };
+}
+
+/**
+ * 在灰棘堡「断剑与麦酒」酒馆吧台打听北境传闻（纯函数本地模板渲染，确定性 RNG 抽取不重复单调）。
+ */
+export function listenTavernGossip(state: GameState): EngineActionOutcome<TavernGossipResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法在酒馆打听传闻。', state, events: [] };
+  }
+
+  const currentNode = getNodeById(state.world.currentNodeId);
+  if (!currentNode.facilities.includes('tavern')) {
+    return { ok: false, reason: '只有在灰棘堡「断剑与麦酒」酒馆才能打听吧台传闻。', state, events: [] };
+  }
+
+  const materialQuotes = getMaterialMarketQuotes(state);
+  const hotQuote =
+    [...materialQuotes].sort((a, b) => b.changeFromBasePct - a.changeFromBasePct)[0] ??
+    materialQuotes[0];
+
+  const disruptedConn = getAdjacentConnections(state.world.currentNodeId).find(({ edge }) => {
+    const status = state.world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+    return status === 'BLOCKED' || status === 'HAZARD';
+  });
+  const regionName = disruptedConn
+    ? getRegionById(disruptedConn.edge.regionId).name
+    : (hotQuote?.originRegionName ?? '青苔林道');
+  const hotMaterialName = hotQuote?.name ?? '精炼铁锭';
+  const hotMaterialPrice = hotQuote?.buyPrice ?? 75;
+
+  const rendered = renderTemplateFromState(state, 'tavern_gossip', {
+    regionName,
+    hotMaterialName,
+    hotMaterialPrice,
+    playerName: state.player.name,
+  });
+
+  const gossipEvent: FactEvent = {
+    turn: 0,
+    type: 'TAVERN_GOSSIP_HEARD',
+    actor: 'SYSTEM',
+    message: `🍺 ${rendered.text}`,
+    payload: {
+      templateIndex: rendered.templateIndex,
+      regionName,
+      hotMaterialName,
+      hotMaterialPrice,
+    },
+  };
+
+  const nextState = appendFactLogs(
+    {
+      ...state,
+      rng: rendered.rng,
+      narrative: {
+        ...rendered.narrative,
+        latestTavernGossip: rendered.text,
+      },
+    },
+    [gossipEvent],
+  );
+
+  return {
+    ok: true,
+    state: nextState,
+    events: [gossipEvent],
+    meta: {
+      text: rendered.text,
+      templateIndex: rendered.templateIndex,
+      regionName,
+      hotMaterialName,
+      hotMaterialPrice,
+    },
   };
 }

@@ -153,6 +153,20 @@ export interface ClassPassive {
   readonly description: string;
 }
 
+export interface ClassPromotionRequirements {
+  readonly minLevel: number;
+  readonly factionId: string;
+  readonly minReputationRank: FactionRankId;
+  readonly requiredKills: readonly {
+    readonly monsterId: string;
+    readonly count: number;
+  }[];
+  readonly requiredMaterials: readonly {
+    readonly materialId: string;
+    readonly qty: number;
+  }[];
+}
+
 export interface CharacterClassData {
   readonly id: string;
   readonly name: string;
@@ -163,6 +177,7 @@ export interface CharacterClassData {
   readonly description: string;
   readonly skillIds: readonly string[];
   readonly levelGrowth: readonly LevelGrowthEntry[];
+  readonly promotionRequirements: ClassPromotionRequirements | null;
   readonly promotionBonus: {
     readonly maxHp: number;
     readonly maxEther: number;
@@ -528,6 +543,16 @@ export interface FallbackTemplatesData {
   readonly combat_defeat_rescue: readonly string[];
   readonly ecology_briefing: readonly string[];
   readonly npc_greeting: readonly string[];
+  readonly boss_victory: readonly string[];
+  readonly class_promotion: readonly string[];
+}
+
+export type TemplateCategory = keyof FallbackTemplatesData;
+
+export interface NarrativeMemoryState {
+  readonly lastTemplateIndices: Readonly<Record<string, number>>;
+  readonly latestTavernGossip: string | null;
+  readonly latestVictoryNarrative: string | null;
 }
 
 export interface ComputedPlayerStats {
@@ -558,6 +583,8 @@ export interface PlayerInventory {
 export interface PlayerState {
   readonly name: string;
   readonly classId: string;
+  readonly promotedFromClassId: string | null;
+  readonly promotedOnDay: number | null;
   readonly level: number;
   readonly exp: number;
   readonly hp: number;
@@ -612,6 +639,7 @@ export interface GameState {
   readonly ecology: Readonly<Record<string, RegionEcologyState>>;
   readonly market: MarketState;
   readonly dailyBriefings: readonly EcologyBriefingItem[];
+  readonly narrative: NarrativeMemoryState;
   readonly quests: Readonly<Record<string, QuestProgressState>>;
   readonly reputation: Readonly<Record<string, number>>;
   readonly codex: Readonly<Record<string, MonsterCodexProgress>>;
@@ -691,7 +719,11 @@ export type FactEventType =
   | 'ROAD_STATUS_CHANGED'
   | 'MARKET_PRICES_UPDATED'
   | 'EMERGENCY_QUEST_UNLOCKED'
-  | 'DAILY_BRIEFING_GENERATED';
+  | 'DAILY_BRIEFING_GENERATED'
+  | 'FACTION_RANK_UP'
+  | 'CLASS_PROMOTED'
+  | 'TAVERN_GOSSIP_HEARD'
+  | 'BOSS_DEFEATED';
 
 export interface FactEvent {
   readonly turn: number;

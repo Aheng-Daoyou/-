@@ -82,3 +82,126 @@ export function DebugSlidersIcon({ size = 13 }: { readonly size?: number }) {
     </svg>
   );
 }
+
+export function SelectedStarIcon({ size = 13 }: { readonly size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M8 1.5L9.75 6.25L14.5 8L9.75 9.75L8 14.5L6.25 9.75L1.5 8L6.25 6.25L8 1.5Z"
+        fill="currentColor"
+      />
+    </svg>
+  );
+}
+
+export function ClassEmblemIcon({
+  classId,
+  size = 15,
+}: {
+  readonly classId: string;
+  readonly size?: number;
+}) {
+  switch (classId) {
+    case 'class_ranger':
+      return (
+        <svg
+          viewBox="0 0 16 16"
+          width={size}
+          height={size}
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M4.5 2.5C9.5 4.2 9.5 11.8 4.5 13.5M4.5 2.5V13.5"
+            stroke="currentColor"
+            strokeWidth="1.3"
+            strokeLinecap="round"
+          />
+          <path
+            d="M2.5 8H13.5M10.8 5.5L13.5 8L10.8 10.5"
+            stroke="currentColor"
+            strokeWidth="1.4"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+    case 'class_arcanist':
+      return (
+        <svg
+          viewBox="0 0 16 16"
+          width={size}
+          height={size}
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <circle cx="10" cy="5.5" r="3.2" stroke="currentColor" strokeWidth="1.3" />
+          <path
+            d="M10 1.4V3M10 8V9.6M5.9 5.5H7.5M12.5 5.5H14.1"
+            stroke="currentColor"
+            strokeWidth="1.1"
+            strokeLinecap="round"
+          />
+          <path
+            d="M2.8 13.5L7.6 8.3"
+            stroke="currentColor"
+            strokeWidth="1.6"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    case 'class_vanguard_knight':
+      return (
+        <svg
+          viewBox="0 0 16 16"
+          width={size}
+          height={size}
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M3.2 2.5H12.8V7.8C12.8 11.1 8 13.8 8 13.8C8 13.8 3.2 11.1 3.2 7.8V2.5Z"
+            stroke="currentColor"
+            strokeWidth="1.45"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M8 2.8V13.4M3.5 6.8H12.5"
+            stroke="currentColor"
+            strokeWidth="1.15"
+            strokeLinecap="round"
+          />
+        </svg>
+      );
+    default:
+      // class_squire: 盾剑纹章
+      return (
+        <svg
+          viewBox="0 0 16 16"
+          width={size}
+          height={size}
+          fill="none"
+          aria-hidden="true"
+          focusable="false"
+        >
+          <path
+            d="M3.2 12.8L12.6 3.4M10.2 3.2H12.8V5.8M4.6 9.4L6.6 11.4M2.4 11.6L4.4 13.6"
+            stroke="currentColor"
+            strokeWidth="1.45"
+            strokeLinecap="round"
+            strokeLinejoin="round"
+          />
+        </svg>
+      );
+  }
+}

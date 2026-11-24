@@ -83,6 +83,7 @@ export default function CombatPanel() {
   const lastLoot = gameState.lastCombatLoot;
   const { player, enemy } = combat;
   const monsterData = getMonsterById(enemy.monsterId);
+  const isBossFight = monsterData.niche === 'LORD';
   const hasHighSpeed = monsterData.traits.includes('HIGH_SPEED');
   const classSkills = getClassSkills(player.classId);
   const effectivePlayerDef = getEffectivePlayerDef(player);
@@ -94,12 +95,18 @@ export default function CombatPanel() {
   return (
     <section className="panel">
       <div className="panel-title">
-        <span>⚔️ 野外遭遇战 — 第 {combat.turn} 回合</span>
-        <span className="pill danger">
+        <span>
+          {isBossFight ? '👑 区域领主 Boss 战' : '⚔️ 野外遭遇战'} — 第 {combat.turn} 回合
+        </span>
+        <span className={`pill ${isBossFight ? 'gold' : 'danger'}`}>
           {combat.status === 'ONGOING'
-            ? '纯回合制交锋中'
+            ? isBossFight
+              ? '领主激战中'
+              : '纯回合制交锋中'
             : combat.status === 'VICTORY'
-              ? '战斗胜利'
+              ? isBossFight
+                ? '👑 领主讨伐成功'
+                : '战斗胜利'
               : combat.status === 'DEFEAT'
                 ? '战败救援'
                 : '魔物逃跑'}
@@ -179,6 +186,11 @@ export default function CombatPanel() {
           </div>
 
           <div className="badge-row">
+            {player.passives.map((p) => (
+              <span key={p.id} className="badge counter" title={p.description}>
+                🛡️ 被动：{p.name}
+              </span>
+            ))}
             {player.shield > 0 && <span className="badge shield">护盾 {player.shield}</span>}
             {player.chanting && (
               <span className="badge chant">[咏唱] {player.chanting.skillName}</span>
@@ -364,11 +376,13 @@ export default function CombatPanel() {
                             {skill.name} {skill.tags.map((t) => TAG_LABELS[t]).join('')}
                           </span>
                           <span className="skill-cost">
-                            {canUseReagent && reagentName
-                              ? `耗 ${reagentName}×1`
-                              : skill.etherCost > 0
-                                ? `耗 ${skill.etherCost} 星素`
-                                : `+${skill.etherGain} 星素`}
+                            {skill.consumesShieldAsTrueDamage
+                              ? `耗 ${skill.etherCost} 星素 + ${player.shield} 盾`
+                              : canUseReagent && reagentName
+                                ? `耗 ${reagentName}×1`
+                                : skill.etherCost > 0
+                                  ? `耗 ${skill.etherCost} 星素`
+                                  : `+${skill.etherGain} 星素`}
                           </span>
                         </div>
                         <div className="skill-desc">{skill.description}</div>
@@ -414,9 +428,21 @@ export default function CombatPanel() {
             {combat.status === 'VICTORY' && (
               <>
                 <strong>
-                  🏆 讨伐成功！击败了「{enemy.name}」
+                  {isBossFight ? '👑 区域领主讨伐成功！' : '🏆 讨伐成功！'}击败了「{enemy.name}」
                   {combat.triggeredBreakKill ? '（破防击杀：Slot B 移除空槽！）' : ''}
                 </strong>
+                {gameState.narrative.latestVictoryNarrative && (
+                  <div className="victory-chronicle">
+                    {gameState.narrative.latestVictoryNarrative}
+                  </div>
+                )}
+                {isBossFight && (
+                  <div style={{ marginTop: 4 }}>
+                    <span className="pill safe">
+                      🌿 赤铁矿谷已进入 14 日丰饶期（采集产出 +25%，已同步至《每日生态简报》）
+                    </span>
+                  </div>
+                )}
                 {lastLoot && (
                   <div className="loot-list" style={{ marginTop: 4 }}>
                     <div style={{ fontSize: 12 }}>

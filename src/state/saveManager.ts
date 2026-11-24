@@ -2,8 +2,10 @@ import { z } from 'zod';
 import {
   createInitialEcologyState,
   createInitialMarketState,
+  createInitialNarrativeMemory,
   CURRENT_SCHEMA_VERSION,
   generateDailyEcologyBriefings,
+  getClassById,
   MARKET_RULES_DATA,
   type FactEvent,
   type GameState,
@@ -30,7 +32,7 @@ const PlayerInventorySchema = z.object({
   equipment: z.record(z.string(), NonNegInt),
 });
 
-const PlayerStateSchema = z.object({
+const PlayerStateV2Schema = z.object({
   name: z.string().min(1),
   classId: z.string().min(1),
   level: z.number().int().min(1),
@@ -40,6 +42,17 @@ const PlayerStateSchema = z.object({
   copper: NonNegInt,
   equipped: EquippedSlotsSchema,
   inventory: PlayerInventorySchema,
+});
+
+const PlayerStateV3Schema = PlayerStateV2Schema.extend({
+  promotedFromClassId: z.string().nullable(),
+  promotedOnDay: z.number().int().min(1).nullable(),
+});
+
+const NarrativeMemoryStateSchema = z.object({
+  lastTemplateIndices: z.record(z.string(), NonNegInt),
+  latestTavernGossip: z.string().nullable(),
+  latestVictoryNarrative: z.string().nullable(),
 });
 
 const WorldStateSchema = z.object({
@@ -144,7 +157,7 @@ const EcologyBriefingItemSchema = z.object({
 
 export const GameStateV1Schema = z.object({
   schemaVersion: z.literal(1),
-  player: PlayerStateSchema,
+  player: PlayerStateV2Schema,
   world: WorldStateSchema,
   quests: z.record(z.string(), QuestProgressStateSchema),
   reputation: z.record(z.string(), NonNegInt),
@@ -159,7 +172,7 @@ export const GameStateV1Schema = z.object({
 
 export const GameStateV2Schema = z.object({
   schemaVersion: z.literal(2),
-  player: PlayerStateSchema,
+  player: PlayerStateV2Schema,
   world: WorldStateSchema,
   ecology: z.record(z.string(), RegionEcologyStateSchema),
   market: MarketStateSchema,
@@ -175,7 +188,27 @@ export const GameStateV2Schema = z.object({
   logs: z.array(GameLogEntrySchema),
 });
 
+export const GameStateV3Schema = z.object({
+  schemaVersion: z.literal(3),
+  player: PlayerStateV3Schema,
+  world: WorldStateSchema,
+  ecology: z.record(z.string(), RegionEcologyStateSchema),
+  market: MarketStateSchema,
+  dailyBriefings: z.array(EcologyBriefingItemSchema),
+  narrative: NarrativeMemoryStateSchema,
+  quests: z.record(z.string(), QuestProgressStateSchema),
+  reputation: z.record(z.string(), NonNegInt),
+  codex: z.record(z.string(), MonsterCodexProgressSchema),
+  pityTracker: z.record(z.string(), NonNegInt),
+  rng: RngStateSchema,
+  activeCombat: z.any().nullable(),
+  lastCombatLoot: z.any().nullable(),
+  nextLogId: z.number().int().min(1),
+  logs: z.array(GameLogEntrySchema),
+});
+
 type GameStateV1 = z.infer<typeof GameStateV1Schema>;
+type GameStateV2 = z.infer<typeof GameStateV2Schema>;
 
 /**
  * 将 M3 旧存档（v1）安全迁移至 M4（v2）：
@@ -183,7 +216,7 @@ type GameStateV1 = z.infer<typeof GameStateV1Schema>;
  * - 补齐当前日动态行市状态并保留当日已购限额扣减后的剩余库存
  * - 生成当日初始《每日生态简报》
  */
-export function migrateV1toV2(v1: GameStateV1): GameState {
+export function migrateV1toV2(v1: GameStateV1): GameStateV2 {
   const ecology = createInitialEcologyState();
   const baseMarket = createInitialMarketState(v1.world.day);
 
@@ -217,11 +250,40 @@ export function migrateV1toV2(v1: GameStateV1): GameState {
   });
 
   return {
-    ...(v1 as unknown as Omit<GameState, 'schemaVersion' | 'ecology' | 'market' | 'dailyBriefings'>),
+    ...v1,
+    schemaVersion: 2,
+    ecology: ecology as unknown as GameStateV2['ecology'],
+    market: market as unknown as GameStateV2['market'],
+    dailyBriefings: dailyBriefings as unknown as GameStateV2['dailyBriefings'],
+  };
+}
+
+/**
+ * 将 M4 旧存档（v2）无损迁移至 M5（v3）：
+ * - 补齐角色二转记录字段（promotedFromClassId / promotedOnDay）
+ * - 补齐本地模板防重复记忆与酒馆/胜利叙事缓存（narrative）
+ * - 完整保留既有生态丰饶期、商路、行市、声望、图鉴与委托进度
+ */
+export function migrateV2toV3(v2: GameStateV2): GameState {
+  let inferredParent: string | null = null;
+  try {
+    const cls = getClassById(v2.player.classId);
+    if (cls.tier === 2 && cls.parentClassId) {
+      inferredParent = cls.parentClassId;
+    }
+  } catch {
+    inferredParent = null;
+  }
+
+  return {
+    ...(v2 as unknown as Omit<GameState, 'schemaVersion' | 'player' | 'narrative'>),
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    ecology,
-    market,
-    dailyBriefings,
+    player: {
+      ...v2.player,
+      promotedFromClassId: inferredParent,
+      promotedOnDay: null,
+    },
+    narrative: createInitialNarrativeMemory(),
   };
 }
 
@@ -247,7 +309,7 @@ export async function computeSha256Hex(input: string): Promise<string> {
 
 /**
  * 存档版本迁移器入口：
- * 支持 v1 -> v2 安全无损迁移，并通过 v2 Zod Schema 强校验。
+ * 支持 v1 -> v2 -> v3 链式安全无损迁移，并通过 v3 Zod Schema 强校验。
  */
 export function migrateAndValidateGameState(raw: unknown): GameState {
   if (!raw || typeof raw !== 'object') {
@@ -264,21 +326,30 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v1 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV1toV2(parsedV1.data);
+    candidate = migrateV2toV3(migrateV1toV2(parsedV1.data));
+  } else if (version === 2) {
+    const parsedV2 = GameStateV2Schema.safeParse(raw);
+    if (!parsedV2.success) {
+      const firstIssue = parsedV2.error.issues[0];
+      throw new Error(
+        `旧存档 v2 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
+      );
+    }
+    candidate = migrateV2toV3(parsedV2.data);
   } else if (version !== CURRENT_SCHEMA_VERSION) {
     throw new Error(
-      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
+      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1/v2 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
     );
   }
 
-  const parsedV2 = GameStateV2Schema.safeParse(candidate);
-  if (!parsedV2.success) {
-    const firstIssue = parsedV2.error.issues[0];
+  const parsedV3 = GameStateV3Schema.safeParse(candidate);
+  if (!parsedV3.success) {
+    const firstIssue = parsedV3.error.issues[0];
     throw new Error(
       `存档 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
     );
   }
-  return parsedV2.data as unknown as GameState;
+  return parsedV3.data as unknown as GameState;
 }
 
 export interface DualSlotSaveResult {

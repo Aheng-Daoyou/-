@@ -26,7 +26,13 @@ function getAdventureLogClass(entry: GameLogEntry): string {
   switch (entry.type) {
     case 'COMBAT_VICTORY':
     case 'LOOT_RESOLVED':
+    case 'ECOLOGY_EVENT_RESOLVED':
       return 'victory';
+    case 'BOSS_DEFEATED':
+      return 'boss';
+    case 'CLASS_PROMOTED':
+    case 'FACTION_RANK_UP':
+      return 'promotion';
     case 'COMBAT_DEFEAT_RESCUE':
     case 'ROAD_STATUS_CHANGED':
     case 'ECOLOGY_EVENT_TRIGGERED':
@@ -42,9 +48,8 @@ function getAdventureLogClass(entry: GameLogEntry): string {
     case 'MARKET_BUY':
     case 'MARKET_SELL':
     case 'MARKET_PRICES_UPDATED':
+    case 'TAVERN_GOSSIP_HEARD':
       return 'craft';
-    case 'ECOLOGY_EVENT_RESOLVED':
-      return 'victory';
     case 'PLAYER_LEVELED_UP':
       return 'level';
     default:

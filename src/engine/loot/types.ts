@@ -38,6 +38,7 @@ export interface LootResult {
 export interface LootResolutionOptions {
   readonly brokenKill?: boolean;
   readonly hasEcologyWhistle?: boolean;
+  readonly extraSlotBRollChance?: number;
 }
 
 export interface LootResolutionOutput {

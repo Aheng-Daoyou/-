@@ -8,15 +8,19 @@ import {
   completeQuest,
   craftRecipe,
   createNewGameState,
+  debugPreparePromotionExam,
   debugSimulatePredatorClearance,
   debugSimulatePredatorSurge,
   debugSimulatePreyCull,
+  debugStartBossEncounter,
   dismissFinishedCombat,
   dispatchCombatAction,
   engageRoadBlockade,
   equipItem,
   exploreEncounter,
   gatherAtCurrentNode,
+  listenTavernGossip,
+  promotePlayerClass,
   restAtTavern,
   sellConsumableToShop,
   sellEquipmentToShop,
@@ -88,13 +92,17 @@ export interface GameStoreState {
   completeQuest: (questId: string) => void;
   useConsumable: (consumableId: string) => void;
   restAtTavern: () => void;
+  listenGossip: () => void;
+  promoteClass: (targetClassId: string) => void;
 
-  // M4 世界日推进与制作人验收调试指令（纯引擎驱动）
+  // M4/M5 世界日推进与制作人验收调试指令（纯引擎驱动）
   advanceDay: () => void;
   advanceDays: (days: number) => void;
   debugCullPrey: (regionId: string, kills?: number) => void;
   debugSurgePredator: (regionId: string) => void;
   debugClearPredators: (regionId: string, kills?: number) => void;
+  debugPreparePromotion: () => void;
+  debugStartBoss: () => void;
 
   exportSaveJson: () => Promise<string | null>;
   importSaveJson: (rawJson: string) => Promise<boolean>;
@@ -381,6 +389,18 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => out.events[0]?.message ?? null,
       ),
 
+    listenGossip: () =>
+      applyEngineAction(
+        (s) => listenTavernGossip(s),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    promoteClass: (targetClassId) =>
+      applyEngineAction(
+        (s) => promotePlayerClass(s, targetClassId),
+        (out) => out.meta?.narrativeText ?? out.events[0]?.message ?? null,
+      ),
+
     advanceDay: () =>
       applyEngineAction(
         (s) => advanceWorldDay(s),
@@ -416,6 +436,18 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     debugClearPredators: (regionId, kills = 4) =>
       applyEngineAction(
         (s) => debugSimulatePredatorClearance(s, regionId, kills),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
+      ),
+
+    debugPreparePromotion: () =>
+      applyEngineAction(
+        (s) => debugPreparePromotionExam(s),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
+      ),
+
+    debugStartBoss: () =>
+      applyEngineAction(
+        (s) => debugStartBossEncounter(s),
         (out) => out.events[out.events.length - 1]?.message ?? null,
       ),
 

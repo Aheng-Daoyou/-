@@ -14,6 +14,16 @@ export interface GatherResultMeta {
   readonly nodeId: string;
   readonly nodeName: string;
   readonly drops: readonly GatherDropSummary[];
+  readonly bountifulActive: boolean;
+  readonly bountifulBonusQty: number;
+}
+
+export interface TavernGossipResultMeta {
+  readonly text: string;
+  readonly templateIndex: number;
+  readonly regionName: string;
+  readonly hotMaterialName: string;
+  readonly hotMaterialPrice: number;
 }
 
 export interface TravelResultMeta {

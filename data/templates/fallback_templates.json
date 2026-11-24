@@ -54,5 +54,19 @@
     "「欢迎光临金色天平灰棘商行。今天的报价全挂在行市看板上，童叟无欺。」",
     "「坐吧，{playerName}。外头荒野冷得很，先喝口热麦酒再聊聊今天的行情。」",
     "「星环公会欢迎你，{playerName}。今天的清剿委托已经贴在木牌上了。」"
+  ],
+  "boss_victory": [
+    "崩塌竖井回荡着沉闷的崩裂声——区域领主「{monsterName}」的四层赤铁岩甲尽数碎裂，庞大的身躯轰然倒地！{playerName}清点战利品：{lootSummary}（+{expGained} EXP，+{copperGained} 铜币）。地脉重压随之散去，{regionName}迎来长达 {bountifulDays} 日的丰饶期！",
+    "尘埃落定，盘踞{regionName}深处的「{monsterName}」终于伏诛！你从滚烫的岩甲裂隙中取下 {lootSummary}（+{expGained} EXP，+{copperGained} 铜币），整个矿谷的星素脉络开始温和回流，进入 {bountifulDays} 日丰饶期。",
+    "震耳欲聋的咆哮戛然而止！「{monsterName}」在{playerName}的破阵攻势下彻底倒下。本战收获 {lootSummary}、{expGained} 经验与 {copperGained} 铜币；{regionName}领主压制解除，将迎来连续 {bountifulDays} 日丰饶采集季！",
+    "古代锻炉的残垣间恢复了久违的宁静。「{monsterName}」已被讨伐，{playerName}带走 {lootSummary}（+{expGained} EXP，+{copperGained} 铜币），{regionName}正式步入持续 {bountifulDays} 日的丰饶期。",
+    "这必将是「断剑与麦酒」酒馆今夜最响亮的谈资——{playerName}在崩塌竖井正面击溃「{monsterName}」，缴获 {lootSummary}！矿谷商路压力一扫而空，{regionName}开启 {bountifulDays} 日丰饶期！"
+  ],
+  "class_promotion": [
+    "格雷戈里将「{requiredMaterialName}」嵌入星环授勋台，古老铭文骤然点亮：「以星环公会与灰棘堡之名，授予{playerName}「{newClassName}」纹章！愿你的铁壁守住北境每一条商路。」",
+    "考核印鉴落定，霍尔格与格雷戈里共同见证了这一刻——{playerName}自「{previousClassName}」正式晋升为「{newClassName}」！重甲共鸣贯通周身，解锁被动「{passiveName}」与专属技「{signatureSkillName}」。",
+    "火漆封缄了见习名册，崭新的二转纹章在烛火下泛着冷冽铜光。{playerName}通过全部考核晋升「{newClassName}」，属性全面跃迁，并领悟「{passiveName}」与「{signatureSkillName}」！",
+    "星环公会大厅响起低沉的号角声。献上「{requiredMaterialName}」并核验讨伐实绩后，{playerName}正式成为「{newClassName}」，从此反击可震碎重甲、护盾可化作破阵真伤！",
+    "从边境新人到独当一面的前排壁垒——{playerName}完成了从「{previousClassName}」到「{newClassName}」的蜕变！公会名册记下你的晋升之日（第 {day} 日），新战技「{signatureSkillName}」已蓄势待发。"
   ]
 }

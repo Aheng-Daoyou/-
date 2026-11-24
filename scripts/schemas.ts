@@ -455,6 +455,8 @@ export const FallbackTemplatesSchema = z.object({
   combat_defeat_rescue: z.array(z.string().min(1)).min(5),
   ecology_briefing: z.array(z.string().min(1)).min(5),
   npc_greeting: z.array(z.string().min(1)).min(5),
+  boss_victory: z.array(z.string().min(1)).min(5),
+  class_promotion: z.array(z.string().min(1)).min(5),
 });
 
 export type RegionData = z.infer<typeof RegionSchema>;

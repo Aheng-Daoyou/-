@@ -214,15 +214,28 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     expect(stillIntact.state).toEqual(originalState);
   });
 
-  it('M4 存档迁移：M3 旧版 v1 存档（无 ecology/market/dailyBriefings 字段）在本地读档与 JSON 导入时均安全升级至 v2', async () => {
-    const db = createTestDb('migrate-v1-to-v2');
-    const v2Sample = buildProgressedState();
+  it('M4/M5 存档迁移：M3 旧版 v1 存档（无 ecology/market/dailyBriefings/narrative 字段）在本地读档与 JSON 导入时均安全链式升级至 v3', async () => {
+    const db = createTestDb('migrate-v1-to-v3');
+    const v3Sample = buildProgressedState();
 
-    // 构造标准 M3 v1 存档对象（剔除 M4 新增字段并设 schemaVersion = 1，同时带当日已购限额）
-    const { ecology: _e, market: _m, dailyBriefings: _b, ...v1Base } = v2Sample;
+    // 构造标准 M3 v1 存档对象（剔除 M4/M5 新增字段并设 schemaVersion = 1，同时带当日已购限额）
+    const {
+      ecology: _e,
+      market: _m,
+      dailyBriefings: _b,
+      narrative: _n,
+      player: v3Player,
+      ...v1Base
+    } = v3Sample;
+    const {
+      promotedFromClassId: _pf,
+      promotedOnDay: _pd,
+      ...v1Player
+    } = v3Player;
     const rawV1 = {
       ...v1Base,
       schemaVersion: 1 as const,
+      player: v1Player,
       world: {
         ...v1Base.world,
         shopDailyPurchased: {
@@ -233,10 +246,13 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
       },
     };
 
-    // 1. 纯迁移器校验
+    // 1. 纯迁移器校验（v1 -> v2 -> v3）
     const migrated = migrateAndValidateGameState(rawV1);
-    expect(migrated.schemaVersion).toBe(2);
-    expect(migrated.player).toEqual(rawV1.player);
+    expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated.player.name).toBe(rawV1.player.name);
+    expect(migrated.player.promotedFromClassId).toBeNull();
+    expect(migrated.player.promotedOnDay).toBeNull();
+    expect(migrated.narrative.lastTemplateIndices).toEqual({});
     expect(migrated.ecology['region_moss_trail'].density.prey).toBe(55);
     expect(migrated.ecology['region_red_iron_gorge'].density.predator).toBe(50);
     expect(migrated.market.materialStock['mat_refined_iron_ingot']).toBe(2); // 3 - 1
@@ -255,10 +271,10 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     });
     const loadedFromDb = await loadGameDualSlot(db);
     expect(loadedFromDb.status).toBe('LOADED_ACTIVE');
-    expect(loadedFromDb.state?.schemaVersion).toBe(2);
+    expect(loadedFromDb.state?.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(loadedFromDb.state?.player.name).toBe(rawV1.player.name);
 
-    // 3. 模拟导入旧版 v1 导出的 JSON 存档信封，应自动升级并双槽落盘为 v2
+    // 3. 模拟导入旧版 v1 导出的 JSON 存档信封，应自动升级并双槽落盘为当前版本 v3
     const v1Envelope = JSON.stringify({
       format: 'kalain-rpg-save',
       schemaVersion: 1,
@@ -270,8 +286,61 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     const importRes = await importSaveFromJson(db, v1Envelope);
     expect(importRes.ok).toBe(true);
     if (importRes.ok) {
-      expect(importRes.state.schemaVersion).toBe(2);
+      expect(importRes.state.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(importRes.state.market.materialStock['mat_refined_iron_ingot']).toBe(2);
+    }
+  });
+
+  it('M5 存档迁移：M4 旧版 v2 存档（含 14 日丰饶期与声望）无损升级至 v3 并保留全部生态与进度字段', async () => {
+    const db = createTestDb('migrate-v2-to-v3');
+    const v3Sample = buildProgressedState();
+    const { narrative: _n, player: v3Player, ...v2Base } = v3Sample;
+    const { promotedFromClassId: _pf, promotedOnDay: _pd, ...v2Player } = v3Player;
+
+    const rawV2 = {
+      ...v2Base,
+      schemaVersion: 2 as const,
+      player: v2Player,
+      reputation: {
+        ...v2Base.reputation,
+        faction_astral_ring: 140,
+      },
+      ecology: {
+        ...v2Base.ecology,
+        region_red_iron_gorge: {
+          ...v2Base.ecology['region_red_iron_gorge'],
+          bountifulDaysLeft: 14,
+        },
+      },
+    };
+
+    const migrated = migrateAndValidateGameState(rawV2);
+    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.player.promotedFromClassId).toBeNull();
+    expect(migrated.player.promotedOnDay).toBeNull();
+    expect(migrated.narrative).toEqual({
+      lastTemplateIndices: {},
+      latestTavernGossip: null,
+      latestVictoryNarrative: null,
+    });
+    expect(migrated.reputation['faction_astral_ring']).toBe(140);
+    expect(migrated.ecology['region_red_iron_gorge'].bountifulDaysLeft).toBe(14);
+
+    // 通过 JSON 导入验证双槽落盘升级
+    const v2Payload = JSON.stringify(rawV2);
+    const v2Checksum = await computeSha256Hex(v2Payload);
+    const v2Envelope = JSON.stringify({
+      format: 'kalain-rpg-save',
+      schemaVersion: 2,
+      exportedAt: new Date().toISOString(),
+      checksum: v2Checksum,
+      state: rawV2,
+    });
+    const imported = await importSaveFromJson(db, v2Envelope);
+    expect(imported.ok).toBe(true);
+    if (imported.ok) {
+      expect(imported.state.schemaVersion).toBe(3);
+      expect(imported.state.ecology['region_red_iron_gorge'].bountifulDaysLeft).toBe(14);
     }
   });
 });

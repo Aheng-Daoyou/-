@@ -7,7 +7,12 @@ import {
 } from '../engine/index.ts';
 import { useGameStore } from '../state/index.ts';
 import ArtSlot from './components/ArtSlot.tsx';
-import { CloseIcon, DebugArenaIcon } from './components/Icons.tsx';
+import {
+  ClassEmblemIcon,
+  CloseIcon,
+  DebugArenaIcon,
+  SelectedStarIcon,
+} from './components/Icons.tsx';
 
 const BASE_CLASSES = getBaseClasses();
 
@@ -52,7 +57,7 @@ export default function CharacterCreate() {
       <header className="game-topbar">
         <div className="game-brand">
           <h1>卡莱恩编年史 — 灰棘堡开拓序章</h1>
-          <span className="pill accent">M3 无 AI 最小可玩版</span>
+          <span className="pill accent">M5 无 AI 完整可玩版</span>
         </div>
         <div className="game-topbar-meta">
           <button
@@ -145,9 +150,16 @@ export default function CharacterCreate() {
                   />
                   <div className="stat-card-top-body">
                     <div className="item-card-head">
-                      <span className="item-card-title">
-                        {selected ? '✦ ' : ''}
-                        {cls.name}
+                      <span className="item-card-title class-title-inline">
+                        <span className="class-emblem-wrap">
+                          <ClassEmblemIcon classId={cls.id} size={15} />
+                        </span>
+                        <span>{cls.name}</span>
+                        {selected && (
+                          <span className="class-selected-star" title="当前已选职业">
+                            <SelectedStarIcon size={12} />
+                          </span>
+                        )}
                       </span>
                       <span className="pill accent">{cls.englishName}</span>
                     </div>

@@ -95,6 +95,37 @@ export function resolveLoot(
         triggeredPity: false,
       });
     }
+
+    // 势力白银权益（如星环公会「银翼讨伐官」额外掉落判定 +10%）
+    const extraChance = options.extraSlotBRollChance ?? 0;
+    if (extraChance > 0) {
+      const [bonusTriggered, rngAfterBonusRoll] = rollChance(currentRng, extraChance);
+      currentRng = rngAfterBonusRoll;
+      if (bonusTriggered) {
+        const bonusCandidates: WeightedCandidate<MonsterLootSlotBEntry>[] = slotB.entries.map(
+          (entry) => ({ item: entry, weight: entry.weight }),
+        );
+        const [bonusPicked, rngAfterBonusPick] = pickWeighted(currentRng, bonusCandidates);
+        currentRng = rngAfterBonusPick;
+        if (bonusPicked) {
+          const [bonusQty, rngAfterBonusQty] = nextInt(
+            currentRng,
+            bonusPicked.minQty,
+            bonusPicked.maxQty,
+          );
+          currentRng = rngAfterBonusQty;
+          const bonusMat = getMaterialById(bonusPicked.materialId);
+          drops.push({
+            slot: 'B',
+            materialId: bonusMat.id,
+            materialName: bonusMat.name,
+            rarityLabel: bonusMat.rarityLabel,
+            qty: bonusQty,
+            triggeredPity: false,
+          });
+        }
+      }
+    }
   }
 
   // === Slot C：独立稀有概率 + 保底计数 ===

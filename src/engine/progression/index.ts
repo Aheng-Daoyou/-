@@ -1,3 +1,6 @@
+export * from './factions.ts';
+export * from './promotion.ts';
+
 import {
   computePlayerStats,
   getClassById,

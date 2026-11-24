@@ -16,6 +16,8 @@ export default function ProducerDebugDrawer() {
   const debugCullPrey = useGameStore((s) => s.debugCullPrey);
   const debugSurgePredator = useGameStore((s) => s.debugSurgePredator);
   const debugClearPredators = useGameStore((s) => s.debugClearPredators);
+  const debugPreparePromotion = useGameStore((s) => s.debugPreparePromotion);
+  const debugStartBoss = useGameStore((s) => s.debugStartBoss);
 
   if (!showDebugDrawer || !gameState) {
     return null;
@@ -39,7 +41,7 @@ export default function ProducerDebugDrawer() {
       <aside className="debug-drawer">
         <div className="debug-drawer-head">
           <div>
-            <div className="debug-drawer-title">🛠️ 制作人验收调试抽屉（M4）</div>
+            <div className="debug-drawer-title">🛠️ 制作人验收调试抽屉（M5）</div>
             <div className="muted" style={{ fontSize: 11 }}>
               当前时钟：{formatWorldClock(gameState.world.day, gameState.world.hour)} · 全操作均走纯引擎
             </div>
@@ -80,6 +82,35 @@ export default function ProducerDebugDrawer() {
               战斗进行中，请先结束当前战斗再推进世界日。
             </div>
           )}
+        </section>
+
+        {/* 1.5 M5 终局 Boss 与二转快捷验收 */}
+        <section className="debug-section">
+          <div className="debug-section-title">👑 M5 终局 Boss 战与二转快捷验收</div>
+          <div className="muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
+            推荐 M5 验收路径：① 点击「模拟升至 Lv.5 + 青铜声望 + 锻炉残片」→ ② 点击「快捷进入铁甲岩熊 Boss 战」击败领主触发 14 日丰饶期 → ③ 回灰棘堡星环公会「声望阶梯与二转考核」晋升「重装破阵骑士」→ ④ 再次进战斗体验「震荡还击」反击破甲与「铁壁突进」消耗护盾真伤。
+          </div>
+          <div className="debug-btn-grid">
+            <button
+              type="button"
+              className="mini-btn primary"
+              disabled={inCombat}
+              onClick={debugPreparePromotion}
+            >
+              🎖️ 模拟升至 Lv.5 + 达青铜声望 + 发放锻炉残片
+            </button>
+            <button
+              type="button"
+              className="mini-btn danger"
+              disabled={inCombat}
+              onClick={() => {
+                debugStartBoss();
+                setShowDebugDrawer(false);
+              }}
+            >
+              🐻 快捷进入「铁甲岩熊」Boss 战（崩塌竖井）
+            </button>
+          </div>
         </section>
 
         {/* 2. 快捷验收连锁触发 */}

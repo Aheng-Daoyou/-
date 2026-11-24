@@ -1,10 +1,13 @@
 import { useState } from 'react';
 import {
+  buildAllFactionStandings,
   buildQuestViews,
   canCraftRecipe,
   CONSUMABLES_DATA,
-  FALLBACK_TEMPLATES_DATA,
+  evaluatePromotionEligibility,
   getAdjacentConnections,
+  getAllTierTwoClasses,
+  getClassById,
   getConsumableById,
   getConsumableMarketQuotes,
   getEquipmentById,
@@ -12,8 +15,11 @@ import {
   getMaterialById,
   getMaterialMarketQuotes,
   getRegionById,
+  getSkillById,
   MARKET_RULES_DATA,
   RECIPES_DATA,
+  renderFacilityNpcGreeting,
+  renderTemplateBySeed,
   type EquipmentData,
   type FacilityId,
   type RecipeCategory,
@@ -22,6 +28,7 @@ import { useGameStore } from '../../state/index.ts';
 import EcologyBriefingCard from '../codex/EcologyBriefingCard.tsx';
 import MarketBoard from '../codex/MarketBoard.tsx';
 import ArtSlot from '../components/ArtSlot.tsx';
+import { ClassEmblemIcon } from '../components/Icons.tsx';
 
 const FACILITY_TABS: readonly { readonly id: FacilityId; readonly label: string }[] = [
   { id: 'guild', label: '🏛️ 星环公会' },
@@ -82,11 +89,13 @@ export default function TownPanel() {
   const sellConsumable = useGameStore((s) => s.sellConsumable);
   const sellEquipment = useGameStore((s) => s.sellEquipment);
   const restAtTavern = useGameStore((s) => s.restAtTavern);
+  const listenGossip = useGameStore((s) => s.listenGossip);
+  const promoteClass = useGameStore((s) => s.promoteClass);
   const engageRoadBlockade = useGameStore((s) => s.engageRoadBlockade);
 
+  const [guildTab, setGuildTab] = useState<'QUESTS' | 'REPUTATION'>('QUESTS');
   const [craftTab, setCraftTab] = useState<RecipeCategory>('EQUIPMENT');
   const [marketTab, setMarketTab] = useState<'BUY' | 'SELL' | 'BOARD'>('BOARD');
-  const [gossipIndex, setGossipIndex] = useState(0);
 
   if (!gameState) return null;
 
@@ -98,6 +107,14 @@ export default function TownPanel() {
     const bUrgent = b.category === 'ROAD_CLEARANCE' && b.status !== 'LOCKED' ? 1 : 0;
     return bUrgent - aUrgent;
   });
+
+  const factionStandings = buildAllFactionStandings(gameState);
+  const tierTwoClasses = getAllTierTwoClasses();
+  const promotionEvaluations = tierTwoClasses.map((cls) =>
+    evaluatePromotionEligibility(gameState, cls.id),
+  );
+  const hasReadyPromotion = promotionEvaluations.some((ev) => ev.ok);
+  const facilityGreeting = renderFacilityNpcGreeting(activeFacility, player.name, world.day);
 
   const materialQuotes = getMaterialMarketQuotes(gameState);
   const consumableQuotes = getConsumableMarketQuotes(gameState);
@@ -123,14 +140,18 @@ export default function TownPanel() {
       ? getRegionById(disruptedTownConnections[0].edge.regionId).name
       : hotQuote?.originRegionName ?? '青苔林道';
 
-  const currentGossipTemplate =
-    FALLBACK_TEMPLATES_DATA.tavern_gossip[
-      gossipIndex % FALLBACK_TEMPLATES_DATA.tavern_gossip.length
-    ] ?? '';
-  const renderedGossip = currentGossipTemplate
-    .replaceAll('{regionName}', hottestRegionName)
-    .replaceAll('{hotMaterialName}', hotQuote?.name ?? '精炼铁锭')
-    .replaceAll('{hotMaterialPrice}', String(hotQuote?.buyPrice ?? 75));
+  const renderedGossip =
+    gameState.narrative.latestTavernGossip ??
+    renderTemplateBySeed(
+      'tavern_gossip',
+      {
+        regionName: hottestRegionName,
+        hotMaterialName: hotQuote?.name ?? '精炼铁锭',
+        hotMaterialPrice: hotQuote?.buyPrice ?? 75,
+        playerName: player.name,
+      },
+      `tavern-preview-d${world.day}-${player.name}`,
+    );
 
   return (
     <section className="panel">
@@ -175,108 +196,284 @@ export default function TownPanel() {
         }
       />
 
+      <div className="npc-greeting-strip">{facilityGreeting}</div>
+
       {/* === 1. 星环公会 === */}
       {activeFacility === 'guild' && (
         <div className="card-stack">
-          <EcologyBriefingCard day={world.day} items={dailyBriefings} />
+          <div className="tab-strip" style={{ marginBottom: 4 }}>
+            <button
+              type="button"
+              className={`chip-btn ${guildTab === 'QUESTS' ? 'active' : ''}`}
+              onClick={() => setGuildTab('QUESTS')}
+            >
+              📋 委托悬赏与简报（{questViews.length}）
+            </button>
+            <button
+              type="button"
+              className={`chip-btn ${guildTab === 'REPUTATION' ? 'active' : ''}`}
+              onClick={() => setGuildTab('REPUTATION')}
+            >
+              🏅 声望阶梯与二转考核{hasReadyPromotion ? ' · ✨可晋升' : ''}
+            </button>
+          </div>
 
-          {disruptedTownConnections.length > 0 && (
-            <div className="item-card blockade-alert-card">
-              <div className="item-card-head">
-                <span className="item-card-title">⚔️ 城门商路受阻：可直接突入路障清剿</span>
-              </div>
-              <div className="item-card-desc">
-                当主干商路处于警戒（HAZARD）或封锁（BLOCKED）时，普通商队通行受阻，但冒险者可直接出城迎击盘踞道口的掠食者以完成疏通。
-              </div>
-              <div className="wilderness-actions" style={{ marginTop: 2 }}>
-                {disruptedTownConnections.map(({ edge, targetNode }) => {
-                  const status = world.edgeStatuses[edge.id] ?? edge.defaultStatus;
-                  const regName = getRegionById(edge.regionId).name;
-                  return (
-                    <button
-                      key={edge.id}
-                      type="button"
-                      className={`mini-btn ${status === 'BLOCKED' ? 'danger' : 'primary'}`}
-                      onClick={() => engageRoadBlockade(edge.id)}
-                    >
-                      ⚔️ 突入清剿「{regName} · {targetNode.name}」道口（{status}）
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
+          {guildTab === 'QUESTS' && (
+            <>
+              <EcologyBriefingCard day={world.day} items={dailyBriefings} />
+
+              {disruptedTownConnections.length > 0 && (
+                <div className="item-card blockade-alert-card">
+                  <div className="item-card-head">
+                    <span className="item-card-title">⚔️ 城门商路受阻：可直接突入路障清剿</span>
+                  </div>
+                  <div className="item-card-desc">
+                    当主干商路处于警戒（HAZARD）或封锁（BLOCKED）时，普通商队通行受阻，但冒险者可直接出城迎击盘踞道口的掠食者以完成疏通。
+                  </div>
+                  <div className="wilderness-actions" style={{ marginTop: 2 }}>
+                    {disruptedTownConnections.map(({ edge, targetNode }) => {
+                      const status = world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+                      const regName = getRegionById(edge.regionId).name;
+                      return (
+                        <button
+                          key={edge.id}
+                          type="button"
+                          className={`mini-btn ${status === 'BLOCKED' ? 'danger' : 'primary'}`}
+                          onClick={() => engageRoadBlockade(edge.id)}
+                        >
+                          ⚔️ 突入清剿「{regName} · {targetNode.name}」道口（{status}）
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {questViews.map((q) => {
+                const statusMeta = QUEST_STATUS_LABELS[q.status] ?? { label: q.status, cls: '' };
+                const isUrgentEmergency = q.category === 'ROAD_CLEARANCE' && q.status !== 'LOCKED';
+                return (
+                  <div
+                    key={q.questId}
+                    className={`item-card quest-card ${isUrgentEmergency ? 'urgent-quest-card' : ''}`}
+                  >
+                    <div className="item-card-head">
+                      <div>
+                        {isUrgentEmergency && <span className="pill danger">🚨 紧急疏通</span>}{' '}
+                        <span className="item-card-title">{q.name}</span>{' '}
+                        <span className={`pill ${statusMeta.cls}`}>{statusMeta.label}</span>{' '}
+                        {q.repeatable && <span className="pill">可重复</span>}
+                        {q.completedCount > 0 && (
+                          <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>
+                            已完成 {q.completedCount} 次
+                          </span>
+                        )}
+                      </div>
+                      <div style={{ display: 'flex', gap: 6 }}>
+                        {q.canAccept && (
+                          <button
+                            type="button"
+                            className="mini-btn primary"
+                            onClick={() => acceptQuest(q.questId)}
+                          >
+                            {q.status === 'COMPLETED' ? '再次接取' : '接取委托'}
+                          </button>
+                        )}
+                        {q.canComplete && (
+                          <button
+                            type="button"
+                            className="mini-btn success"
+                            onClick={() => completeQuest(q.questId)}
+                          >
+                            提交领奖
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="item-card-desc">
+                      发布方：{q.factionName} · 目标区域：{q.regionName} — {q.description}
+                    </div>
+
+                    <div className="ingredient-list">
+                      {q.objectives.map((obj, idx) => (
+                        <span
+                          key={`${q.questId}-obj-${idx}`}
+                          className={`ing-chip ${obj.satisfied ? 'ok' : ''}`}
+                        >
+                          {obj.satisfied ? '✓ ' : ''}
+                          {obj.label}：{obj.current}/{obj.required}
+                        </span>
+                      ))}
+                    </div>
+
+                    <div className="quest-bounty-row">
+                      报酬：{q.rewards.copper} 铜币 · {q.rewards.exp} EXP · +{q.rewards.reputation}{' '}
+                      {q.factionName}声望
+                    </div>
+                    {q.status === 'LOCKED' && (
+                      <div className="muted" style={{ fontSize: 11 }}>
+                        触发条件：关联商路因生态失衡进入警戒（HAZARD）或封锁（BLOCKED）时，星环公会次日清晨自动挂牌解锁。
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </>
           )}
 
-          {questViews.map((q) => {
-            const statusMeta = QUEST_STATUS_LABELS[q.status] ?? { label: q.status, cls: '' };
-            const isUrgentEmergency = q.category === 'ROAD_CLEARANCE' && q.status !== 'LOCKED';
-            return (
-              <div
-                key={q.questId}
-                className={`item-card quest-card ${isUrgentEmergency ? 'urgent-quest-card' : ''}`}
-              >
-                <div className="item-card-head">
-                  <div>
-                    {isUrgentEmergency && <span className="pill danger">🚨 紧急疏通</span>}{' '}
-                    <span className="item-card-title">{q.name}</span>{' '}
-                    <span className={`pill ${statusMeta.cls}`}>{statusMeta.label}</span>{' '}
-                    {q.repeatable && <span className="pill">可重复</span>}
-                    {q.completedCount > 0 && (
-                      <span className="muted" style={{ fontSize: 11, marginLeft: 6 }}>
-                        已完成 {q.completedCount} 次
-                      </span>
+          {guildTab === 'REPUTATION' && (
+            <>
+              {/* 二转考核大厅 */}
+              {promotionEvaluations.map((ev) => {
+                const target = ev.targetClass;
+                const parentName = target.parentClassId
+                  ? getClassById(target.parentClassId).name
+                  : '基础职业';
+                const newSkillIds = target.skillIds.filter(
+                  (id) =>
+                    !target.parentClassId ||
+                    !getClassById(target.parentClassId).skillIds.includes(id),
+                );
+                const bonus = target.promotionBonus;
+                return (
+                  <div key={target.id} className="item-card promotion-card">
+                    <div className="stat-card-top">
+                      <ArtSlot
+                        variant="portrait"
+                        className="combat-avatar"
+                        artworkKey={target.id}
+                        alt={target.name}
+                        assetPathHint={`/assets/portraits/${target.id}.webp`}
+                      />
+                      <div className="stat-card-top-body">
+                        <div className="item-card-head">
+                          <span className="item-card-title class-title-inline">
+                            <span className="class-emblem-wrap">
+                              <ClassEmblemIcon classId={target.id} size={15} />
+                            </span>
+                            <span>
+                              二转考核：{parentName} → {target.name}
+                            </span>
+                          </span>
+                          {ev.alreadyPromoted ? (
+                            <span className="pill safe">
+                              ✓ 已完成晋升
+                              {player.promotedOnDay ? `（第 ${player.promotedOnDay} 日）` : ''}
+                            </span>
+                          ) : ev.ok ? (
+                            <button
+                              type="button"
+                              className="mini-btn success"
+                              onClick={() => promoteClass(target.id)}
+                            >
+                              ⚔️ 通过考核，立即二转晋升！
+                            </button>
+                          ) : (
+                            <span className="pill warn">考核未达标</span>
+                          )}
+                        </div>
+                        <div className="class-card-role">{target.role}</div>
+                      </div>
+                    </div>
+
+                    <div className="item-card-desc">{target.description}</div>
+
+                    {bonus && (
+                      <div className="ingredient-list">
+                        <span className="ing-chip ok">
+                          晋升属性跃迁：HP +{bonus.maxHp} · 星素 +{bonus.maxEther} · ATK +
+                          {bonus.atk} · DEF +{bonus.def} · SPD +{bonus.spd}
+                        </span>
+                      </div>
+                    )}
+
+                    <div className="perk-list">
+                      {target.passives.map((p) => (
+                        <div key={p.id} className="perk-row unlocked">
+                          <strong>🛡️ 二转被动「{p.name}」</strong>：{p.description}
+                        </div>
+                      ))}
+                      {newSkillIds.map((skId) => {
+                        const sk = getSkillById(skId);
+                        return (
+                          <div key={sk.id} className="perk-row unlocked">
+                            <strong>⚔️ 二转专属技「{sk.name}」</strong>（耗 {sk.etherCost} 星素）：
+                            {sk.description}
+                          </div>
+                        );
+                      })}
+                    </div>
+
+                    <div className="promotion-check-list">
+                      {ev.checks.map((chk) => (
+                        <div
+                          key={chk.key}
+                          className={`promotion-check-row ${chk.satisfied ? 'ok' : ''}`}
+                        >
+                          <span>
+                            {chk.satisfied ? '✓ ' : '○ '}
+                            {chk.label}
+                          </span>
+                          <strong>{chk.currentLabel}</strong>
+                        </div>
+                      ))}
+                    </div>
+
+                    {!ev.ok && !ev.alreadyPromoted && ev.reason && (
+                      <div className="muted" style={{ fontSize: 11 }}>
+                        {ev.reason}
+                      </div>
                     )}
                   </div>
-                  <div style={{ display: 'flex', gap: 6 }}>
-                    {q.canAccept && (
-                      <button
-                        type="button"
-                        className="mini-btn primary"
-                        onClick={() => acceptQuest(q.questId)}
-                      >
-                        {q.status === 'COMPLETED' ? '再次接取' : '接取委托'}
-                      </button>
-                    )}
-                    {q.canComplete && (
-                      <button
-                        type="button"
-                        className="mini-btn success"
-                        onClick={() => completeQuest(q.questId)}
-                      >
-                        提交领奖
-                      </button>
-                    )}
-                  </div>
-                </div>
+                );
+              })}
 
-                <div className="item-card-desc">
-                  发布方：{q.factionName} · 目标区域：{q.regionName} — {q.description}
-                </div>
-
-                <div className="ingredient-list">
-                  {q.objectives.map((obj, idx) => (
-                    <span
-                      key={`${q.questId}-obj-${idx}`}
-                      className={`ing-chip ${obj.satisfied ? 'ok' : ''}`}
-                    >
-                      {obj.satisfied ? '✓ ' : ''}
-                      {obj.label}：{obj.current}/{obj.required}
+              {/* 四大势力声望阶梯与权益 */}
+              {factionStandings.map((standing) => (
+                <div key={standing.factionId} className="item-card faction-card">
+                  <div className="item-card-head">
+                    <div>
+                      <span className="item-card-title">{standing.name}</span>{' '}
+                      <span className="pill gold">{standing.currentRank.label}</span>{' '}
+                      {standing.currentRank.title && (
+                        <span className="pill accent">称号：{standing.currentRank.title}</span>
+                      )}
+                    </div>
+                    <span className="muted" style={{ fontSize: 12 }}>
+                      {standing.nextRank
+                        ? `${standing.points} / ${standing.nextRank.minPoints}（距「${standing.nextRank.label}」差 ${standing.pointsToNextRank}）`
+                        : `${standing.points} 点（已达最高阶位）`}
                     </span>
-                  ))}
-                </div>
-
-                <div className="quest-bounty-row">
-                  报酬：{q.rewards.copper} 铜币 · {q.rewards.exp} EXP · +{q.rewards.reputation}{' '}
-                  {q.factionName}声望
-                </div>
-                {q.status === 'LOCKED' && (
-                  <div className="muted" style={{ fontSize: 11 }}>
-                    触发条件：关联商路因生态失衡进入警戒（HAZARD）或封锁（BLOCKED）时，星环公会次日清晨自动挂牌解锁。
                   </div>
-                )}
-              </div>
-            );
-          })}
+
+                  <div className="item-card-desc">{standing.description}</div>
+
+                  <div className="faction-progress-track" style={{ height: 7 }}>
+                    <div
+                      className={`faction-progress-fill ${standing.isMaxRank ? 'max' : ''}`}
+                      style={{ width: `${standing.progressPct}%` }}
+                    />
+                  </div>
+
+                  <div className="perk-list">
+                    {standing.perks.map((perk) => (
+                      <div
+                        key={perk.id}
+                        className={`perk-row ${perk.unlocked ? 'unlocked' : ''}`}
+                      >
+                        <strong>
+                          {perk.unlocked ? '✓ [已解锁] ' : `🔒 [${perk.requiredRankLabel}解锁] `}
+                          {perk.label}
+                        </strong>
+                        ：<span>{perk.description}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
+            </>
+          )}
         </div>
       )}
 
@@ -609,13 +806,13 @@ export default function TownPanel() {
 
           <div className="item-card">
             <div className="item-card-head">
-              <span className="item-card-title">🍺 吧台传闻（本地模板 · M6 将接入 AI 对话）</span>
+              <span className="item-card-title">🍺 吧台闲聊与北境传闻（M5 本地模板引擎）</span>
               <button
                 type="button"
-                className="mini-btn"
-                onClick={() => setGossipIndex((i) => i + 1)}
+                className="mini-btn primary"
+                onClick={listenGossip}
               >
-                再听一条传闻
+                向老板巴恩打听传闻
               </button>
             </div>
             <div className="tavern-quote">{renderedGossip}</div>
