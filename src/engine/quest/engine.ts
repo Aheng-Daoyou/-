@@ -6,6 +6,7 @@ import {
   getRegionById,
   QUESTS_DATA,
 } from '../data.ts';
+import { resolveRegionRoadDisruption } from '../ecology/engine.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { applyExpAndLevelUp } from '../progression/index.ts';
 import type {
@@ -143,8 +144,14 @@ export function acceptQuest(state: GameState, questId: string): EngineActionOutc
     return { ok: false, reason: `委托状态未初始化：${questId}`, state, events: [] };
   }
 
+  const isTriggerSatisfied =
+    !quest.triggerCondition ||
+    (quest.triggerCondition.type === 'EDGE_DISRUPTED' &&
+      (state.world.edgeStatuses[quest.triggerCondition.edgeId] ?? 'OPEN') !== 'OPEN');
+
   const canAccept =
-    current.status === 'AVAILABLE' || (current.status === 'COMPLETED' && quest.repeatable);
+    (current.status === 'AVAILABLE' || (current.status === 'COMPLETED' && quest.repeatable)) &&
+    isTriggerSatisfied;
 
   if (!canAccept) {
     return {
@@ -340,6 +347,17 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
   const allEvents: FactEvent[] = [completeEvent, ...levelResult.events];
   nextState = appendFactLogs(nextState, allEvents);
 
+  // 若为疏通商路紧急委托，交付完成后立刻解除区域封锁/外溢并恢复道路为 OPEN（3 游戏日物价回落）
+  if (quest.category === 'ROAD_CLEARANCE') {
+    const roadCleared = resolveRegionRoadDisruption(
+      nextState,
+      quest.regionId,
+      `完成紧急委托「${quest.name}」`,
+    );
+    nextState = roadCleared.state;
+    allEvents.push(...roadCleared.events);
+  }
+
   // 交付材料可能影响其它待提交的交付型委托
   const synced = syncQuestReadiness(nextState);
   return {
@@ -347,6 +365,76 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
     state: synced.state,
     events: [...allEvents, ...synced.events],
   };
+}
+
+/**
+ * 每日推进 Step 4：依据最新道路状态同步解锁/回收「疏通商路」紧急委托。
+ */
+export function syncTriggeredEmergencyQuests(state: GameState): {
+  readonly state: GameState;
+  readonly events: readonly FactEvent[];
+} {
+  let changed = false;
+  const nextQuests: Record<string, QuestProgressState> = { ...state.quests };
+  const events: FactEvent[] = [];
+
+  for (const quest of QUESTS_DATA) {
+    if (!quest.triggerCondition || quest.triggerCondition.type !== 'EDGE_DISRUPTED') {
+      continue;
+    }
+    const progress = state.quests[quest.id] ?? {
+      questId: quest.id,
+      status: quest.initialStatus,
+      killProgress: {},
+      completedCount: 0,
+    };
+
+    const edgeStatus = state.world.edgeStatuses[quest.triggerCondition.edgeId] ?? 'OPEN';
+    const isDisrupted = edgeStatus === 'HAZARD' || edgeStatus === 'BLOCKED';
+
+    if (isDisrupted) {
+      if (progress.status === 'LOCKED' || (progress.status === 'COMPLETED' && quest.repeatable)) {
+        changed = true;
+        nextQuests[quest.id] = {
+          ...progress,
+          status: 'AVAILABLE',
+          killProgress: {},
+        };
+        events.push({
+          turn: 0,
+          type: 'EMERGENCY_QUEST_UNLOCKED',
+          actor: 'SYSTEM',
+          message: `【星环公会紧急委托】因商路受阻（${edgeStatus}），公会已挂出紧急悬赏「${quest.name}」！`,
+          payload: {
+            questId: quest.id,
+            edgeId: quest.triggerCondition.edgeId,
+            edgeStatus,
+          },
+        });
+      }
+    } else if (progress.status === 'AVAILABLE') {
+      // 道路已自然恢复畅通，尚未接取的紧急疏通委托重新收起
+      changed = true;
+      nextQuests[quest.id] = {
+        ...progress,
+        status: 'LOCKED',
+        killProgress: {},
+      };
+    }
+  }
+
+  if (!changed) {
+    return { state, events: [] };
+  }
+
+  const updatedState = appendFactLogs(
+    {
+      ...state,
+      quests: nextQuests,
+    },
+    events,
+  );
+  return { state: updatedState, events };
 }
 
 export function buildQuestViews(state: GameState): readonly QuestView[] {
@@ -364,13 +452,20 @@ export function buildQuestViews(state: GameState): readonly QuestView[] {
       progress,
       state.player.inventory.materials,
     );
+    const isTriggerSatisfied =
+      !quest.triggerCondition ||
+      (quest.triggerCondition.type === 'EDGE_DISRUPTED' &&
+        (state.world.edgeStatuses[quest.triggerCondition.edgeId] ?? 'OPEN') !== 'OPEN');
     const canAccept =
-      progress.status === 'AVAILABLE' || (progress.status === 'COMPLETED' && quest.repeatable);
+      (progress.status === 'AVAILABLE' || (progress.status === 'COMPLETED' && quest.repeatable)) &&
+      isTriggerSatisfied;
     const canComplete = progress.status === 'READY' && objectives.every((o) => o.satisfied);
 
     return {
       questId: quest.id,
       name: quest.name,
+      category: quest.category,
+      triggerEdgeId: quest.triggerCondition?.edgeId ?? null,
       factionId: quest.factionId,
       factionName: faction.name,
       regionId: quest.regionId,

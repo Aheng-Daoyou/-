@@ -4,12 +4,14 @@ import {
   canCraftRecipe,
   CONSUMABLES_DATA,
   FALLBACK_TEMPLATES_DATA,
+  getAdjacentConnections,
   getConsumableById,
   getConsumableMarketQuotes,
   getEquipmentById,
   getEquipmentSellPrice,
   getMaterialById,
   getMaterialMarketQuotes,
+  getRegionById,
   MARKET_RULES_DATA,
   RECIPES_DATA,
   type EquipmentData,
@@ -17,6 +19,8 @@ import {
   type RecipeCategory,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
+import EcologyBriefingCard from '../codex/EcologyBriefingCard.tsx';
+import MarketBoard from '../codex/MarketBoard.tsx';
 import ArtSlot from '../components/ArtSlot.tsx';
 
 const FACILITY_TABS: readonly { readonly id: FacilityId; readonly label: string }[] = [
@@ -37,7 +41,7 @@ const FACILITY_BANNERS: Record<FacilityId, { readonly title: string; readonly su
   },
   market: {
     title: '金色天平商行 · 边境货栈',
-    subtitle: '灰棘堡唯一官许商行，按基准市价收购战利品并供应每日限量补给。',
+    subtitle: '灰棘堡唯一官许商行，每日清晨依荒野生态与商路状况动态挂牌，固定五成收购。',
   },
   tavern: {
     title: '「断剑与麦酒」酒馆 · 炉火厅堂',
@@ -78,17 +82,32 @@ export default function TownPanel() {
   const sellConsumable = useGameStore((s) => s.sellConsumable);
   const sellEquipment = useGameStore((s) => s.sellEquipment);
   const restAtTavern = useGameStore((s) => s.restAtTavern);
+  const engageRoadBlockade = useGameStore((s) => s.engageRoadBlockade);
 
   const [craftTab, setCraftTab] = useState<RecipeCategory>('EQUIPMENT');
-  const [marketTab, setMarketTab] = useState<'BUY' | 'SELL' | 'BOARD'>('BUY');
+  const [marketTab, setMarketTab] = useState<'BUY' | 'SELL' | 'BOARD'>('BOARD');
   const [gossipIndex, setGossipIndex] = useState(0);
 
   if (!gameState) return null;
 
-  const { player, world } = gameState;
-  const questViews = buildQuestViews(gameState);
+  const { player, world, dailyBriefings } = gameState;
+  const rawQuestViews = buildQuestViews(gameState);
+  // 已解锁的紧急疏通委托自动置顶，方便制作人与玩家第一时间响应
+  const questViews = [...rawQuestViews].sort((a, b) => {
+    const aUrgent = a.category === 'ROAD_CLEARANCE' && a.status !== 'LOCKED' ? 1 : 0;
+    const bUrgent = b.category === 'ROAD_CLEARANCE' && b.status !== 'LOCKED' ? 1 : 0;
+    return bUrgent - aUrgent;
+  });
+
   const materialQuotes = getMaterialMarketQuotes(gameState);
   const consumableQuotes = getConsumableMarketQuotes(gameState);
+
+  const disruptedTownConnections = getAdjacentConnections(world.currentNodeId).filter(({ edge }) => {
+    const status = world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+    return status === 'HAZARD' || status === 'BLOCKED';
+  });
+  const anyBlockedRoad = Object.values(world.edgeStatuses).some((s) => s === 'BLOCKED');
+  const anyHazardRoad = Object.values(world.edgeStatuses).some((s) => s === 'HAZARD');
 
   const ownedMaterialEntries = Object.entries(player.inventory.materials).filter(([, qty]) => qty > 0);
   const ownedConsumableEntries = Object.entries(player.inventory.consumables).filter(
@@ -96,21 +115,36 @@ export default function TownPanel() {
   );
   const ownedEquipmentEntries = Object.entries(player.inventory.equipment).filter(([, qty]) => qty > 0);
 
+  const hotQuote =
+    [...materialQuotes].sort((a, b) => b.changeFromBasePct - a.changeFromBasePct)[0] ??
+    materialQuotes[0];
+  const hottestRegionName =
+    disruptedTownConnections[0]
+      ? getRegionById(disruptedTownConnections[0].edge.regionId).name
+      : hotQuote?.originRegionName ?? '青苔林道';
+
   const currentGossipTemplate =
     FALLBACK_TEMPLATES_DATA.tavern_gossip[
       gossipIndex % FALLBACK_TEMPLATES_DATA.tavern_gossip.length
     ] ?? '';
   const renderedGossip = currentGossipTemplate
-    .replaceAll('{regionName}', '青苔林道')
-    .replaceAll('{hotMaterialName}', '精炼铁锭')
-    .replaceAll('{hotMaterialPrice}', '75');
+    .replaceAll('{regionName}', hottestRegionName)
+    .replaceAll('{hotMaterialName}', hotQuote?.name ?? '精炼铁锭')
+    .replaceAll('{hotMaterialPrice}', String(hotQuote?.buyPrice ?? 75));
 
   return (
     <section className="panel">
       <div className="panel-title">
         <span>🏰 灰棘堡（安全枢纽）</span>
-        <span className="muted" style={{ fontSize: 12 }}>
-          M3 阶段：基准物价 · 道路畅通 · 静态生态
+        <span
+          className={`pill ${anyBlockedRoad ? 'danger' : anyHazardRoad ? 'warn' : 'safe'}`}
+          style={{ fontSize: 11.5 }}
+        >
+          {anyBlockedRoad
+            ? '⛔ 商路封锁 · 稀缺溢价生效'
+            : anyHazardRoad
+              ? '⚠️ 商路警戒 · 掠食者外溢'
+              : '🌿 活体生态平稳 · 动态行市'}
         </span>
       </div>
 
@@ -144,12 +178,46 @@ export default function TownPanel() {
       {/* === 1. 星环公会 === */}
       {activeFacility === 'guild' && (
         <div className="card-stack">
+          <EcologyBriefingCard day={world.day} items={dailyBriefings} />
+
+          {disruptedTownConnections.length > 0 && (
+            <div className="item-card blockade-alert-card">
+              <div className="item-card-head">
+                <span className="item-card-title">⚔️ 城门商路受阻：可直接突入路障清剿</span>
+              </div>
+              <div className="item-card-desc">
+                当主干商路处于警戒（HAZARD）或封锁（BLOCKED）时，普通商队通行受阻，但冒险者可直接出城迎击盘踞道口的掠食者以完成疏通。
+              </div>
+              <div className="wilderness-actions" style={{ marginTop: 2 }}>
+                {disruptedTownConnections.map(({ edge, targetNode }) => {
+                  const status = world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+                  const regName = getRegionById(edge.regionId).name;
+                  return (
+                    <button
+                      key={edge.id}
+                      type="button"
+                      className={`mini-btn ${status === 'BLOCKED' ? 'danger' : 'primary'}`}
+                      onClick={() => engageRoadBlockade(edge.id)}
+                    >
+                      ⚔️ 突入清剿「{regName} · {targetNode.name}」道口（{status}）
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
           {questViews.map((q) => {
             const statusMeta = QUEST_STATUS_LABELS[q.status] ?? { label: q.status, cls: '' };
+            const isUrgentEmergency = q.category === 'ROAD_CLEARANCE' && q.status !== 'LOCKED';
             return (
-              <div key={q.questId} className="item-card quest-card">
+              <div
+                key={q.questId}
+                className={`item-card quest-card ${isUrgentEmergency ? 'urgent-quest-card' : ''}`}
+              >
                 <div className="item-card-head">
                   <div>
+                    {isUrgentEmergency && <span className="pill danger">🚨 紧急疏通</span>}{' '}
                     <span className="item-card-title">{q.name}</span>{' '}
                     <span className={`pill ${statusMeta.cls}`}>{statusMeta.label}</span>{' '}
                     {q.repeatable && <span className="pill">可重复</span>}
@@ -203,7 +271,7 @@ export default function TownPanel() {
                 </div>
                 {q.status === 'LOCKED' && (
                   <div className="muted" style={{ fontSize: 11 }}>
-                    说明：道路封锁时自动解锁的紧急委托（M3 阶段道路全畅通，待 M4 生态事件开放）。
+                    触发条件：关联商路因生态失衡进入警戒（HAZARD）或封锁（BLOCKED）时，星环公会次日清晨自动挂牌解锁。
                   </div>
                 )}
               </div>
@@ -307,6 +375,13 @@ export default function TownPanel() {
           <div className="tab-strip" style={{ marginBottom: 4 }}>
             <button
               type="button"
+              className={`chip-btn ${marketTab === 'BOARD' ? 'active' : ''}`}
+              onClick={() => setMarketTab('BOARD')}
+            >
+              📊 行市看板（14 种动态材料）
+            </button>
+            <button
+              type="button"
               className={`chip-btn ${marketTab === 'BUY' ? 'active' : ''}`}
               onClick={() => setMarketTab('BUY')}
             >
@@ -319,19 +394,12 @@ export default function TownPanel() {
             >
               💰 出售背包物资（50% 收购）
             </button>
-            <button
-              type="button"
-              className={`chip-btn ${marketTab === 'BOARD' ? 'active' : ''}`}
-              onClick={() => setMarketTab('BOARD')}
-            >
-              📊 灰棘堡行市表（14 种材料）
-            </button>
           </div>
 
           {marketTab === 'BUY' && (
             <>
               <div className="muted" style={{ fontSize: 12 }}>
-                每日限量补货（酒馆休整至次日刷新库存）；当前为 M3 静态基准价。
+                每日清晨按动态市价挂牌并刷新限量库存；若产地商路封锁（BLOCKED），对应特产停补库存并触发稀缺修正。
               </div>
               {materialQuotes
                 .filter((q) => q.shopBuyable)
@@ -343,11 +411,23 @@ export default function TownPanel() {
                         <div>
                           <span className="item-card-title">{q.name}</span>{' '}
                           <span className="pill">{q.rarityLabel}</span>{' '}
-                          <span className="pill gold">{q.buyPrice} 铜/件</span>
+                          <span className="pill gold">{q.buyPrice} 铜/件</span>{' '}
+                          {q.changeFromBasePct !== 0 && (
+                            <span
+                              className={`pill ${q.changeFromBasePct > 0 ? 'warn' : 'safe'}`}
+                            >
+                              较基准 {q.changeFromBasePct > 0 ? `+${q.changeFromBasePct}%` : `${q.changeFromBasePct}%`}
+                            </span>
+                          )}
+                          {q.stockHaltedByBlockade && (
+                            <span className="pill danger">⛔ 封路停补断货</span>
+                          )}
                         </div>
                         <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
                           <span className="muted" style={{ fontSize: 12 }}>
-                            今日余货 {q.remainingStock}/{q.dailyLimit}
+                            {q.stockHaltedByBlockade
+                              ? '今日停补 (0)'
+                              : `今日余货 ${q.remainingStock}/${q.dailyLimit}`}
                           </span>
                           <button
                             type="button"
@@ -493,34 +573,11 @@ export default function TownPanel() {
           )}
 
           {marketTab === 'BOARD' && (
-            <div style={{ overflowX: 'auto' }}>
-              <table className="market-table">
-                <thead>
-                  <tr>
-                    <th>材料</th>
-                    <th>稀有度</th>
-                    <th>周期</th>
-                    <th>基准价</th>
-                    <th>商行收购(50%)</th>
-                    <th>背包持有</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {materialQuotes.map((q) => (
-                    <tr key={q.materialId}>
-                      <td>
-                        <strong>{q.name}</strong>
-                      </td>
-                      <td>{q.rarityLabel}</td>
-                      <td className="muted">{q.cycle}</td>
-                      <td>{q.basePrice} 铜</td>
-                      <td className="text-gold">{q.sellPrice} 铜</td>
-                      <td>{player.inventory.materials[q.materialId] ?? 0}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+            <MarketBoard
+              day={world.day}
+              quotes={materialQuotes}
+              ownedMaterials={player.inventory.materials}
+            />
           )}
         </div>
       )}
@@ -544,9 +601,11 @@ export default function TownPanel() {
               </button>
             </div>
             <div className="item-card-desc">
-              回满全部生命值与星素，推进时间至次日 08:00，并刷新金色天平商行的每日限量库存。
+              回满全部生命值与星素，触发跨日推进（生态演进 → 道路更新 → 动态物价与补货 → 生态简报与紧急委托）。
             </div>
           </div>
+
+          <EcologyBriefingCard day={world.day} items={dailyBriefings} compact />
 
           <div className="item-card">
             <div className="item-card-head">

@@ -1,13 +1,19 @@
 import { create } from 'zustand';
 import {
   acceptQuest,
+  advanceWorldDay,
+  advanceWorldDays,
   buyConsumableFromShop,
   buyMaterialFromShop,
   completeQuest,
   craftRecipe,
   createNewGameState,
+  debugSimulatePredatorClearance,
+  debugSimulatePredatorSurge,
+  debugSimulatePreyCull,
   dismissFinishedCombat,
   dispatchCombatAction,
+  engageRoadBlockade,
   equipItem,
   exploreEncounter,
   gatherAtCurrentNode,
@@ -52,6 +58,7 @@ export interface GameStoreState {
   readonly gameState: GameState | null;
   readonly activeFacility: FacilityId;
   readonly showTrialArena: boolean;
+  readonly showDebugDrawer: boolean;
   readonly notice: UiNotice | null;
   readonly saveMeta: SaveMetaState;
 
@@ -59,10 +66,12 @@ export interface GameStoreState {
   startNewGame: (playerName: string, classId: string, seed?: string) => Promise<void>;
   setActiveFacility: (facility: FacilityId) => void;
   setShowTrialArena: (show: boolean) => void;
+  setShowDebugDrawer: (show: boolean) => void;
   clearNotice: () => void;
 
   travel: (targetNodeId: string) => void;
   returnToTown: () => void;
+  engageRoadBlockade: (edgeId: string) => void;
   gather: () => void;
   explore: () => void;
   combatAction: (action: CombatAction) => void;
@@ -79,6 +88,13 @@ export interface GameStoreState {
   completeQuest: (questId: string) => void;
   useConsumable: (consumableId: string) => void;
   restAtTavern: () => void;
+
+  // M4 世界日推进与制作人验收调试指令（纯引擎驱动）
+  advanceDay: () => void;
+  advanceDays: (days: number) => void;
+  debugCullPrey: (regionId: string, kills?: number) => void;
+  debugSurgePredator: (regionId: string) => void;
+  debugClearPredators: (regionId: string, kills?: number) => void;
 
   exportSaveJson: () => Promise<string | null>;
   importSaveJson: (rawJson: string) => Promise<boolean>;
@@ -164,6 +180,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     gameState: null,
     activeFacility: 'guild',
     showTrialArena: false,
+    showDebugDrawer: false,
     notice: null,
     saveMeta: {
       status: 'IDLE',
@@ -253,18 +270,25 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     setActiveFacility: (facility) => set({ activeFacility: facility }),
     setShowTrialArena: (show) => set({ showTrialArena: show }),
+    setShowDebugDrawer: (show) => set({ showDebugDrawer: show }),
     clearNotice: () => set({ notice: null }),
 
     travel: (targetNodeId) =>
       applyEngineAction(
         (s) => travelToNode(s, targetNodeId),
-        (out) => out.events[0]?.message ?? null,
+        (out) => out.events[out.events.length - 1]?.message ?? out.events[0]?.message ?? null,
       ),
 
     returnToTown: () =>
       applyEngineAction(
         (s) => travelShortestPathToTown(s),
-        (out) => out.events[0]?.message ?? null,
+        (out) => out.events[out.events.length - 1]?.message ?? out.events[0]?.message ?? null,
+      ),
+
+    engageRoadBlockade: (edgeId) =>
+      applyEngineAction(
+        (s) => engageRoadBlockade(s, edgeId),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
       ),
 
     gather: () =>
@@ -355,6 +379,44 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => restAtTavern(s),
         (out) => out.events[0]?.message ?? null,
+      ),
+
+    advanceDay: () =>
+      applyEngineAction(
+        (s) => advanceWorldDay(s),
+        (out) => {
+          const notable = out.events.find(
+            (e) =>
+              e.type === 'ROAD_STATUS_CHANGED' ||
+              e.type === 'EMERGENCY_QUEST_UNLOCKED' ||
+              e.type === 'ECOLOGY_EVENT_TRIGGERED',
+          );
+          return notable?.message ?? out.events[0]?.message ?? null;
+        },
+      ),
+
+    advanceDays: (days) =>
+      applyEngineAction(
+        (s) => advanceWorldDays(s, days),
+        (out) => `已连续推进 ${out.meta?.daysAdvanced ?? days} 个游戏日，当前为第 ${out.state.world.day} 日 08:00。`,
+      ),
+
+    debugCullPrey: (regionId, kills = 5) =>
+      applyEngineAction(
+        (s) => debugSimulatePreyCull(s, regionId, kills),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
+      ),
+
+    debugSurgePredator: (regionId) =>
+      applyEngineAction(
+        (s) => debugSimulatePredatorSurge(s, regionId),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
+      ),
+
+    debugClearPredators: (regionId, kills = 4) =>
+      applyEngineAction(
+        (s) => debugSimulatePredatorClearance(s, regionId, kills),
+        (out) => out.events[out.events.length - 1]?.message ?? null,
       ),
 
     exportSaveJson: async () => {

@@ -37,7 +37,7 @@ import type {
   SkillData,
 } from './types.ts';
 
-export const CURRENT_SCHEMA_VERSION = 1;
+export const CURRENT_SCHEMA_VERSION = 2;
 
 export const CLASSES_DATA: readonly CharacterClassData[] = classesRaw as CharacterClassData[];
 export const SKILLS_DATA: readonly SkillData[] = skillsRaw as SkillData[];

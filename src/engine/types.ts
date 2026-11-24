@@ -1,4 +1,6 @@
 import type { CombatState } from './combat/types.ts';
+import type { EcologyBriefingItem, RegionEcologyState } from './ecology/types.ts';
+import type { MarketState } from './economy/types.ts';
 import type { LootResult } from './loot/types.ts';
 import type { PityTracker, RngState } from './rng.ts';
 
@@ -607,6 +609,9 @@ export interface GameState {
   readonly schemaVersion: number;
   readonly player: PlayerState;
   readonly world: WorldState;
+  readonly ecology: Readonly<Record<string, RegionEcologyState>>;
+  readonly market: MarketState;
+  readonly dailyBriefings: readonly EcologyBriefingItem[];
   readonly quests: Readonly<Record<string, QuestProgressState>>;
   readonly reputation: Readonly<Record<string, number>>;
   readonly codex: Readonly<Record<string, MonsterCodexProgress>>;
@@ -678,7 +683,15 @@ export type FactEventType =
   | 'TAVERN_RESTED'
   | 'PLAYER_LEVELED_UP'
   | 'EXPLORATION_CONSUMABLE_USED'
-  | 'CODEX_UPDATED';
+  | 'CODEX_UPDATED'
+  | 'WORLD_DAY_ADVANCED'
+  | 'ECOLOGY_SHIFTED'
+  | 'ECOLOGY_EVENT_TRIGGERED'
+  | 'ECOLOGY_EVENT_RESOLVED'
+  | 'ROAD_STATUS_CHANGED'
+  | 'MARKET_PRICES_UPDATED'
+  | 'EMERGENCY_QUEST_UNLOCKED'
+  | 'DAILY_BRIEFING_GENERATED';
 
 export interface FactEvent {
   readonly turn: number;

@@ -4,6 +4,7 @@ import {
   acceptQuest,
   craftRecipe,
   createNewGameState,
+  CURRENT_SCHEMA_VERSION,
   equipItem,
   travelToNode,
   type GameState,
@@ -15,6 +16,7 @@ import {
   exportSaveToJson,
   importSaveFromJson,
   loadGameDualSlot,
+  migrateAndValidateGameState,
   saveGameDualSlot,
   type KalainDatabase,
 } from '../src/state/index.ts';
@@ -75,7 +77,7 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
 
     const saveResult = await saveGameDualSlot(db, state);
     expect(saveResult.ok).toBe(true);
-    expect(saveResult.schemaVersion).toBe(1);
+    expect(saveResult.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(saveResult.checksum).toMatch(/^[a-f0-9]{64}$/);
 
     const active = await db.saves.get('active_slot');
@@ -168,7 +170,7 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
       checksum: string;
     };
     expect(parsedEnvelope.format).toBe('kalain-rpg-save');
-    expect(parsedEnvelope.schemaVersion).toBe(1);
+    expect(parsedEnvelope.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(parsedEnvelope.checksum).toMatch(/^[a-f0-9]{64}$/);
 
     // 清空本地双槽存档，验证当前为 EMPTY
@@ -210,5 +212,66 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     const stillIntact = await loadGameDualSlot(db);
     expect(stillIntact.status).toBe('LOADED_ACTIVE');
     expect(stillIntact.state).toEqual(originalState);
+  });
+
+  it('M4 存档迁移：M3 旧版 v1 存档（无 ecology/market/dailyBriefings 字段）在本地读档与 JSON 导入时均安全升级至 v2', async () => {
+    const db = createTestDb('migrate-v1-to-v2');
+    const v2Sample = buildProgressedState();
+
+    // 构造标准 M3 v1 存档对象（剔除 M4 新增字段并设 schemaVersion = 1，同时带当日已购限额）
+    const { ecology: _e, market: _m, dailyBriefings: _b, ...v1Base } = v2Sample;
+    const rawV1 = {
+      ...v1Base,
+      schemaVersion: 1 as const,
+      world: {
+        ...v1Base.world,
+        shopDailyPurchased: {
+          day: v1Base.world.day,
+          materials: { mat_refined_iron_ingot: 1 },
+          consumables: { cons_hemostatic_salve: 2 },
+        },
+      },
+    };
+
+    // 1. 纯迁移器校验
+    const migrated = migrateAndValidateGameState(rawV1);
+    expect(migrated.schemaVersion).toBe(2);
+    expect(migrated.player).toEqual(rawV1.player);
+    expect(migrated.ecology['region_moss_trail'].density.prey).toBe(55);
+    expect(migrated.ecology['region_red_iron_gorge'].density.predator).toBe(50);
+    expect(migrated.market.materialStock['mat_refined_iron_ingot']).toBe(2); // 3 - 1
+    expect(migrated.market.consumableStock['cons_hemostatic_salve']).toBe(3); // 5 - 2
+    expect(migrated.dailyBriefings.length).toBeGreaterThanOrEqual(2);
+
+    // 2. 模拟浏览器 IndexedDB 中已有旧版 v1 记录，loadGameDualSlot 必须无报错安全迁移打开
+    const v1Payload = JSON.stringify(rawV1);
+    const v1Checksum = await computeSha256Hex(v1Payload);
+    await db.saves.put({
+      slot: 'active_slot',
+      schemaVersion: 1,
+      savedAt: new Date().toISOString(),
+      checksum: v1Checksum,
+      payload: v1Payload,
+    });
+    const loadedFromDb = await loadGameDualSlot(db);
+    expect(loadedFromDb.status).toBe('LOADED_ACTIVE');
+    expect(loadedFromDb.state?.schemaVersion).toBe(2);
+    expect(loadedFromDb.state?.player.name).toBe(rawV1.player.name);
+
+    // 3. 模拟导入旧版 v1 导出的 JSON 存档信封，应自动升级并双槽落盘为 v2
+    const v1Envelope = JSON.stringify({
+      format: 'kalain-rpg-save',
+      schemaVersion: 1,
+      exportedAt: new Date().toISOString(),
+      checksum: v1Checksum,
+      state: rawV1,
+    });
+    await clearAllSaves(db);
+    const importRes = await importSaveFromJson(db, v1Envelope);
+    expect(importRes.ok).toBe(true);
+    if (importRes.ok) {
+      expect(importRes.state.schemaVersion).toBe(2);
+      expect(importRes.state.market.materialStock['mat_refined_iron_ingot']).toBe(2);
+    }
   });
 });

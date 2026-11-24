@@ -14,12 +14,26 @@ import {
   getAdjacentConnections,
   getClassById,
   getConsumableById,
+  getEdgeById,
   getEquippedIdList,
   getMaterialById,
   getMonsterById,
   getNodeById,
+  getRegionById,
   MARKET_RULES_DATA,
 } from '../data.ts';
+import {
+  applyGatherToEcology,
+  applyMonsterKillToEcology,
+  createInitialEcologyState,
+  generateDailyEcologyBriefings,
+  getEdgeEncounterMultiplier,
+  getMonsterRespawnCooldownDays,
+  getRegionPrimaryPredatorId,
+  getRegionPrimaryTradeEdgeId,
+  isPredatorSpilloverActive,
+} from '../ecology/index.ts';
+import { createInitialMarketState } from '../economy/index.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { resolveLoot } from '../loot/index.ts';
 import { applyExpAndLevelUp } from '../progression/index.ts';
@@ -43,6 +57,7 @@ import type {
   GameState,
   WorldState,
 } from '../types.ts';
+import { advanceWorldDay, advanceWorldDays } from '../worldTick.ts';
 import type {
   CreateNewGameOptions,
   GatherDropSummary,
@@ -56,24 +71,35 @@ export const STARTING_NODE_ID = 'town_greythorn';
 export const STARTING_COPPER = 100;
 export const STARTING_HOUR = 8;
 
-function advanceWorldClock(world: WorldState, hours: number): WorldState {
+function advanceStateByHours(
+  state: GameState,
+  hours: number,
+): { readonly state: GameState; readonly events: readonly FactEvent[] } {
   const safeHours = Math.max(0, Math.floor(hours));
   if (safeHours === 0) {
-    return world;
+    return { state, events: [] };
   }
-  const totalHours = world.hour + safeHours;
+  const totalHours = state.world.hour + safeHours;
   const daysPassed = Math.floor(totalHours / 24);
-  const nextDay = world.day + daysPassed;
   const nextHour = totalHours % 24;
 
+  if (daysPassed === 0) {
+    return {
+      state: {
+        ...state,
+        world: {
+          ...state.world,
+          hour: nextHour,
+        },
+      },
+      events: [],
+    };
+  }
+
+  const ticked = advanceWorldDays(state, daysPassed, { targetHour: nextHour });
   return {
-    ...world,
-    day: nextDay,
-    hour: nextHour,
-    shopDailyPurchased:
-      nextDay !== world.day
-        ? { day: nextDay, materials: {}, consumables: {} }
-        : world.shopDailyPurchased,
+    state: ticked.state,
+    events: ticked.events,
   };
 }
 
@@ -127,6 +153,25 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     },
   };
 
+  const initialEcology = createInitialEcologyState();
+  const initialMarket = createInitialMarketState(1);
+  const initialWorld: WorldState = {
+    day: 1,
+    hour: STARTING_HOUR,
+    currentNodeId: STARTING_NODE_ID,
+    edgeStatuses,
+    shopDailyPurchased: {
+      day: 1,
+      materials: {},
+      consumables: {},
+    },
+  };
+  const initialBriefings = generateDailyEcologyBriefings({
+    world: initialWorld,
+    ecology: initialEcology,
+    market: initialMarket,
+  });
+
   const initialState: GameState = {
     schemaVersion: CURRENT_SCHEMA_VERSION,
     player: {
@@ -151,17 +196,10 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
         equipment: {},
       },
     },
-    world: {
-      day: 1,
-      hour: STARTING_HOUR,
-      currentNodeId: STARTING_NODE_ID,
-      edgeStatuses,
-      shopDailyPurchased: {
-        day: 1,
-        materials: {},
-        consumables: {},
-      },
-    },
+    world: initialWorld,
+    ecology: initialEcology,
+    market: initialMarket,
+    dailyBriefings: initialBriefings,
     quests: createInitialQuestStates(),
     reputation,
     codex: {},
@@ -178,6 +216,8 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
 
 /**
  * 沿相邻道路移动到目标节点，按 edges.json 的 travelHours 推进游戏内时间。
+ * - BLOCKED：严禁普通通行；
+ * - HAZARD：遇敌率翻倍，进入野外节点时可能触发商路掠食者伏击。
  */
 export function travelToNode(
   state: GameState,
@@ -198,48 +238,185 @@ export function travelToNode(
 
   const edgeStatus = state.world.edgeStatuses[edge.id] ?? edge.defaultStatus;
   if (edgeStatus === 'BLOCKED') {
-    return { ok: false, reason: '该道路目前被封锁，无法通行。', state, events: [] };
+    return {
+      ok: false,
+      reason: '该道路目前已被魔物封锁（BLOCKED），普通通行受阻，请在封锁路段发起清剿突入或完成疏通委托。',
+      state,
+      events: [],
+    };
   }
 
   const fromNode = getNodeById(state.world.currentNodeId);
   const toNode = getNodeById(targetNodeId);
-  const nextWorld: WorldState = {
-    ...advanceWorldClock(state.world, edge.travelHours),
-    currentNodeId: toNode.id,
+  const clockRes = advanceStateByHours(state, edge.travelHours);
+  let workingState: GameState = {
+    ...clockRes.state,
+    world: {
+      ...clockRes.state.world,
+      currentNodeId: toNode.id,
+    },
   };
 
+  const hazardSuffix =
+    edgeStatus === 'HAZARD' ? '（⚠️ 警戒路段，遇敌风险翻倍！）' : '';
   const event: FactEvent = {
     turn: 0,
     type: 'TRAVEL_MOVED',
     actor: 'PLAYER',
-    message: `从「${fromNode.name}」出发，耗时 ${edge.travelHours} 小时抵达「${toNode.name}」（${formatWorldClock(nextWorld.day, nextWorld.hour)}）。`,
+    message: `从「${fromNode.name}」出发，耗时 ${edge.travelHours} 小时抵达「${toNode.name}」（${formatWorldClock(workingState.world.day, workingState.world.hour)}）${hazardSuffix}。`,
     payload: {
       edgeId: edge.id,
+      edgeStatus,
+      encounterRateMultiplier: getEdgeEncounterMultiplier(edgeStatus),
       fromNodeId: fromNode.id,
       toNodeId: toNode.id,
       travelHours: edge.travelHours,
+    },
+  };
+
+  const collectedEvents: FactEvent[] = [...clockRes.events, event];
+  workingState = appendFactLogs(workingState, [event]);
+
+  // HAZARD 路段进入野外节点时，35% 概率遭遇该区域掠食者路途伏击
+  if (edgeStatus === 'HAZARD' && toNode.type !== 'TOWN') {
+    const predatorId = getRegionPrimaryPredatorId(edge.regionId);
+    if (predatorId) {
+      const [ambushed, nextRng] = rollChance(workingState.rng, 0.35);
+      workingState = { ...workingState, rng: nextRng };
+      if (ambushed) {
+        const monster = getMonsterById(predatorId);
+        const combatState = createCombatState({
+          classId: workingState.player.classId,
+          level: workingState.player.level,
+          monsterId: monster.id,
+          equippedIds: getEquippedIdList(workingState.player.equipped),
+          initialCopper: workingState.player.copper,
+          initialHp: Math.max(1, workingState.player.hp),
+          initialEther: Math.max(0, workingState.player.ether),
+          consumables: workingState.player.inventory.consumables,
+          reagents: workingState.player.inventory.materials,
+        });
+        const ambushEvent: FactEvent = {
+          turn: 0,
+          type: 'ENCOUNTER_TRIGGERED',
+          actor: 'SYSTEM',
+          message: `⚠️ 警戒路段突发伏击！外溢的「${monster.name}」在「${toNode.name}」道口截住了你的去路！`,
+          payload: {
+            nodeId: toNode.id,
+            edgeId: edge.id,
+            monsterId: monster.id,
+            hazardAmbush: true,
+          },
+        };
+        workingState = appendFactLogs(
+          {
+            ...workingState,
+            codex: recordMonsterEncounter(workingState.codex, monster.id),
+            activeCombat: combatState,
+            lastCombatLoot: null,
+          },
+          [ambushEvent],
+        );
+        collectedEvents.push(ambushEvent);
+      }
+    }
+  }
+
+  return {
+    ok: true,
+    state: workingState,
+    events: collectedEvents,
+    meta: {
+      fromNodeId: fromNode.id,
+      toNodeId: toNode.id,
+      travelHours: edge.travelHours,
+      day: workingState.world.day,
+      hour: workingState.world.hour,
+    },
+  };
+}
+
+/**
+ * 强行突入清剿封锁/警戒路段：
+ * 当与当前节点相连的道路处于 BLOCKED 或 HAZARD 时，允许冒险者直接在路障处迎击区域掠食者以推进疏通清剿，
+ * 同时保持 travelToNode 与 findShortestPath 对 BLOCKED 边的严格普通通行阻断。
+ */
+export function engageRoadBlockade(
+  state: GameState,
+  edgeId: string,
+): EngineActionOutcome<{ readonly monsterId: string; readonly edgeId: string }> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '你正在战斗中。', state, events: [] };
+  }
+
+  let edge;
+  try {
+    edge = getEdgeById(edgeId);
+  } catch {
+    return { ok: false, reason: `未知道路：${edgeId}`, state, events: [] };
+  }
+
+  const isEndpoint =
+    edge.fromNodeId === state.world.currentNodeId ||
+    edge.toNodeId === state.world.currentNodeId;
+  if (!isEndpoint) {
+    return { ok: false, reason: '请先移动到与该受阻路段相连的节点，再发起清剿突入。', state, events: [] };
+  }
+
+  const edgeStatus = state.world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+  if (edgeStatus === 'OPEN') {
+    return { ok: false, reason: '该路段目前畅通无阻，无需疏通清剿。', state, events: [] };
+  }
+
+  const predatorId = getRegionPrimaryPredatorId(edge.regionId);
+  if (!predatorId) {
+    return { ok: false, reason: '该区域未配置封路掠食者。', state, events: [] };
+  }
+
+  const monster = getMonsterById(predatorId);
+  const region = getRegionById(edge.regionId);
+  const clockRes = advanceStateByHours(state, 1);
+
+  const combatState = createCombatState({
+    classId: clockRes.state.player.classId,
+    level: clockRes.state.player.level,
+    monsterId: monster.id,
+    equippedIds: getEquippedIdList(clockRes.state.player.equipped),
+    initialCopper: clockRes.state.player.copper,
+    initialHp: Math.max(1, clockRes.state.player.hp),
+    initialEther: Math.max(0, clockRes.state.player.ether),
+    consumables: clockRes.state.player.inventory.consumables,
+    reagents: clockRes.state.player.inventory.materials,
+  });
+
+  const encounterEvent: FactEvent = {
+    turn: 0,
+    type: 'ENCOUNTER_TRIGGERED',
+    actor: 'PLAYER',
+    message: `你迎向「${region.name}」受阻商路发起清剿突入，正面遭遇盘踞道口的「${monster.name}」！`,
+    payload: {
+      edgeId: edge.id,
+      edgeStatus,
+      monsterId: monster.id,
+      roadClearanceAssault: true,
     },
   };
 
   const nextState = appendFactLogs(
     {
-      ...state,
-      world: nextWorld,
+      ...clockRes.state,
+      codex: recordMonsterEncounter(clockRes.state.codex, monster.id),
+      activeCombat: combatState,
+      lastCombatLoot: null,
     },
-    [event],
+    [encounterEvent],
   );
 
   return {
     ok: true,
     state: nextState,
-    events: [event],
-    meta: {
-      fromNodeId: fromNode.id,
-      toNodeId: toNode.id,
-      travelHours: edge.travelHours,
-      day: nextWorld.day,
-      hour: nextWorld.hour,
-    },
+    events: [...clockRes.events, encounterEvent],
+    meta: { monsterId: monster.id, edgeId: edge.id },
   };
 }
 
@@ -366,8 +543,9 @@ export function travelShortestPathToTown(
   const viaNames = plan.nodeIds.slice(1, -1).map((id) => getNodeById(id).name);
   const viaText = viaNames.length > 0 ? `经由「${viaNames.join(' → ')}」` : '';
 
+  const clockRes = advanceStateByHours(state, plan.totalHours);
   const nextWorld: WorldState = {
-    ...advanceWorldClock(state.world, plan.totalHours),
+    ...clockRes.state.world,
     currentNodeId: toNode.id,
   };
 
@@ -388,7 +566,7 @@ export function travelShortestPathToTown(
 
   const nextState = appendFactLogs(
     {
-      ...state,
+      ...clockRes.state,
       world: nextWorld,
     },
     [event],
@@ -397,7 +575,7 @@ export function travelShortestPathToTown(
   return {
     ok: true,
     state: nextState,
-    events: [event],
+    events: [...clockRes.events, event],
     meta: {
       fromNodeId: fromNode.id,
       toNodeId: toNode.id,
@@ -411,7 +589,7 @@ export function travelShortestPathToTown(
 }
 
 /**
- * 在当前包含 gatherSources 的野外节点执行采集（耗时 1 小时）。
+ * 在当前包含 gatherSources 的野外节点执行采集（耗时 1 小时），并微调区域生态密度。
  */
 export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<GatherResultMeta> {
   if (state.activeCombat) {
@@ -423,12 +601,17 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     return { ok: false, reason: `「${node.name}」没有可采集的矿脉或植物资源。`, state, events: [] };
   }
 
+  const regionEco = state.ecology[node.regionId];
+  const bountifulBonus = (regionEco?.bountifulDaysLeft ?? 0) > 0 ? 1.25 : 1.0;
+
   let currentRng = state.rng;
   let nextMaterials = state.player.inventory.materials;
   const drops: GatherDropSummary[] = [];
+  let totalGatheredQty = 0;
 
   for (const source of node.gatherSources) {
-    const [hit, rngAfterRoll] = rollChance(currentRng, source.baseChance);
+    const effectiveChance = Math.min(1, source.baseChance * bountifulBonus);
+    const [hit, rngAfterRoll] = rollChance(currentRng, effectiveChance);
     currentRng = rngAfterRoll;
     if (!hit) {
       continue;
@@ -437,6 +620,7 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     currentRng = rngAfterQty;
     const mat = getMaterialById(source.materialId);
     nextMaterials = adjustRecordCount(nextMaterials, mat.id, qty);
+    totalGatheredQty += qty;
     drops.push({
       materialId: mat.id,
       materialName: mat.name,
@@ -444,7 +628,7 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     });
   }
 
-  const nextWorld = advanceWorldClock(state.world, 1);
+  const clockRes = advanceStateByHours({ ...state, rng: currentRng }, 1);
   const summaryText =
     drops.length > 0
       ? drops.map((d) => `${d.materialName}×${d.qty}`).join('、')
@@ -462,24 +646,23 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
   };
 
   let nextState: GameState = {
-    ...state,
-    rng: currentRng,
-    world: nextWorld,
+    ...clockRes.state,
     player: {
-      ...state.player,
+      ...clockRes.state.player,
       inventory: {
-        ...state.player.inventory,
+        ...clockRes.state.player.inventory,
         materials: nextMaterials,
       },
     },
   };
+  nextState = applyGatherToEcology(nextState, node.id, totalGatheredQty);
   nextState = appendFactLogs(nextState, [event]);
 
   const synced = syncQuestReadiness(nextState);
   return {
     ok: true,
     state: synced.state,
-    events: [event, ...synced.events],
+    events: [...clockRes.events, event, ...synced.events],
     meta: {
       nodeId: node.id,
       nodeName: node.name,
@@ -489,7 +672,9 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
 }
 
 /**
- * 在当前野外节点搜寻遇敌（耗时 1 小时），按节点 encounterPool 权重抽选魔物并直接启动 M2 战斗引擎。
+ * 在当前野外节点搜寻遇敌（耗时 1 小时）：
+ * - 自动过滤处于重生冷却的精英/领主魔物
+ * - 掠食者饥饿外溢或商路警戒（HAZARD）时，掠食者遇敌权重翻倍并外溢至前哨林道
  */
 export function exploreEncounter(state: GameState): EngineActionOutcome<{ readonly monsterId: string }> {
   if (state.activeCombat) {
@@ -501,10 +686,55 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
     return { ok: false, reason: `「${node.name}」是安全区，没有野外魔物出没。`, state, events: [] };
   }
 
-  const candidates: WeightedCandidate<string>[] = node.encounterPool.map((entry) => ({
-    item: entry.monsterId,
-    weight: entry.weight,
-  }));
+  const primaryEdgeId = getRegionPrimaryTradeEdgeId(node.regionId);
+  const regionRoadStatus: EdgeStatus = primaryEdgeId
+    ? (state.world.edgeStatuses[primaryEdgeId] ?? 'OPEN')
+    : 'OPEN';
+  const hazardMultiplier = regionRoadStatus === 'HAZARD' ? getEdgeEncounterMultiplier('HAZARD') : 1.0;
+
+  const candidates: WeightedCandidate<string>[] = [];
+  for (const entry of node.encounterPool) {
+    if (getMonsterRespawnCooldownDays(state, entry.monsterId) > 0) {
+      continue;
+    }
+    const mon = getMonsterById(entry.monsterId);
+    const weightBoost = mon.niche === 'PREDATOR' ? hazardMultiplier : 1.0;
+    candidates.push({
+      item: entry.monsterId,
+      weight: Math.max(1, Math.round(entry.weight * weightBoost)),
+    });
+  }
+
+  // 若本区触发掠食者外溢/封锁，将区域主掠食者动态注入到前哨节点遭遇池（如伐木营地出现灰鬃豺狼）
+  if (isPredatorSpilloverActive(state, node.regionId)) {
+    const predatorId = getRegionPrimaryPredatorId(node.regionId);
+    if (
+      predatorId &&
+      !candidates.some((c) => c.item === predatorId) &&
+      getMonsterRespawnCooldownDays(state, predatorId) === 0
+    ) {
+      candidates.push({
+        item: predatorId,
+        weight: Math.round(45 * hazardMultiplier),
+      });
+    }
+  }
+
+  if (candidates.length === 0) {
+    const firstCooling = node.encounterPool
+      .map((e) => ({ id: e.monsterId, days: getMonsterRespawnCooldownDays(state, e.monsterId) }))
+      .find((x) => x.days > 0);
+    if (firstCooling) {
+      const mon = getMonsterById(firstCooling.id);
+      return {
+        ok: false,
+        reason: `「${mon.name}」正处于重生冷却中（剩余 ${firstCooling.days} 个游戏日），当前节点暂无可遭遇魔物。`,
+        state,
+        events: [],
+      };
+    }
+    return { ok: false, reason: '当前区域未配置有效遭遇池。', state, events: [] };
+  }
 
   const [pickedMonsterId, rngAfterPick] = pickWeighted(state.rng, candidates);
   if (!pickedMonsterId) {
@@ -512,19 +742,19 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
   }
 
   const monster = getMonsterById(pickedMonsterId);
-  const nextWorld = advanceWorldClock(state.world, 1);
-  const nextCodex = recordMonsterEncounter(state.codex, monster.id);
+  const clockRes = advanceStateByHours({ ...state, rng: rngAfterPick }, 1);
+  const nextCodex = recordMonsterEncounter(clockRes.state.codex, monster.id);
 
   const combatState = createCombatState({
-    classId: state.player.classId,
-    level: state.player.level,
+    classId: clockRes.state.player.classId,
+    level: clockRes.state.player.level,
     monsterId: monster.id,
-    equippedIds: getEquippedIdList(state.player.equipped),
-    initialCopper: state.player.copper,
-    initialHp: Math.max(1, state.player.hp),
-    initialEther: Math.max(0, state.player.ether),
-    consumables: state.player.inventory.consumables,
-    reagents: state.player.inventory.materials,
+    equippedIds: getEquippedIdList(clockRes.state.player.equipped),
+    initialCopper: clockRes.state.player.copper,
+    initialHp: Math.max(1, clockRes.state.player.hp),
+    initialEther: Math.max(0, clockRes.state.player.ether),
+    consumables: clockRes.state.player.inventory.consumables,
+    reagents: clockRes.state.player.inventory.materials,
   });
 
   const encounterEvent: FactEvent = {
@@ -540,9 +770,7 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
 
   const nextState = appendFactLogs(
     {
-      ...state,
-      rng: rngAfterPick,
-      world: nextWorld,
+      ...clockRes.state,
       codex: nextCodex,
       activeCombat: combatState,
       lastCombatLoot: null,
@@ -553,7 +781,7 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
   return {
     ok: true,
     state: nextState,
-    events: [encounterEvent],
+    events: [...clockRes.events, encounterEvent],
     meta: { monsterId: monster.id },
   };
 }
@@ -673,6 +901,10 @@ export function dispatchCombatAction(
   nextState = appendFactLogs(nextState, notableEvents);
 
   if (combatAfter.status === 'VICTORY') {
+    const ecoUpdated = applyMonsterKillToEcology(nextState, combatAfter.enemy.monsterId);
+    nextState = ecoUpdated.state;
+    collectedEvents.push(...ecoUpdated.events);
+
     const questUpdated = recordQuestMonsterKill(nextState, combatAfter.enemy.monsterId);
     nextState = questUpdated.state;
     collectedEvents.push(...questUpdated.events);
@@ -829,11 +1061,11 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
   );
   const nextDay = state.world.day + 1;
 
-  const event: FactEvent = {
+  const restEvent: FactEvent = {
     turn: 0,
     type: 'TAVERN_RESTED',
     actor: 'PLAYER',
-    message: `在「断剑与麦酒」酒馆支付 ${cost} 铜币安稳休整一夜，生命（${stats.maxHp}）与星素（${stats.maxEther}）全部回满，时间推进至第 ${nextDay} 日 08:00（商行每日限量库存已补货）。`,
+    message: `在「断剑与麦酒」酒馆支付 ${cost} 铜币安稳休整一夜，生命（${stats.maxHp}）与星素（${stats.maxEther}）全部回满，准备迎接第 ${nextDay} 日清晨。`,
     payload: {
       cost,
       dayAfter: nextDay,
@@ -843,7 +1075,7 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     },
   };
 
-  const nextState = appendFactLogs(
+  const stateAfterRest = appendFactLogs(
     {
       ...state,
       player: {
@@ -852,23 +1084,16 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
         hp: stats.maxHp,
         ether: stats.maxEther,
       },
-      world: {
-        ...state.world,
-        day: nextDay,
-        hour: STARTING_HOUR,
-        shopDailyPurchased: {
-          day: nextDay,
-          materials: {},
-          consumables: {},
-        },
-      },
     },
-    [event],
+    [restEvent],
   );
+
+  // 通过唯一跨日总入口 worldTick 推进至次日清晨 08:00（生态 -> 道路 -> 物价库存 -> 委托与简报）
+  const ticked = advanceWorldDay(stateAfterRest, { targetHour: STARTING_HOUR });
 
   return {
     ok: true,
-    state: nextState,
-    events: [event],
+    state: ticked.state,
+    events: [restEvent, ...ticked.events],
   };
 }

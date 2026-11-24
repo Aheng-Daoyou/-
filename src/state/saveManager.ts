@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import {
+  createInitialEcologyState,
+  createInitialMarketState,
   CURRENT_SCHEMA_VERSION,
+  generateDailyEcologyBriefings,
+  MARKET_RULES_DATA,
   type FactEvent,
   type GameState,
 } from '../engine/index.ts';
@@ -74,6 +78,70 @@ const GameLogEntrySchema = z.object({
   message: z.string(),
 });
 
+const EcologyDensitySchema = z.object({
+  prey: z.number().min(0).max(100),
+  predator: z.number().min(0).max(100),
+  apex: z.number().min(0).max(100),
+  lord: z.number().min(0).max(100),
+});
+
+const RegionActiveEventSchema = z.object({
+  id: z.string().min(1),
+  type: z.enum(['ROAD_BLOCKADE', 'PREDATOR_SPILLOVER', 'APEX_AWAKENING', 'BOUNTIFUL_HARVEST']),
+  regionId: z.string().min(1),
+  title: z.string().min(1),
+  description: z.string().min(1),
+  startedDay: z.number().int().min(1),
+  affectedEdgeId: z.string().nullable(),
+  roadStatus: z.enum(['OPEN', 'HAZARD', 'BLOCKED']).nullable(),
+  priority: z.number().int().min(0),
+  remainingDays: z.number().int().min(0).nullable(),
+  spilloverDays: NonNegInt,
+  clearedKills: NonNegInt,
+  clearTargetKills: NonNegInt,
+});
+
+const RegionEcologyStateSchema = z.object({
+  regionId: z.string().min(1),
+  density: EcologyDensitySchema,
+  activeEvent: RegionActiveEventSchema.nullable(),
+  queuedEvents: z.array(RegionActiveEventSchema),
+  eliteRespawnDaysLeft: z.record(z.string(), NonNegInt),
+  roadRecoveryDaysLeft: NonNegInt,
+  bountifulDaysLeft: NonNegInt,
+});
+
+const MaterialMarketStateSchema = z.object({
+  materialId: z.string().min(1),
+  currentPrice: z.number().int().min(1),
+  previousPrice: z.number().int().min(1),
+  multiplier: z.number().positive(),
+  supplyFactor: z.number().positive(),
+  eventMultiplier: z.number().positive(),
+  trend: z.enum(['UP', 'DOWN', 'FLAT']),
+  changeFromBasePct: z.number(),
+  changeFromYesterdayPct: z.number(),
+  blockaded: z.boolean(),
+  hazard: z.boolean(),
+});
+
+const MarketStateSchema = z.object({
+  lastUpdatedDay: z.number().int().min(1),
+  materials: z.record(z.string(), MaterialMarketStateSchema),
+  materialStock: z.record(z.string(), NonNegInt),
+  consumableStock: z.record(z.string(), NonNegInt),
+});
+
+const EcologyBriefingItemSchema = z.object({
+  id: z.string().min(1),
+  day: z.number().int().min(1),
+  regionId: z.string().min(1),
+  regionName: z.string().min(1),
+  severity: z.enum(['INFO', 'WARN', 'DANGER', 'BOUNTY']),
+  tag: z.string().min(1),
+  text: z.string().min(1),
+});
+
 export const GameStateV1Schema = z.object({
   schemaVersion: z.literal(1),
   player: PlayerStateSchema,
@@ -88,6 +156,74 @@ export const GameStateV1Schema = z.object({
   nextLogId: z.number().int().min(1),
   logs: z.array(GameLogEntrySchema),
 });
+
+export const GameStateV2Schema = z.object({
+  schemaVersion: z.literal(2),
+  player: PlayerStateSchema,
+  world: WorldStateSchema,
+  ecology: z.record(z.string(), RegionEcologyStateSchema),
+  market: MarketStateSchema,
+  dailyBriefings: z.array(EcologyBriefingItemSchema),
+  quests: z.record(z.string(), QuestProgressStateSchema),
+  reputation: z.record(z.string(), NonNegInt),
+  codex: z.record(z.string(), MonsterCodexProgressSchema),
+  pityTracker: z.record(z.string(), NonNegInt),
+  rng: RngStateSchema,
+  activeCombat: z.any().nullable(),
+  lastCombatLoot: z.any().nullable(),
+  nextLogId: z.number().int().min(1),
+  logs: z.array(GameLogEntrySchema),
+});
+
+type GameStateV1 = z.infer<typeof GameStateV1Schema>;
+
+/**
+ * 将 M3 旧存档（v1）安全迁移至 M4（v2）：
+ * - 补齐两片野外区域的默认生态状态表
+ * - 补齐当前日动态行市状态并保留当日已购限额扣减后的剩余库存
+ * - 生成当日初始《每日生态简报》
+ */
+export function migrateV1toV2(v1: GameStateV1): GameState {
+  const ecology = createInitialEcologyState();
+  const baseMarket = createInitialMarketState(v1.world.day);
+
+  const materialStock: Record<string, number> = { ...baseMarket.materialStock };
+  const consumableStock: Record<string, number> = { ...baseMarket.consumableStock };
+
+  if (v1.world.shopDailyPurchased.day === v1.world.day) {
+    for (const entry of MARKET_RULES_DATA.shopDailyStock.materials) {
+      const bought = Math.max(0, Math.floor(v1.world.shopDailyPurchased.materials[entry.materialId] ?? 0));
+      materialStock[entry.materialId] = Math.max(0, entry.dailyLimit - bought);
+    }
+    for (const entry of MARKET_RULES_DATA.shopDailyStock.consumables) {
+      const bought = Math.max(
+        0,
+        Math.floor(v1.world.shopDailyPurchased.consumables[entry.consumableId] ?? 0),
+      );
+      consumableStock[entry.consumableId] = Math.max(0, entry.dailyLimit - bought);
+    }
+  }
+
+  const market = {
+    ...baseMarket,
+    materialStock,
+    consumableStock,
+  };
+
+  const dailyBriefings = generateDailyEcologyBriefings({
+    world: v1.world,
+    ecology,
+    market,
+  });
+
+  return {
+    ...(v1 as unknown as Omit<GameState, 'schemaVersion' | 'ecology' | 'market' | 'dailyBriefings'>),
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    ecology,
+    market,
+    dailyBriefings,
+  };
+}
 
 export const SaveExportEnvelopeSchema = z.object({
   format: z.literal('kalain-rpg-save'),
@@ -110,25 +246,39 @@ export async function computeSha256Hex(input: string): Promise<string> {
 }
 
 /**
- * 存档版本迁移器入口。
- * 当前为 v1，后续数据结构升级时在此追加 migrateV1toV2 等迁移步骤。
+ * 存档版本迁移器入口：
+ * 支持 v1 -> v2 安全无损迁移，并通过 v2 Zod Schema 强校验。
  */
 export function migrateAndValidateGameState(raw: unknown): GameState {
   if (!raw || typeof raw !== 'object') {
     throw new Error('存档内容必须是合法 JSON 对象。');
   }
   const version = (raw as { schemaVersion?: unknown }).schemaVersion;
-  if (version !== CURRENT_SCHEMA_VERSION) {
-    throw new Error(`不支持的存档 schemaVersion: ${String(version)}（当前支持 v${CURRENT_SCHEMA_VERSION}）。`);
+
+  let candidate: unknown = raw;
+  if (version === 1) {
+    const parsedV1 = GameStateV1Schema.safeParse(raw);
+    if (!parsedV1.success) {
+      const firstIssue = parsedV1.error.issues[0];
+      throw new Error(
+        `旧存档 v1 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
+      );
+    }
+    candidate = migrateV1toV2(parsedV1.data);
+  } else if (version !== CURRENT_SCHEMA_VERSION) {
+    throw new Error(
+      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
+    );
   }
-  const parsed = GameStateV1Schema.safeParse(raw);
-  if (!parsed.success) {
-    const firstIssue = parsed.error.issues[0];
+
+  const parsedV2 = GameStateV2Schema.safeParse(candidate);
+  if (!parsedV2.success) {
+    const firstIssue = parsedV2.error.issues[0];
     throw new Error(
       `存档 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
     );
   }
-  return parsed.data as unknown as GameState;
+  return parsedV2.data as unknown as GameState;
 }
 
 export interface DualSlotSaveResult {
@@ -185,10 +335,11 @@ async function verifyAndDecodeSlotRecord(
   }
 
   try {
-    const state = migrateAndValidateGameState(parsedJson);
-    if (record.schemaVersion !== state.schemaVersion) {
+    const rawVersion = (parsedJson as { schemaVersion?: unknown })?.schemaVersion;
+    if (record.schemaVersion !== rawVersion) {
       return { ok: false, reason: '槽位头 schemaVersion 与状态内 schemaVersion 不一致' };
     }
+    const state = migrateAndValidateGameState(parsedJson);
     return { ok: true, state };
   } catch (err) {
     return { ok: false, reason: err instanceof Error ? err.message : String(err) };

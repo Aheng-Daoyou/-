@@ -3,9 +3,14 @@ import {
   getAdjacentConnections,
   getMaterialById,
   getMonsterById,
+  getMonsterRespawnCooldownDays,
   getNodeById,
   getRegionById,
+  getRegionPrimaryPredatorId,
+  getRegionPrimaryTradeEdgeId,
+  isPredatorSpilloverActive,
   STARTING_NODE_ID,
+  type EdgeStatus,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import ArtSlot from '../components/ArtSlot.tsx';
@@ -24,14 +29,23 @@ export default function WildernessPanel() {
   const gather = useGameStore((s) => s.gather);
   const travel = useGameStore((s) => s.travel);
   const returnToTown = useGameStore((s) => s.returnToTown);
+  const engageRoadBlockade = useGameStore((s) => s.engageRoadBlockade);
 
   if (!gameState) return null;
 
   const node = getNodeById(gameState.world.currentNodeId);
   const region = getRegionById(node.regionId);
+  const regionEco = gameState.ecology[node.regionId];
+  const primaryEdgeId = getRegionPrimaryTradeEdgeId(node.regionId);
+  const regionRoadStatus: EdgeStatus = primaryEdgeId
+    ? (gameState.world.edgeStatuses[primaryEdgeId] ?? 'OPEN')
+    : 'OPEN';
+
   const adjacent = getAdjacentConnections(node.id);
   const canGather = node.gatherSources.length > 0;
   const canExplore = node.encounterPool.length > 0;
+  const spilloverActive = isPredatorSpilloverActive(gameState, node.regionId);
+  const spilloverPredatorId = spilloverActive ? getRegionPrimaryPredatorId(node.regionId) : null;
 
   const isDirectlyConnectedToTown = adjacent.some((c) => c.targetNode.id === STARTING_NODE_ID);
   const returnPlan = !isDirectlyConnectedToTown
@@ -56,7 +70,13 @@ export default function WildernessPanel() {
           <span className={`pill ${node.dangerLevel >= 3 ? 'danger' : 'warn'}`}>
             危险度 {node.dangerLevel}
           </span>
-          <span className="pill">地脉浓度 {node.leyDensity}</span>
+          {regionRoadStatus === 'BLOCKED' && (
+            <span className="pill danger">⛔ 商路封锁 BLOCKED</span>
+          )}
+          {regionRoadStatus === 'HAZARD' && (
+            <span className="pill warn">⚠️ 商路警戒 HAZARD</span>
+          )}
+          {regionRoadStatus === 'OPEN' && <span className="pill safe">✓ 商路畅通</span>}
         </div>
       </div>
 
@@ -76,21 +96,61 @@ export default function WildernessPanel() {
         }
       />
 
+      {regionEco?.activeEvent && (
+        <div
+          className={`item-card ${
+            regionEco.activeEvent.roadStatus === 'BLOCKED'
+              ? 'blockade-alert-card'
+              : 'hazard-alert-card'
+          }`}
+          style={{ marginBottom: 8 }}
+        >
+          <div className="item-card-head">
+            <span className="item-card-title">
+              {regionEco.activeEvent.roadStatus === 'BLOCKED' ? '🚨 ' : '⚠️ '}
+              当前区域事件：{regionEco.activeEvent.title}
+            </span>
+            <span
+              className={`pill ${
+                regionEco.activeEvent.roadStatus === 'BLOCKED' ? 'danger' : 'warn'
+              }`}
+            >
+              底层 {regionEco.density.prey} · 掠食者 {regionEco.density.predator}
+            </span>
+          </div>
+          <div className="item-card-desc">{regionEco.activeEvent.description}</div>
+        </div>
+      )}
+
       <div className="card-stack">
         {canExplore && (
           <div className="item-card">
             <div className="item-card-head">
               <span className="item-card-title">🐾 区域出没魔物</span>
+              {regionEco && (
+                <span className="muted" style={{ fontSize: 11 }}>
+                  生态密度：底层 {regionEco.density.prey} / 中层 {regionEco.density.predator} / 精英{' '}
+                  {regionEco.density.apex}
+                </span>
+              )}
             </div>
             <div className="ingredient-list">
               {node.encounterPool.map((entry) => {
                 const mon = getMonsterById(entry.monsterId);
+                const cooldownDays = getMonsterRespawnCooldownDays(gameState, mon.id);
                 return (
-                  <span key={mon.id} className="ing-chip">
-                    {mon.name}（{mon.nicheLabel}）
+                  <span key={mon.id} className={`ing-chip ${cooldownDays > 0 ? 'lack' : ''}`}>
+                    {mon.name}（{mon.nicheLabel}
+                    {cooldownDays > 0 ? ` · 重生冷却余 ${cooldownDays} 日` : ''}）
                   </span>
                 );
               })}
+              {spilloverPredatorId &&
+                !node.encounterPool.some((e) => e.monsterId === spilloverPredatorId) && (
+                  <span className="ing-chip lack">
+                    ⚠️ 外溢：{getMonsterById(spilloverPredatorId).name}（饥饿外溢侵入）
+                  </span>
+                )}
             </div>
           </div>
         )}
@@ -99,6 +159,9 @@ export default function WildernessPanel() {
           <div className="item-card">
             <div className="item-card-head">
               <span className="item-card-title">⛏️ 节点可采集资源</span>
+              {(regionEco?.bountifulDaysLeft ?? 0) > 0 && (
+                <span className="pill safe">🌿 丰饶期产出 +25%</span>
+              )}
             </div>
             <div className="ingredient-list">
               {node.gatherSources.map((src) => {
@@ -118,7 +181,7 @@ export default function WildernessPanel() {
       <div className="wilderness-actions">
         {canExplore && (
           <button type="button" className="primary-btn" onClick={explore}>
-            ⚔️ 探索遇敌（耗时 1h）
+            ⚔️ 探索遇敌（耗时 1h{regionRoadStatus === 'HAZARD' ? ' · 掠食者遇敌翻倍' : ''}）
           </button>
         )}
         {canGather && (
@@ -128,23 +191,48 @@ export default function WildernessPanel() {
         )}
       </div>
 
-      {/* 相邻节点移动 + 非直连节点一键沿路返回灰棘堡 */}
+      {/* 相邻节点移动 + 封锁路段突入清剿 + 非直连节点一键沿路返回灰棘堡 */}
       <div style={{ marginTop: 14, borderTop: '1px dashed rgba(139, 109, 63, 0.45)', paddingTop: 10 }}>
         <div className="muted" style={{ fontSize: 12, fontWeight: 700, marginBottom: 8 }}>
           🧭 前往相邻节点
         </div>
         <div className="wilderness-actions" style={{ marginTop: 0 }}>
-          {adjacent.map(({ edge, targetNode }) => (
-            <button
-              key={targetNode.id}
-              type="button"
-              className="secondary-btn"
-              onClick={() => travel(targetNode.id)}
-            >
-              {targetNode.type === 'TOWN' ? '🏰 返回 ' : '➡️ 前往 '}
-              {targetNode.name}（耗时 {edge.travelHours}h）
-            </button>
-          ))}
+          {adjacent.map(({ edge, targetNode }) => {
+            const status = gameState.world.edgeStatuses[edge.id] ?? edge.defaultStatus;
+            if (status === 'BLOCKED') {
+              return (
+                <div key={targetNode.id} style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  <button
+                    type="button"
+                    className="secondary-btn"
+                    disabled
+                    title="该路段已被魔物封锁（BLOCKED），普通通行阻断"
+                  >
+                    ⛔ {targetNode.name}（封锁 BLOCKED）
+                  </button>
+                  <button
+                    type="button"
+                    className="mini-btn danger"
+                    onClick={() => engageRoadBlockade(edge.id)}
+                  >
+                    ⚔️ 强行突入清剿封路魔物
+                  </button>
+                </div>
+              );
+            }
+            return (
+              <button
+                key={targetNode.id}
+                type="button"
+                className={`secondary-btn ${status === 'HAZARD' ? 'hazard-travel-btn' : ''}`}
+                onClick={() => travel(targetNode.id)}
+              >
+                {status === 'HAZARD' ? '⚠️ ' : targetNode.type === 'TOWN' ? '🏰 返回 ' : '➡️ 前往 '}
+                {targetNode.name}（耗时 {edge.travelHours}h
+                {status === 'HAZARD' ? ' · 警戒 HAZARD' : ''}）
+              </button>
+            );
+          })}
 
           {returnPlan && returnPlan.steps > 1 && (
             <button
@@ -158,6 +246,11 @@ export default function WildernessPanel() {
             </button>
           )}
         </div>
+        {!isDirectlyConnectedToTown && !returnPlan && (
+          <div className="muted" style={{ fontSize: 11.5, marginTop: 6, color: '#ffb8b2' }}>
+            ⛔ 通往灰棘堡的主干商路当前已被封锁（BLOCKED），请退至封锁道口发起清剿以恢复归途。
+          </div>
+        )}
         {returnPlan && returnPlan.steps > 1 && (
           <div className="muted" style={{ fontSize: 11, marginTop: 6 }}>
             归途路线：{node.name} → {returnViaLabel} → 灰棘堡（共 {returnPlan.steps} 段路，累加{' '}

@@ -59,3 +59,26 @@ export function HomeReturnIcon({ size = 14 }: { readonly size?: number }) {
     </svg>
   );
 }
+
+export function DebugSlidersIcon({ size = 13 }: { readonly size?: number }) {
+  return (
+    <svg
+      viewBox="0 0 16 16"
+      width={size}
+      height={size}
+      fill="none"
+      aria-hidden="true"
+      focusable="false"
+    >
+      <path
+        d="M2.5 4.5H13.5M2.5 8H13.5M2.5 11.5H13.5"
+        stroke="currentColor"
+        strokeWidth="1.3"
+        strokeLinecap="round"
+      />
+      <circle cx="5.5" cy="4.5" r="1.4" fill="currentColor" />
+      <circle cx="10.5" cy="8" r="1.4" fill="currentColor" />
+      <circle cx="6.5" cy="11.5" r="1.4" fill="currentColor" />
+    </svg>
+  );
+}

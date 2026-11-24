@@ -9,9 +9,11 @@ import {
   getFactionRank,
   getNextLevelExpRequired,
   getNodeById,
+  getRegionPrimaryTradeEdgeId,
   NODES_DATA,
   REGIONS_DATA,
   STARTING_NODE_ID,
+  type EdgeStatus,
   type EquipmentSlot,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
@@ -34,6 +36,7 @@ export default function LeftSidebar() {
   const gameState = useGameStore((s) => s.gameState);
   const travel = useGameStore((s) => s.travel);
   const returnToTown = useGameStore((s) => s.returnToTown);
+  const engageRoadBlockade = useGameStore((s) => s.engageRoadBlockade);
   const unequip = useGameStore((s) => s.unequip);
 
   if (!gameState) return null;
@@ -54,6 +57,9 @@ export default function LeftSidebar() {
   const returnToTownPlan = !isInTown
     ? findShortestPath(world.currentNodeId, STARTING_NODE_ID, world.edgeStatuses)
     : null;
+
+  const anyBlockedRoad = Object.values(world.edgeStatuses).some((s) => s === 'BLOCKED');
+  const anyHazardRoad = Object.values(world.edgeStatuses).some((s) => s === 'HAZARD');
 
   return (
     <aside className="left-column">
@@ -188,25 +194,45 @@ export default function LeftSidebar() {
         </div>
       </section>
 
-      {/* 节点导航树（精简掉重复的灰棘堡设施卡片，确保 1080p 视口零滚屏完整展示两片野外区域） */}
+      {/* 节点导航树（实时展示 HAZARD 余烬橙警告 / BLOCKED 暗绯红封锁状态徽章） */}
       <section className="panel sidebar-panel">
         <div className="panel-title">
           <span>🗺️ 区域与节点导航</span>
-          <span className="pill safe">道路畅通</span>
+          <span className={`pill ${anyBlockedRoad ? 'danger' : anyHazardRoad ? 'warn' : 'safe'}`}>
+            {anyBlockedRoad ? '⛔ 商路封锁' : anyHazardRoad ? '⚠️ 商路警戒' : '道路畅通'}
+          </span>
         </div>
 
         {REGIONS_DATA.map((region) => {
           const regionNodes = NODES_DATA.filter((n) => n.regionId === region.id);
+          const primaryEdgeId = region.isWilderness ? getRegionPrimaryTradeEdgeId(region.id) : null;
+          const regionRoadStatus: EdgeStatus = primaryEdgeId
+            ? (world.edgeStatuses[primaryEdgeId] ?? 'OPEN')
+            : 'OPEN';
+
           return (
             <div key={region.id} className="nav-region">
               <div className="nav-region-title">
                 <span>{region.name}</span>
-                <span className="nav-region-sub">{region.isWilderness ? '野外生态区' : '安全枢纽'}</span>
+                {region.isWilderness ? (
+                  regionRoadStatus === 'BLOCKED' ? (
+                    <span className="road-badge blocked">⛔ 封锁 BLOCKED</span>
+                  ) : regionRoadStatus === 'HAZARD' ? (
+                    <span className="road-badge hazard">⚠️ 警戒 HAZARD</span>
+                  ) : (
+                    <span className="nav-region-sub">野外生态区 · 畅通</span>
+                  )
+                ) : (
+                  <span className="nav-region-sub">安全枢纽</span>
+                )}
               </div>
               <div className="nav-node-list">
                 {regionNodes.map((node) => {
                   const isCurrent = world.currentNodeId === node.id;
                   const conn = adjacentByTargetId.get(node.id);
+                  const connStatus: EdgeStatus | null = conn
+                    ? (world.edgeStatuses[conn.edge.id] ?? conn.edge.defaultStatus)
+                    : null;
                   const canQuickReturn =
                     !isCurrent &&
                     !conn &&
@@ -220,7 +246,13 @@ export default function LeftSidebar() {
                   return (
                     <div
                       key={node.id}
-                      className={`nav-node-row ${isCurrent ? 'current' : ''}`}
+                      className={`nav-node-row ${isCurrent ? 'current' : ''} ${
+                        connStatus === 'BLOCKED'
+                          ? 'road-blocked'
+                          : connStatus === 'HAZARD'
+                            ? 'road-hazard'
+                            : ''
+                      }`}
                     >
                       <div className="nav-node-meta">
                         <span>
@@ -236,14 +268,29 @@ export default function LeftSidebar() {
                       </div>
                       {isCurrent ? (
                         <span className="pill accent">当前</span>
+                      ) : conn && connStatus === 'BLOCKED' ? (
+                        <button
+                          type="button"
+                          className="mini-btn danger"
+                          disabled={Boolean(activeCombat)}
+                          title="该商路已被封锁（BLOCKED），点击发起突入清剿"
+                          onClick={() => engageRoadBlockade(conn.edge.id)}
+                        >
+                          ⛔ 突入清剿
+                        </button>
                       ) : conn ? (
                         <button
                           type="button"
-                          className="mini-btn primary"
+                          className={`mini-btn ${connStatus === 'HAZARD' ? 'warn-btn' : 'primary'}`}
                           disabled={Boolean(activeCombat)}
+                          title={
+                            connStatus === 'HAZARD'
+                              ? '警戒路段（HAZARD）：遇敌率翻倍，通行途中可能遭掠食者伏击'
+                              : undefined
+                          }
                           onClick={() => travel(node.id)}
                         >
-                          前往 ({conn.edge.travelHours}h)
+                          {connStatus === 'HAZARD' ? '⚠️ ' : ''}前往 ({conn.edge.travelHours}h)
                         </button>
                       ) : canQuickReturn ? (
                         <button
@@ -257,7 +304,7 @@ export default function LeftSidebar() {
                         </button>
                       ) : (
                         <span className="muted" style={{ fontSize: 11 }}>
-                          未直连
+                          {node.id === STARTING_NODE_ID && !isInTown ? '归途封锁' : '未直连'}
                         </span>
                       )}
                     </div>

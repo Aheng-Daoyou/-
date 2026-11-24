@@ -7,7 +7,8 @@ import {
 } from '../engine/index.ts';
 import { useGameStore } from '../state/index.ts';
 import CodexPanel from './codex/CodexPanel.tsx';
-import { CloseIcon, DebugArenaIcon } from './components/Icons.tsx';
+import { CloseIcon, DebugArenaIcon, DebugSlidersIcon } from './components/Icons.tsx';
+import ProducerDebugDrawer from './debug/ProducerDebugDrawer.tsx';
 import CombatPanel from './panels/CombatPanel.tsx';
 import InventoryPanel from './panels/InventoryPanel.tsx';
 import LeftSidebar from './panels/LeftSidebar.tsx';
@@ -27,17 +28,23 @@ function getAdventureLogClass(entry: GameLogEntry): string {
     case 'LOOT_RESOLVED':
       return 'victory';
     case 'COMBAT_DEFEAT_RESCUE':
+    case 'ROAD_STATUS_CHANGED':
+    case 'ECOLOGY_EVENT_TRIGGERED':
       return 'danger';
     case 'QUEST_ACCEPTED':
     case 'QUEST_READY':
     case 'QUEST_COMPLETED':
     case 'QUEST_PROGRESS_UPDATED':
+    case 'EMERGENCY_QUEST_UNLOCKED':
       return 'quest';
     case 'CRAFT_COMPLETED':
     case 'EQUIP_CHANGED':
     case 'MARKET_BUY':
     case 'MARKET_SELL':
+    case 'MARKET_PRICES_UPDATED':
       return 'craft';
+    case 'ECOLOGY_EVENT_RESOLVED':
+      return 'victory';
     case 'PLAYER_LEVELED_UP':
       return 'level';
     default:
@@ -54,6 +61,7 @@ export default function GameShell({ centerStageSlot }: GameShellProps) {
   const importSaveJson = useGameStore((s) => s.importSaveJson);
   const resetSaveToNewGame = useGameStore((s) => s.resetSaveToNewGame);
   const setShowTrialArena = useGameStore((s) => s.setShowTrialArena);
+  const setShowDebugDrawer = useGameStore((s) => s.setShowDebugDrawer);
 
   const [rightTab, setRightTab] = useState<'INVENTORY' | 'CODEX'>('INVENTORY');
   const [confirmNewGame, setConfirmNewGame] = useState(false);
@@ -117,6 +125,16 @@ export default function GameShell({ centerStageSlot }: GameShellProps) {
                   ? '🛡️ 已从备份槽恢复'
                   : `💾 双槽存档就绪${saveMeta.checksum ? ` (${saveMeta.checksum.slice(0, 6)})` : ''}`}
           </span>
+
+          <button
+            type="button"
+            className="debug-link-btn"
+            onClick={() => setShowDebugDrawer(true)}
+            title="制作人验收调试抽屉：推进世界日、监控四层生态密度与触发连锁反应"
+          >
+            <DebugSlidersIcon />
+            <span>制作人调试</span>
+          </button>
 
           <button
             type="button"
@@ -272,6 +290,9 @@ export default function GameShell({ centerStageSlot }: GameShellProps) {
           </section>
         </aside>
       </div>
+
+      {/* 制作人验收调试抽屉（收纳在右上角低调入口） */}
+      <ProducerDebugDrawer />
     </div>
   );
 }

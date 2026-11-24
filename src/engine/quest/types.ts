@@ -1,4 +1,4 @@
-import type { QuestObjective, QuestStatus } from '../types.ts';
+import type { QuestData, QuestObjective, QuestStatus } from '../types.ts';
 
 export interface QuestObjectiveProgressView {
   readonly objective: QuestObjective;
@@ -11,6 +11,8 @@ export interface QuestObjectiveProgressView {
 export interface QuestView {
   readonly questId: string;
   readonly name: string;
+  readonly category: QuestData['category'];
+  readonly triggerEdgeId: string | null;
   readonly factionId: string;
   readonly factionName: string;
   readonly regionId: string;

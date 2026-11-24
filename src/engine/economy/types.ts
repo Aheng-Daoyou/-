@@ -1,10 +1,32 @@
+export type PriceTrend = 'UP' | 'DOWN' | 'FLAT';
+
 /**
- * M4 动态物价乘数预留纯参数接口。
- * M3 阶段默认传入空对象或省略，所有乘数固定为 1.0（基准价）。
+ * 动态物价乘数纯参数接口（保留兼容 M3 显式覆写，未传入时默认读取 GameState.market 动态行市）。
  */
 export interface MarketPriceContext {
   readonly materialMultipliers?: Readonly<Record<string, number>>;
   readonly consumableMultipliers?: Readonly<Record<string, number>>;
+}
+
+export interface MaterialMarketState {
+  readonly materialId: string;
+  readonly currentPrice: number;
+  readonly previousPrice: number;
+  readonly multiplier: number;
+  readonly supplyFactor: number;
+  readonly eventMultiplier: number;
+  readonly trend: PriceTrend;
+  readonly changeFromBasePct: number;
+  readonly changeFromYesterdayPct: number;
+  readonly blockaded: boolean;
+  readonly hazard: boolean;
+}
+
+export interface MarketState {
+  readonly lastUpdatedDay: number;
+  readonly materials: Readonly<Record<string, MaterialMarketState>>;
+  readonly materialStock: Readonly<Record<string, number>>;
+  readonly consumableStock: Readonly<Record<string, number>>;
 }
 
 export interface MaterialMarketQuote {
@@ -12,13 +34,23 @@ export interface MaterialMarketQuote {
   readonly name: string;
   readonly rarityLabel: string;
   readonly cycle: string;
+  readonly originRegionId: string;
+  readonly originRegionName: string;
   readonly basePrice: number;
+  readonly previousPrice: number;
   readonly multiplier: number;
   readonly buyPrice: number;
   readonly sellPrice: number;
+  readonly trend: PriceTrend;
+  readonly changeFromBasePct: number;
+  readonly changeFromYesterdayPct: number;
+  readonly blockaded: boolean;
+  readonly hazard: boolean;
   readonly shopBuyable: boolean;
   readonly dailyLimit: number | null;
   readonly remainingStock: number | null;
+  readonly stockHaltedByBlockade: boolean;
+  readonly stockStatusLabel: string;
 }
 
 export interface ConsumableMarketQuote {
