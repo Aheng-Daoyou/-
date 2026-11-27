@@ -652,6 +652,18 @@ export interface CompanionData {
   };
 }
 
+export interface WorldCodexVolumeData {
+  readonly id: string;
+  readonly volume: string;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly epigraph: string;
+  readonly sections: readonly {
+    readonly heading: string;
+    readonly body: string;
+  }[];
+}
+
 export interface NpcBondProgress {
   readonly affinity: number;
   readonly unlockedSecretIndices: readonly number[];

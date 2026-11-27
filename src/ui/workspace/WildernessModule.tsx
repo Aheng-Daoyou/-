@@ -221,32 +221,24 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
             <p className="ledger-row-desc" style={{ lineHeight: 1.75, fontSize: '0.92rem', marginBottom: 14 }}>
               {pendingWildEventData.description}
             </p>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+            <div className="tome-choice-stack">
               {pendingWildEventData.choices.map((ch) => (
                 <button
                   key={ch.id}
                   type="button"
-                  className="v8-mini-btn"
-                  style={{
-                    textAlign: 'left',
-                    padding: '12px 16px',
-                    borderColor: ch.triggerCombatMonsterId
-                      ? 'rgba(208, 86, 102, 0.55)'
-                      : 'rgba(229, 184, 102, 0.42)',
-                    background: 'rgba(22, 30, 48, 0.85)',
-                  }}
+                  className={`tome-choice-btn ${ch.triggerCombatMonsterId ? 'danger' : ''}`}
                   onClick={() => resolveWildEvent(ch.id)}
                 >
-                  <div style={{ fontWeight: 600, color: 'var(--ink-strong)', fontSize: '0.9rem' }}>
+                  <div className="tome-choice-label">
                     ◆ {ch.label}
                   </div>
-                  <div style={{ fontSize: '0.75rem', color: 'var(--gold-accent)', marginTop: 4 }}>
+                  <div className="tome-choice-meta">
                     {ch.copperDelta !== 0 ? `铜币 ${ch.copperDelta > 0 ? `+${ch.copperDelta}` : ch.copperDelta} · ` : ''}
                     {ch.hpDelta !== 0 ? `生命 ${ch.hpDelta > 0 ? `+${ch.hpDelta}` : ch.hpDelta} · ` : ''}
                     {ch.etherDelta !== 0 ? `星素 ${ch.etherDelta > 0 ? `+${ch.etherDelta}` : ch.etherDelta} · ` : ''}
                     {ch.reputationDelta > 0 ? `声望 +${ch.reputationDelta} · ` : ''}
                     {ch.grantMaterialId ? `获得素材×${ch.grantMaterialQty} · ` : ''}
-                    {ch.triggerCombatMonsterId ? '⚔️ 可能触发战斗' : '安全结算'}
+                    {ch.triggerCombatMonsterId ? '⚔ 可能触发战斗' : '安全结算'}
                   </div>
                 </button>
               ))}

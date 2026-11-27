@@ -1,5 +1,5 @@
 import { useRef, useState } from 'react';
-import { getClassById, getNodeById } from '../../engine/index.ts';
+import { getClassById, getNodeById, WORLD_CODEX_DATA } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import { EditorialDrawer } from '../components/ChronicleOrnament.tsx';
 import {
@@ -48,9 +48,9 @@ export function SystemOptionsDrawer({
 
   return (
     <EditorialDrawer
-      indexCode="SYSTEM & ARCHIVE // 05"
-      title="系统选项与边疆典籍"
-      subtitle="视觉动效偏好保存在本地浏览器，随时可调；世界观卷宗供旅途查阅。"
+      indexCode="灰棘堡手账 · 系统与典籍"
+      title="系统选项与卡莱恩世界典籍"
+      subtitle="视觉动效偏好保存在本地浏览器，随时可调；六卷完整世界观与势力史供旅途翻阅。"
       wide
       onClose={onClose}
     >
@@ -245,54 +245,33 @@ export function SystemOptionsDrawer({
       )}
 
       {tab === 'lore' && (
-        <div className="ledger-list">
-          <article className="ledger-row">
-            <div className="ledger-row-head">
-              <span className="ledger-row-title">
-                <span className="ink-stamp-badge">纪元</span>
-                星落之夜与北境开拓边疆
-              </span>
-            </div>
-            <p className="ledger-row-desc">
-              三百年前，过度抽取地脉结晶引发高空星环共振崩解，炽白碎片坠穿旧王都，史称「星落之夜」。如今北境矿脉富饶却星素渗漏剧烈，灰棘堡扼守在青苔林道与赤铁矿谷交汇的玄武岩台地上，是开拓者唯一的秩序锚点。
-            </p>
-          </article>
-
-          <article className="ledger-row">
-            <div className="ledger-row-head">
-              <span className="ledger-row-title">
-                <span className="ink-stamp-badge">魔力</span>
-                地脉星素（Ley-Ether）与生物异化
-              </span>
-            </div>
-            <p className="ledger-row-desc">
-              星素沿深层地裂流动并在浅滩与矿坑渗出。荒野兽群长期吞食星矿，演化出岩甲、发光苔壳与腐蚀酸腺；而人类开拓者或以赤铁星钢导魔附魔，或借律令咏唱展开局部领域。
-            </p>
-          </article>
-
-          <article className="ledger-row">
-            <div className="ledger-row-head">
-              <span className="ledger-row-title">
-                <span className="ink-stamp-badge">势力与信仰</span>
-                四大行会与北境两大宗教
-              </span>
-            </div>
-            <p className="ledger-row-desc">
-              「星环公会」「铁砧与炉火行会」「金色天平商联」「翡翠守望修会」维系灰棘堡的悬赏、锻造、商贸与生态图鉴；东侧祈祷所的「晨星圣堂」主张净光封印地脉（白银声望享整休与救援费 -20%），而森林边缘的「苍根古教」信奉大地共生（白银声望享荒野采集收益 +15%）。
-            </p>
-          </article>
-
-          <article className="ledger-row">
-            <div className="ledger-row-head">
-              <span className="ledger-row-title">
-                <span className="ink-stamp-badge">铁律</span>
-                星环救援队不扣兵甲规约
-              </span>
-            </div>
-            <p className="ledger-row-desc">
-              若开拓者在野外力竭倒下，驻堡救援队会循信号烟将人带回灰棘堡休整，仅收取随身铜币的 10%（向下取整）充作绷带与担架费，绝不遗失任何已穿戴装备与背包材料。
-            </p>
-          </article>
+        <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
+          {WORLD_CODEX_DATA.map((vol) => (
+            <article key={vol.id} className="ledger-row">
+              <div className="ledger-row-head">
+                <span className="ledger-row-title">
+                  <span className="ink-stamp-badge">{vol.volume}</span>
+                  {vol.title}
+                </span>
+                <span style={{ fontSize: '0.73rem', color: 'var(--ink-dim)' }}>{vol.subtitle}</span>
+              </div>
+              <blockquote className="tome-epigraph" style={{ margin: '8px 0 10px' }}>
+                {vol.epigraph}
+              </blockquote>
+              <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+                {vol.sections.map((sec) => (
+                  <div key={sec.heading}>
+                    <div style={{ fontWeight: 700, fontSize: '0.84rem', color: 'var(--gold-hi)', marginBottom: 3 }}>
+                      ◆ {sec.heading}
+                    </div>
+                    <p className="ledger-row-desc" style={{ lineHeight: 1.72 }}>
+                      {sec.body}
+                    </p>
+                  </div>
+                ))}
+              </div>
+            </article>
+          ))}
         </div>
       )}
 

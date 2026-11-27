@@ -982,8 +982,8 @@ export default function CombatModule() {
             display: 'flex',
             flexDirection: 'column',
             gap: 6,
-            background: 'rgba(13, 21, 38, 0.94)',
-            border: '1px solid rgba(226, 206, 158, 0.48)',
+            background: 'rgba(19, 17, 15, 0.95)',
+            border: '1px solid rgba(216, 184, 120, 0.56)',
           }}
         >
           <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>

@@ -8,7 +8,7 @@ interface MarketBoardProps {
   readonly ownedMaterials: Readonly<Record<string, number>>;
 }
 
-type BoardFilter = 'ALL' | 'region_moss_trail' | 'region_red_iron_gorge' | 'MOVERS';
+type BoardFilter = 'ALL' | 'region_moss_trail' | 'region_red_iron_gorge' | 'region_froststar_rift' | 'MOVERS';
 
 const fmtSigned = (n: number) => (n > 0 ? `▲ +${n}%` : n < 0 ? `▼ ${n}%` : '— 平盘');
 
@@ -33,6 +33,7 @@ export default function MarketBoard({ day, quotes, ownedMaterials }: MarketBoard
               ['ALL', `全品类 (${quotes.length})`],
               ['region_moss_trail', '青苔林道产'],
               ['region_red_iron_gorge', '赤铁矿谷产'],
+              ['region_froststar_rift', '霜星裂隙产'],
               ['MOVERS', `仅看波动 (${risingCount + fallingCount})`],
             ] as const
           ).map(([id, label]) => (

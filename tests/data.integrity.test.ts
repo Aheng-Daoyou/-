@@ -45,6 +45,7 @@ describe('M1 数据真源完整性与护栏校验', () => {
       storyChapters: 5,
       wildEvents: 10,
       companions: 3,
+      worldCodex: 6,
     });
   });
 

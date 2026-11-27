@@ -16,6 +16,7 @@ import {
   getNodeById,
   isEquipmentAllowedForClass,
   NPCS_DATA,
+  WORLD_CODEX_DATA,
   type EquipmentData,
   type EquipmentSlot,
   type GameLogEntry,
@@ -104,7 +105,8 @@ export default function DockModulesOverlay({
   const [selectedMatId, setSelectedMatId] = useState<string | null>(null);
   const [codexIdx, setCodexIdx] = useState(0);
   const [marketSub, setMarketSub] = useState<'board' | 'briefing'>('board');
-  const [logSub, setLogSub] = useState<'story' | 'factions' | 'bonds' | 'events'>('story');
+  const [logSub, setLogSub] = useState<'world' | 'story' | 'factions' | 'bonds' | 'events'>('story');
+  const [worldVolIdx, setWorldVolIdx] = useState(0);
 
   useEffect(() => {
     if (moduleId !== 'map') return;
@@ -205,6 +207,13 @@ export default function DockModulesOverlay({
           </button>
           <button
             type="button"
+            className={`editorial-tab ${logSub === 'world' ? 'active' : ''}`}
+            onClick={() => setLogSub('world')}
+          >
+            大陆起源与势力碰撞 ({WORLD_CODEX_DATA.length} 卷)
+          </button>
+          <button
+            type="button"
             className={`editorial-tab ${logSub === 'factions' ? 'active' : ''}`}
             onClick={() => setLogSub('factions')}
           >
@@ -226,6 +235,46 @@ export default function DockModulesOverlay({
           </button>
         </div>
 
+        {logSub === 'world' && (() => {
+          const activeVol = WORLD_CODEX_DATA[Math.min(worldVolIdx, WORLD_CODEX_DATA.length - 1)] ?? WORLD_CODEX_DATA[0];
+          return (
+            <div className="tome-codex-layout">
+              <nav className="tome-codex-toc" aria-label="卡莱恩世界典籍目录">
+                {WORLD_CODEX_DATA.map((vol, idx) => (
+                  <button
+                    key={vol.id}
+                    type="button"
+                    className={`tome-toc-btn ${idx === worldVolIdx ? 'active' : ''}`}
+                    onClick={() => setWorldVolIdx(idx)}
+                  >
+                    <span className="tome-toc-kicker">{vol.volume}</span>
+                    <strong>{vol.title}</strong>
+                  </button>
+                ))}
+              </nav>
+
+              {activeVol && (
+                <article className="tome-codex-page">
+                  <header className="tome-page-head">
+                    <span className="kicker-tag">{activeVol.volume}</span>
+                    <h3>{activeVol.title}</h3>
+                    <p className="tome-page-sub">{activeVol.subtitle}</p>
+                  </header>
+                  <blockquote className="tome-epigraph">{activeVol.epigraph}</blockquote>
+                  <div className="tome-sections">
+                    {activeVol.sections.map((sec) => (
+                      <section key={sec.heading} className="tome-section-block">
+                        <h4>{sec.heading}</h4>
+                        <p>{sec.body}</p>
+                      </section>
+                    ))}
+                  </div>
+                </article>
+              )}
+            </div>
+          );
+        })()}
+
         {logSub === 'story' && (
           <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
             {storyViews.map(({ chapter, status, chosenId, chosenOutcomeText }) => {
@@ -238,16 +287,7 @@ export default function DockModulesOverlay({
               return (
                 <article
                   key={chapter.id}
-                  className="ledger-row"
-                  style={{
-                    borderColor:
-                      status === 'AVAILABLE'
-                        ? 'rgba(229, 184, 102, 0.52)'
-                        : status === 'COMPLETED'
-                          ? 'rgba(72, 168, 120, 0.35)'
-                          : 'rgba(130, 145, 175, 0.16)',
-                    opacity: status === 'LOCKED' ? 0.68 : 1,
-                  }}
+                  className={`ledger-row tome-story-card status-${status.toLowerCase()}`}
                 >
                   <div className="ledger-row-head">
                     <span className="ledger-row-title">
@@ -255,16 +295,7 @@ export default function DockModulesOverlay({
                       {chapter.title}
                     </span>
                     <span
-                      style={{
-                        fontSize: '0.74rem',
-                        fontWeight: 600,
-                        color:
-                          status === 'AVAILABLE'
-                            ? 'var(--gold-accent)'
-                            : status === 'COMPLETED'
-                              ? 'var(--emerald)'
-                              : 'var(--ink-dim)',
-                      }}
+                      className={`tome-story-state state-${status.toLowerCase()}`}
                     >
                       {status === 'AVAILABLE'
                         ? '★ 待作出抉择'
@@ -273,35 +304,29 @@ export default function DockModulesOverlay({
                           : `未解锁 · 需 ${reqParts.join(' · ')}`}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-dim)', marginBottom: 6 }}>
+                  <div className="tome-story-subtitle">
                     {chapter.subtitle} —— {chapter.summary}
                   </div>
 
                   {status !== 'LOCKED' && (
-                    <p className="ledger-row-desc" style={{ lineHeight: 1.7, marginBottom: 10 }}>
+                    <p className="ledger-row-desc tome-story-prose">
                       {chapter.prose}
                     </p>
                   )}
 
                   {status === 'AVAILABLE' && (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div className="tome-choice-stack">
                       {chapter.choices.map((choice) => (
                         <button
                           key={choice.id}
                           type="button"
-                          className="v8-mini-btn"
-                          style={{
-                            textAlign: 'left',
-                            padding: '10px 14px',
-                            borderColor: 'rgba(229, 184, 102, 0.42)',
-                            background: 'rgba(25, 34, 54, 0.72)',
-                          }}
+                          className="tome-choice-btn"
                           onClick={() => chooseStoryBranch(chapter.id, choice.id)}
                         >
-                          <div style={{ fontWeight: 600, color: 'var(--ink-strong)' }}>
+                          <div className="tome-choice-label">
                             ◆ {choice.label}
                           </div>
-                          <div style={{ fontSize: '0.74rem', color: 'var(--gold-accent)', marginTop: 3 }}>
+                          <div className="tome-choice-meta">
                             声望 +{choice.reputationDelta} · 好感 +{choice.affinityDelta}
                             {choice.copperDelta > 0 ? ` · 赏金 +${choice.copperDelta} 铜` : ''}
                           </div>
@@ -311,17 +336,8 @@ export default function DockModulesOverlay({
                   )}
 
                   {status === 'COMPLETED' && chosenOutcomeText && (
-                    <div
-                      style={{
-                        padding: '8px 12px',
-                        borderRadius: 8,
-                        background: 'rgba(30, 56, 48, 0.32)',
-                        border: '1px solid rgba(82, 184, 134, 0.3)',
-                        fontSize: '0.8rem',
-                        color: 'var(--ink-strong)',
-                      }}
-                    >
-                      <strong style={{ color: 'var(--emerald)' }}>
+                    <div className="tome-outcome-box">
+                      <strong>
                         已定立场（
                         {chapter.choices.find((c) => c.id === chosenId)?.label ?? '已记录'}）：
                       </strong>
@@ -346,7 +362,7 @@ export default function DockModulesOverlay({
                       {f.englishName}
                     </small>
                   </span>
-                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 700 }}>
                     {f.points} 声望
                     {f.nextRank ? ` / ${f.nextRank.minPoints} (${f.nextRank.label})` : ' (已达当前上限)'}
                   </span>
@@ -354,27 +370,16 @@ export default function DockModulesOverlay({
                 <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
                   {f.description}
                 </p>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
                   {f.perks.map((perk) => (
                     <div
                       key={perk.id}
-                      style={{
-                        fontSize: '0.78rem',
-                        padding: '6px 10px',
-                        borderRadius: 6,
-                        background: perk.unlocked
-                          ? 'rgba(42, 74, 58, 0.35)'
-                          : 'rgba(18, 24, 38, 0.55)',
-                        border: perk.unlocked
-                          ? '1px solid rgba(90, 196, 136, 0.36)'
-                          : '1px solid rgba(130, 145, 175, 0.16)',
-                        color: perk.unlocked ? 'var(--ink-strong)' : 'var(--ink-dim)',
-                      }}
+                      className={`tome-perk-row ${perk.unlocked ? 'unlocked' : 'locked'}`}
                     >
                       <strong>
                         [{perk.unlocked ? '已生效' : `需${perk.requiredRankLabel}`}] {perk.label}
                       </strong>
-                      <span style={{ marginLeft: 8, opacity: 0.85 }}>{perk.description}</span>
+                      <span style={{ marginLeft: 8 }}>{perk.description}</span>
                     </div>
                   ))}
                 </div>
@@ -395,11 +400,11 @@ export default function DockModulesOverlay({
                       {factionName} · {npc.location}
                     </small>
                   </span>
-                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 600 }}>
+                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 700 }}>
                     {currentTier ? `「${currentTier.title}」` : '初识'} · 好感 {affinity}/{maxAffinity} ({progressPct}%)
                   </span>
                 </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', marginBottom: 4 }}>
+                <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', fontWeight: 600, marginBottom: 4 }}>
                   性格特质：{npc.personality}
                 </div>
                 <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
@@ -414,14 +419,7 @@ export default function DockModulesOverlay({
                       <span
                         key={`${npc.id}-${rel.targetNpcId}`}
                         title={rel.detail}
-                        style={{
-                          fontSize: '0.73rem',
-                          padding: '3px 8px',
-                          borderRadius: 999,
-                          background: 'rgba(26, 36, 58, 0.75)',
-                          border: '1px solid rgba(196, 174, 128, 0.28)',
-                          color: 'var(--ink-base)',
-                        }}
+                        className="tome-relation-pill"
                       >
                         与 {targetName}：<b>{rel.relationLabel}</b> — {rel.detail}
                       </span>
@@ -429,24 +427,13 @@ export default function DockModulesOverlay({
                   })}
                 </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
                   {npc.bondTiers.map((tier, idx) => {
                     const unlocked = unlockedSecretIndices.includes(idx) || affinity >= tier.minAffinity;
                     return (
                       <div
                         key={`${npc.id}-tier-${tier.minAffinity}`}
-                        style={{
-                          fontSize: '0.77rem',
-                          padding: '6px 10px',
-                          borderRadius: 6,
-                          background: unlocked
-                            ? 'rgba(54, 42, 22, 0.42)'
-                            : 'rgba(14, 20, 32, 0.5)',
-                          border: unlocked
-                            ? '1px solid rgba(229, 184, 102, 0.4)'
-                            : '1px solid rgba(120, 136, 168, 0.14)',
-                          color: unlocked ? 'var(--ink-strong)' : 'var(--ink-dim)',
-                        }}
+                        className={`tome-secret-row ${unlocked ? 'unlocked' : 'locked'}`}
                       >
                         <strong>
                           [{unlocked ? `已解锁 · 好感 ${tier.minAffinity}` : `未解锁 · 需好感 ${tier.minAffinity}`}] {tier.title}：

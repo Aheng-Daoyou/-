@@ -556,6 +556,22 @@ export const CompanionSchema = z.object({
   }),
 });
 
+export const WorldCodexVolumeSchema = z.object({
+  id: z.string().min(1),
+  volume: z.string().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().min(1),
+  epigraph: z.string().min(1),
+  sections: z
+    .array(
+      z.object({
+        heading: z.string().min(1),
+        body: z.string().min(1),
+      }),
+    )
+    .min(1),
+});
+
 export type RegionData = z.infer<typeof RegionSchema>;
 export type NodeData = z.infer<typeof NodeSchema>;
 export type EdgeData = z.infer<typeof EdgeSchema>;
@@ -574,6 +590,7 @@ export type NpcProfileData = z.infer<typeof NpcProfileSchema>;
 export type StoryChapterData = z.infer<typeof StoryChapterSchema>;
 export type WildEventData = z.infer<typeof WildEventSchema>;
 export type CompanionData = z.infer<typeof CompanionSchema>;
+export type WorldCodexVolumeData = z.infer<typeof WorldCodexVolumeSchema>;
 
 export interface RawDataBundle {
   regions: unknown;
@@ -594,6 +611,7 @@ export interface RawDataBundle {
   storyChapters: unknown;
   wildEvents: unknown;
   companions: unknown;
+  worldCodex: unknown;
 }
 
 export interface ValidatedDataBundle {
@@ -615,4 +633,5 @@ export interface ValidatedDataBundle {
   storyChapters: StoryChapterData[];
   wildEvents: WildEventData[];
   companions: CompanionData[];
+  worldCodex: WorldCodexVolumeData[];
 }

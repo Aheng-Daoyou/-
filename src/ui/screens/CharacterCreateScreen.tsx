@@ -228,7 +228,7 @@ export default function CharacterCreateScreen({
                       border: '1.5px solid #d9be7e',
                       objectFit: 'cover',
                       flexShrink: 0,
-                      boxShadow: '0 4px 12px rgba(4, 8, 18, 0.65)',
+                      boxShadow: '0 4px 12px rgba(8, 6, 4, 0.65)',
                     }}
                   />
                 )}

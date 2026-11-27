@@ -248,6 +248,10 @@ export function EditorialDrawer({
       }}
     >
       <div className={`editorial-drawer ${wide ? 'wide' : ''}`}>
+        <span className="tome-corner tl" aria-hidden="true" />
+        <span className="tome-corner tr" aria-hidden="true" />
+        <span className="tome-corner bl" aria-hidden="true" />
+        <span className="tome-corner br" aria-hidden="true" />
         <div className="editorial-drawer-head">
           <div>
             <span className="kicker-tag">{indexCode}</span>
@@ -257,13 +261,16 @@ export function EditorialDrawer({
           <button
             ref={closeBtnRef}
             type="button"
-            className="btn-ink-line sm"
+            className="btn-ink-line sm tome-close-btn"
             onClick={onClose}
             aria-label="关闭窗口"
           >
             <CloseIcon size={14} />
             <span>合上卷册</span>
           </button>
+        </div>
+        <div className="tome-ornament-rule" aria-hidden="true">
+          <span className="tome-rule-diamond" />
         </div>
         <div className="editorial-drawer-body">{children}</div>
       </div>

@@ -1488,9 +1488,9 @@ select:focus-visible {
   flex-direction: column;
   overflow: hidden;
   border-radius: 10px;
-  background: linear-gradient(180deg, #162132 0%, #0e1623 100%);
+  background: linear-gradient(180deg, #24201d 0%, #181613 100%);
   border: 1.5px solid rgba(217, 192, 135, 0.46);
-  box-shadow: 0 28px 72px rgba(4, 9, 18, 0.78), inset 0 0 0 1px rgba(236, 242, 252, 0.06);
+  box-shadow: 0 28px 72px rgba(11, 10, 9, 0.78), inset 0 0 0 1px rgba(236, 242, 252, 0.06);
 }
 .v4-modal-panel.wide,
 .editorial-drawer.wide {
@@ -1512,7 +1512,7 @@ select:focus-visible {
   content: '';
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(13, 20, 32, 0.14) 0%, rgba(16, 24, 38, 0.94) 100%);
+  background: linear-gradient(180deg, rgba(23, 21, 18, 0.14) 0%, rgba(27, 25, 22, 0.94) 100%);
 }
 .v4-modal-banner-content {
   position: absolute;
@@ -2112,7 +2112,7 @@ select:focus-visible {
   padding: 9px 13px;
   border-radius: 6px;
   text-align: left;
-  background: rgba(15, 23, 36, 0.88);
+  background: rgba(25, 23, 20, 0.88);
   backdrop-filter: blur(12px);
   border: 1px solid rgba(217, 192, 135, 0.28);
   border-left: 4px solid var(--gold-accent);
@@ -2121,12 +2121,12 @@ select:focus-visible {
 }
 .cmd-btn:hover:not(:disabled) {
   transform: translateX(-6px);
-  background: rgba(24, 36, 55, 0.95);
+  background: rgba(40, 36, 33, 0.95);
   border-color: var(--gold-hi);
 }
 .cmd-btn.selected {
   transform: translateX(-8px);
-  background: linear-gradient(90deg, rgba(132, 38, 54, 0.88), rgba(20, 31, 48, 0.95));
+  background: linear-gradient(90deg, rgba(132, 38, 54, 0.88), rgba(33, 30, 27, 0.95));
   border-color: var(--gold-hi);
   border-left-color: var(--gold-hi);
 }
@@ -2274,14 +2274,14 @@ select:focus-visible {
   inset: 0;
   pointer-events: none;
   background:
-    radial-gradient(ellipse 46% 32% at 14% 94%, rgba(9, 16, 28, 0.86) 0%, rgba(9, 16, 28, 0.48) 54%, transparent 100%),
-    radial-gradient(ellipse 26% 38% at 94% 78%, rgba(9, 15, 25, 0.36) 0%, transparent 100%),
-    linear-gradient(180deg, rgba(9, 15, 25, 0.28) 0%, transparent 13%);
+    radial-gradient(ellipse 46% 32% at 14% 94%, rgba(18, 17, 15, 0.86) 0%, rgba(18, 17, 15, 0.48) 54%, transparent 100%),
+    radial-gradient(ellipse 26% 38% at 94% 78%, rgba(16, 15, 13, 0.36) 0%, transparent 100%),
+    linear-gradient(180deg, rgba(16, 15, 13, 0.28) 0%, transparent 13%);
 }
 .v8-stage-scrim.combat {
   background:
-    radial-gradient(circle at 46% 42%, transparent 0%, rgba(9, 15, 25, 0.42) 100%),
-    linear-gradient(180deg, rgba(9, 15, 25, 0.30) 0%, transparent 18%, transparent 68%, rgba(9, 15, 25, 0.72) 100%);
+    radial-gradient(circle at 46% 42%, transparent 0%, rgba(16, 15, 13, 0.42) 100%),
+    linear-gradient(180deg, rgba(16, 15, 13, 0.30) 0%, transparent 18%, transparent 68%, rgba(16, 15, 13, 0.72) 100%);
 }
 
 /* 9.1 顶部悬浮层（彻底消灭全宽黑长条！） */
@@ -2317,7 +2317,7 @@ select:focus-visible {
 .v8-place-pennant {
   margin-left: -20px;
   padding: 7px 34px 7px 28px;
-  background: linear-gradient(90deg, rgba(14, 22, 34, 0.88) 0%, rgba(18, 28, 44, 0.74) 72%, rgba(18, 28, 44, 0) 100%);
+  background: linear-gradient(90deg, rgba(24, 22, 19, 0.88) 0%, rgba(31, 28, 26, 0.74) 72%, rgba(31, 28, 26, 0) 100%);
   border-top: 1px solid rgba(226, 200, 140, 0.52);
   border-bottom: 1px solid rgba(226, 200, 140, 0.38);
   clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%);
@@ -2385,10 +2385,10 @@ select:focus-visible {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 35% 28%, #24354f 0%, #101928 78%);
+  background: radial-gradient(circle at 35% 28%, #302c28 0%, #1c1917 78%);
   border: 2px solid #d9c087;
   box-shadow:
-    0 6px 16px rgba(5, 10, 18, 0.65),
+    0 6px 16px rgba(11, 10, 9, 0.65),
     inset 0 0 0 2px rgba(242, 223, 176, 0.14),
     inset 0 1px 4px rgba(255, 240, 200, 0.30);
   color: var(--gold-hi);
@@ -2426,9 +2426,9 @@ select:focus-visible {
   gap: 6px;
   padding: 5px 14px;
   border-radius: 999px;
-  background: radial-gradient(circle at 30% 30%, rgba(28, 41, 61, 0.90), rgba(14, 21, 33, 0.90));
+  background: radial-gradient(circle at 30% 30%, rgba(44, 40, 36, 0.90), rgba(24, 22, 19, 0.90));
   border: 1.5px solid rgba(217, 192, 135, 0.56);
-  box-shadow: 0 6px 16px rgba(5, 10, 18, 0.58);
+  box-shadow: 0 6px 16px rgba(11, 10, 9, 0.58);
   color: var(--gold-hi);
   font-family: var(--font-mono);
   font-size: 0.88rem;
@@ -2665,7 +2665,7 @@ select:focus-visible {
   font-size: 0.77rem;
   line-height: 1.48;
   color: rgba(248, 250, 254, 0.96);
-  text-shadow: 0 2px 8px rgba(5, 10, 18, 0.98), 0 0 14px rgba(5, 10, 18, 0.94);
+  text-shadow: 0 2px 8px rgba(11, 10, 9, 0.98), 0 0 14px rgba(11, 10, 9, 0.94);
 }
 
 /* 9.3 右侧：零外框方块！中世纪尖尾燕尾纹章旗帜列 */
@@ -2701,11 +2701,11 @@ select:focus-visible {
   position: absolute;
   inset: 0;
   left: 16px;
-  background: linear-gradient(90deg, rgba(15, 23, 36, 0.90) 0%, rgba(22, 33, 50, 0.86) 82%, rgba(13, 20, 32, 0.94) 100%);
+  background: linear-gradient(90deg, rgba(25, 23, 20, 0.90) 0%, rgba(36, 32, 29, 0.86) 82%, rgba(23, 21, 18, 0.94) 100%);
   border-top: 1.5px solid rgba(217, 192, 135, 0.58);
   border-bottom: 1.5px solid rgba(217, 192, 135, 0.42);
   clip-path: polygon(14px 0, 100% 0, 100% 100%, 14px 100%, 0 50%);
-  box-shadow: 0 10px 26px rgba(5, 10, 18, 0.58);
+  box-shadow: 0 10px 26px rgba(11, 10, 9, 0.58);
   z-index: 0;
   transition: background 0.2s ease, border-color 0.2s ease;
 }
@@ -2837,12 +2837,12 @@ select:focus-visible {
   left: 26px;
   z-index: 12;
   padding: 9px 26px 9px 18px;
-  background: linear-gradient(90deg, rgba(15, 22, 34, 0.88) 0%, rgba(19, 28, 43, 0.78) 78%, transparent 100%);
+  background: linear-gradient(90deg, rgba(25, 23, 20, 0.88) 0%, rgba(31, 28, 26, 0.78) 78%, transparent 100%);
   border-left: 3.5px solid #d9c087;
   border-top: 1px solid rgba(217, 192, 135, 0.42);
   border-bottom: 1px solid rgba(217, 192, 135, 0.42);
   backdrop-filter: blur(6px);
-  box-shadow: 0 8px 22px rgba(8, 14, 24, 0.36);
+  box-shadow: 0 8px 22px rgba(15, 14, 12, 0.36);
 }
 .v8-map-cartouche-title strong {
   display: block;
@@ -2975,8 +2975,8 @@ select:focus-visible {
   background: linear-gradient(
     90deg,
     transparent 0%,
-    rgba(15, 22, 34, 0.82) 18%,
-    rgba(15, 22, 34, 0.84) 82%,
+    rgba(25, 23, 20, 0.82) 18%,
+    rgba(25, 23, 20, 0.84) 82%,
     transparent 100%
   );
   border-bottom: 1px solid rgba(217, 192, 135, 0.44);
@@ -3007,11 +3007,11 @@ select:focus-visible {
   max-width: 396px;
   padding: 13px 18px;
   border-radius: 6px;
-  background: linear-gradient(180deg, rgba(17, 25, 39, 0.90) 0%, rgba(12, 18, 29, 0.93) 100%);
+  background: linear-gradient(180deg, rgba(28, 25, 23, 0.90) 0%, rgba(21, 19, 17, 0.93) 100%);
   border: 1px solid rgba(217, 192, 135, 0.48);
   border-left: 3.5px solid #d9c087;
   backdrop-filter: blur(8px);
-  box-shadow: 0 14px 34px rgba(5, 10, 18, 0.56);
+  box-shadow: 0 14px 34px rgba(11, 10, 9, 0.56);
   color: #f2f5fa;
 }
 .v8-map-scroll-head {
@@ -3084,7 +3084,7 @@ select:focus-visible {
   border-color: rgba(217, 192, 135, 0.42);
 }
 .v9-forge-row.active {
-  background: linear-gradient(90deg, rgba(217, 192, 135, 0.17) 0%, rgba(28, 42, 62, 0.72) 100%);
+  background: linear-gradient(90deg, rgba(217, 192, 135, 0.17) 0%, rgba(45, 41, 37, 0.72) 100%);
   border-color: rgba(242, 223, 176, 0.65);
   box-shadow: inset 3px 0 0 #f2dfb0;
 }
@@ -3092,7 +3092,7 @@ select:focus-visible {
   width: 42px;
   height: 42px;
   border-radius: 6px;
-  background: radial-gradient(circle, rgba(217, 192, 135, 0.14), rgba(10, 16, 26, 0.88));
+  background: radial-gradient(circle, rgba(217, 192, 135, 0.14), rgba(17, 16, 14, 0.88));
   border: 1px solid rgba(217, 192, 135, 0.28);
   display: flex;
   align-items: center;
@@ -3154,7 +3154,7 @@ select:focus-visible {
   gap: 16px;
   padding: 20px 22px;
   border-radius: 9px;
-  background: linear-gradient(165deg, rgba(24, 36, 54, 0.76) 0%, rgba(14, 22, 34, 0.90) 100%);
+  background: linear-gradient(165deg, rgba(39, 35, 32, 0.76) 0%, rgba(24, 22, 19, 0.90) 100%);
   border: 1px solid rgba(217, 192, 135, 0.34);
 }
 .v9-inspector-head {
@@ -3166,13 +3166,13 @@ select:focus-visible {
   width: 74px;
   height: 74px;
   border-radius: 10px;
-  background: radial-gradient(circle, rgba(217, 192, 135, 0.22) 0%, rgba(11, 18, 29, 0.92) 78%);
+  background: radial-gradient(circle, rgba(217, 192, 135, 0.22) 0%, rgba(19, 18, 16, 0.92) 78%);
   border: 1.5px solid rgba(217, 192, 135, 0.48);
   display: flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
-  box-shadow: 0 10px 24px rgba(4, 9, 18, 0.48);
+  box-shadow: 0 10px 24px rgba(11, 10, 9, 0.48);
 }
 .v9-inspector-art img {
   width: 60px;
@@ -3229,7 +3229,7 @@ select:focus-visible {
   justify-content: space-between;
   padding: 8px 12px;
   border-radius: 6px;
-  background: rgba(11, 17, 27, 0.62);
+  background: rgba(18, 17, 15, 0.62);
   border: 1px solid rgba(226, 236, 250, 0.08);
   font-size: 0.82rem;
 }
@@ -3442,7 +3442,7 @@ select:focus-visible {
   box-shadow: 0 8px 24px rgba(217, 138, 40, 0.65);
 }
 .floating-status-pop.evade {
-  background: rgba(34, 52, 82, 0.92);
+  background: rgba(48, 44, 40, 0.92);
   border: 1px solid #9db2f2;
   color: #dce8ff;
 }
@@ -4561,7 +4561,7 @@ body {
   background: linear-gradient(180deg, rgba(196, 86, 62, 0.26) 0%, rgba(112, 46, 54, 0.14) 52%, rgba(28, 18, 28, 0.34) 100%);
 }
 .v10-tod-overlay.night {
-  background: linear-gradient(180deg, rgba(16, 28, 56, 0.46) 0%, rgba(14, 24, 48, 0.30) 55%, rgba(10, 14, 28, 0.48) 100%);
+  background: linear-gradient(180deg, rgba(33, 30, 27, 0.46) 0%, rgba(29, 26, 24, 0.30) 55%, rgba(17, 16, 14, 0.48) 100%);
 }
 .v7-bg-img {
   transition: opacity 0.45s ease, transform 0.7s var(--ease-out);
@@ -6463,7 +6463,7 @@ body {
   box-shadow: 0 8px 26px rgba(217, 138, 40, 0.72);
 }
 .v13-callout-pop.evade {
-  background: rgba(34, 48, 74, 0.92);
+  background: rgba(48, 44, 40, 0.92);
   border: 1px solid #9db2f2;
   color: #e4ecff;
 }
@@ -7022,13 +7022,13 @@ body {
   background:
     linear-gradient(
       180deg,
-      rgba(10, 12, 18, 0.34) 0%,
-      rgba(10, 12, 18, 0.03) 20%,
-      rgba(10, 12, 18, 0.00) 64%,
+      rgba(14, 13, 11, 0.34) 0%,
+      rgba(14, 13, 11, 0.03) 20%,
+      rgba(14, 13, 11, 0.00) 64%,
       rgba(10, 11, 16, 0.36) 88%,
       rgba(8, 9, 14, 0.64) 100%
     ),
-    radial-gradient(ellipse 72% 60% at 46% 58%, transparent 48%, rgba(8, 10, 16, 0.32) 100%) !important;
+    radial-gradient(ellipse 72% 60% at 46% 58%, transparent 48%, rgba(12, 11, 10, 0.32) 100%) !important;
 }
 
 .v14-octopath-shell {
@@ -7061,13 +7061,13 @@ body {
   gap: 8px;
   padding: 4px 14px 4px 6px;
   border-radius: 3px;
-  background: linear-gradient(90deg, rgba(14, 17, 24, 0.86) 0%, rgba(20, 24, 34, 0.74) 85%, rgba(20, 24, 34, 0.30) 100%);
+  background: linear-gradient(90deg, rgba(19, 18, 16, 0.86) 0%, rgba(27, 25, 22, 0.74) 85%, rgba(27, 25, 22, 0.30) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-top: 1px solid rgba(226, 204, 152, 0.56);
   border-bottom: 1px solid rgba(226, 204, 152, 0.42);
   border-left: 3px solid #e6c67d;
-  box-shadow: 0 8px 22px rgba(4, 6, 12, 0.48);
+  box-shadow: 0 8px 22px rgba(9, 8, 7, 0.48);
 }
 .v14-turn-pill {
   display: inline-flex;
@@ -7145,7 +7145,7 @@ body {
   max-width: 420px;
   padding: 4px 12px;
   border-radius: 3px;
-  background: rgba(14, 17, 24, 0.78);
+  background: rgba(19, 18, 16, 0.78);
   border-left: 2.5px solid #e6c67d;
   border-top: 1px solid rgba(226, 204, 152, 0.30);
   border-bottom: 1px solid rgba(226, 204, 152, 0.24);
@@ -7166,13 +7166,13 @@ body {
   width: min(264px, 28vw);
   padding: 8px 13px 9px;
   border-radius: 3px;
-  background: linear-gradient(90deg, rgba(14, 18, 26, 0.64) 0%, rgba(16, 20, 30, 0.88) 100%);
+  background: linear-gradient(90deg, rgba(21, 19, 17, 0.64) 0%, rgba(23, 21, 18, 0.88) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
   border-top: 1px solid rgba(226, 204, 152, 0.56);
   border-bottom: 1px solid rgba(226, 204, 152, 0.44);
   border-right: 3px solid #e6c67d;
-  box-shadow: 0 10px 26px rgba(4, 6, 12, 0.52);
+  box-shadow: 0 10px 26px rgba(9, 8, 7, 0.52);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -7213,7 +7213,7 @@ body {
   border-radius: 3px;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
-  box-shadow: 0 8px 22px rgba(4, 6, 12, 0.56);
+  box-shadow: 0 8px 22px rgba(9, 8, 7, 0.56);
   max-width: 360px;
 }
 .v14-intent-pill.danger {
@@ -7415,7 +7415,7 @@ body {
   box-shadow: 0 6px 20px rgba(217, 138, 40, 0.68);
 }
 .v14-float-status.evade {
-  background: rgba(30, 46, 72, 0.92);
+  background: rgba(48, 44, 40, 0.92);
   border: 1px solid #9db2f2;
 }
 .v14-float-status.counter {
@@ -7428,13 +7428,13 @@ body {
   width: min(300px, 32vw);
   padding: 7px 13px 8px;
   border-radius: 3px;
-  background: linear-gradient(90deg, rgba(14, 17, 25, 0.84) 0%, rgba(18, 22, 32, 0.76) 100%);
+  background: linear-gradient(90deg, rgba(19, 18, 16, 0.84) 0%, rgba(25, 23, 20, 0.76) 100%);
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
   border-top: 1px solid rgba(226, 204, 152, 0.52);
   border-bottom: 1px solid rgba(226, 204, 152, 0.38);
   border-left: 3px solid #d4a64a;
-  box-shadow: 0 10px 24px rgba(4, 6, 12, 0.52);
+  box-shadow: 0 10px 24px rgba(9, 8, 7, 0.52);
   display: flex;
   flex-direction: column;
   gap: 5px;
@@ -7564,7 +7564,7 @@ body {
 .v14-command-box {
   padding: 8px 11px 9px;
   border-radius: 3px;
-  background: linear-gradient(180deg, rgba(16, 20, 29, 0.88) 0%, rgba(11, 14, 21, 0.93) 100%);
+  background: linear-gradient(180deg, rgba(23, 21, 18, 0.88) 0%, rgba(16, 15, 13, 0.93) 100%);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
   border-top: 1.5px solid rgba(232, 208, 152, 0.64);
@@ -7572,7 +7572,7 @@ body {
   border-left: 1px solid rgba(232, 208, 152, 0.24);
   border-right: 1px solid rgba(232, 208, 152, 0.24);
   box-shadow:
-    0 16px 38px rgba(4, 6, 12, 0.66),
+    0 16px 38px rgba(9, 8, 7, 0.66),
     inset 0 1px 0 rgba(255, 246, 220, 0.16);
   display: flex;
   flex-direction: column;
@@ -8325,127 +8325,755 @@ body {
 
 
 /* ============================================================================
- * 17. V17 全面革除泥褐色与方块选项：星辉曜蓝银金玻璃 × 无框浮雕圆章技策
+ * 17. V20 彻底革除 AI 冷蓝默认框架：
+ *     - 典籍/手账/行市/编年史/行囊/图鉴弹窗 → 古法象牙羊皮卷典籍 × 锻铜双线雕花角饰 × 绯红火漆书签
+ *     - 场景悬浮 HUD / 城镇室内工作台 / 创角契约 / 战斗舞台 → 纯粹精锻乌铁黑曜石 × 古法香槟鎏金 × 绯红火漆
+ *     - 全站 0% 冷蓝/Slate 面板底色，彻底回归纯正古典西幻 RPG 工艺质感
  * ============================================================================ */
 
-/* 17.1 主界面 HUD、城镇/野外行动飘带与全站浮层彻底告别泥褐色 → 星辉深海曜蓝玻璃 × 香槟金边 */
+/* 17.1 主界面 HUD 与城镇/野外行动飘带：纯粹精锻乌铁黑曜石 × 香槟鎏金亮边（零冷蓝、零浑浊泥褐） */
 .v8-place-pennant {
-  background: linear-gradient(90deg, rgba(14, 23, 42, 0.84) 0%, rgba(22, 35, 62, 0.72) 72%, rgba(22, 35, 62, 0) 100%) !important;
-  border-top: 1.5px solid rgba(232, 214, 168, 0.64) !important;
-  border-bottom: 1.5px solid rgba(186, 210, 246, 0.36) !important;
+  background: linear-gradient(90deg, rgba(16, 14, 12, 0.90) 0%, rgba(25, 22, 19, 0.78) 72%, rgba(25, 22, 19, 0) 100%) !important;
+  border-top: 1.5px solid rgba(226, 198, 138, 0.72) !important;
+  border-bottom: 1px solid rgba(214, 182, 118, 0.36) !important;
 }
 .v8-round-rim {
-  background: radial-gradient(circle at 35% 28%, #28406c 0%, #101b33 82%) !important;
-  border: 2px solid #e6d098 !important;
+  background: radial-gradient(circle at 35% 28%, #342d26 0%, #151210 82%) !important;
+  border: 2px solid #dfbe78 !important;
   box-shadow:
-    0 6px 18px rgba(6, 12, 26, 0.62),
-    inset 0 0 0 2px rgba(206, 226, 255, 0.16),
-    inset 0 1px 4px rgba(255, 248, 224, 0.36) !important;
+    0 6px 18px rgba(6, 5, 4, 0.72),
+    inset 0 0 0 2px rgba(244, 224, 174, 0.14),
+    inset 0 1px 4px rgba(255, 248, 224, 0.34) !important;
 }
 .v8-coin-badge {
-  background: linear-gradient(135deg, rgba(20, 32, 58, 0.90), rgba(12, 20, 38, 0.92)) !important;
-  border: 1.5px solid rgba(230, 208, 152, 0.66) !important;
-  box-shadow: 0 6px 18px rgba(6, 12, 26, 0.56) !important;
+  background: linear-gradient(135deg, rgba(28, 24, 20, 0.94), rgba(15, 13, 11, 0.96)) !important;
+  border: 1.5px solid rgba(226, 198, 138, 0.68) !important;
+  box-shadow: 0 6px 18px rgba(6, 5, 4, 0.64) !important;
 }
 .v8-mini-links {
-  background: rgba(14, 23, 42, 0.72) !important;
-  border: 1px solid rgba(196, 218, 250, 0.34) !important;
+  background: rgba(18, 16, 14, 0.82) !important;
+  border: 1px solid rgba(218, 188, 128, 0.38) !important;
 }
 .v8-potion-orb {
-  background: radial-gradient(circle at 35% 30%, rgba(30, 48, 82, 0.92), rgba(13, 22, 40, 0.94)) !important;
-  border: 1.5px solid rgba(230, 208, 152, 0.72) !important;
+  background: radial-gradient(circle at 35% 30%, rgba(44, 38, 32, 0.94), rgba(17, 15, 13, 0.96)) !important;
+  border: 1.5px solid rgba(226, 198, 138, 0.72) !important;
 }
 .v8-blade-track {
-  background: rgba(10, 17, 32, 0.86) !important;
-  border: 1px solid rgba(226, 208, 162, 0.64) !important;
+  background: rgba(14, 12, 10, 0.90) !important;
+  border: 1px solid rgba(222, 194, 136, 0.64) !important;
 }
 .v8-blade-fill.eth {
-  background: linear-gradient(90deg, #2d74d6 0%, #64b4ff 70%, #bde2ff 100%) !important;
+  background: linear-gradient(90deg, #5e50a8 0%, #9b8cf0 68%, #dfd8ff 100%) !important;
 }
 
-/* 城镇与野外右侧行动列：告别泥褐长方框！改为轻盈斜切星辉曜蓝羽化飘带 */
+/* 城镇与野外右侧行动列：斜切精锻乌铁鎏金战旗（锋利高级、零蓝零褐） */
 .v8-heraldic-pennant::before {
   background: linear-gradient(
     90deg,
-    rgba(16, 28, 52, 0.84) 0%,
-    rgba(24, 41, 74, 0.76) 72%,
-    rgba(16, 28, 52, 0.32) 100%
+    rgba(19, 17, 15, 0.90) 0%,
+    rgba(30, 26, 22, 0.82) 72%,
+    rgba(19, 17, 15, 0.36) 100%
   ) !important;
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  border-top: 1.5px solid rgba(232, 214, 168, 0.64) !important;
-  border-bottom: 1px solid rgba(176, 204, 246, 0.34) !important;
+  border-top: 1.5px solid rgba(228, 200, 140, 0.70) !important;
+  border-bottom: 1px solid rgba(212, 180, 118, 0.34) !important;
   clip-path: polygon(22px 0, 100% 0, 100% 100%, 4px 100%, 16px 50%) !important;
-  box-shadow: 0 10px 28px rgba(6, 12, 28, 0.42) !important;
+  box-shadow: 0 10px 28px rgba(6, 5, 4, 0.56) !important;
 }
 .v8-heraldic-pennant:hover:not(:disabled)::before {
   background: linear-gradient(
     90deg,
-    rgba(28, 48, 86, 0.92) 0%,
-    rgba(40, 66, 114, 0.84) 76%,
-    rgba(22, 38, 68, 0.50) 100%
+    rgba(36, 30, 24, 0.94) 0%,
+    rgba(50, 41, 32, 0.88) 76%,
+    rgba(28, 24, 19, 0.56) 100%
   ) !important;
-  border-top-color: #fff3d2 !important;
+  border-top-color: #fff2cc !important;
 }
 .v8-heraldic-pennant.expedition::before {
   background: linear-gradient(
     90deg,
-    rgba(168, 36, 62, 0.92) 0%,
-    rgba(118, 24, 48, 0.86) 72%,
-    rgba(64, 16, 36, 0.62) 100%
+    rgba(156, 32, 50, 0.94) 0%,
+    rgba(108, 20, 36, 0.88) 72%,
+    rgba(58, 12, 22, 0.66) 100%
   ) !important;
   border-top-color: #ffe8b0 !important;
-  border-bottom-color: rgba(242, 186, 126, 0.56) !important;
+  border-bottom-color: rgba(242, 196, 132, 0.58) !important;
 }
 .v8-pennant-crest {
-  background: radial-gradient(circle at 35% 28%, #2e4a7d, #111d36) !important;
-  border: 2px solid #ecd69c !important;
-  box-shadow: 0 5px 16px rgba(6, 12, 28, 0.72) !important;
+  background: radial-gradient(circle at 35% 28%, #3c3329, #151210) !important;
+  border: 2px solid #e6cb88 !important;
+  box-shadow: 0 5px 16px rgba(6, 5, 4, 0.78) !important;
 }
 .v8-heraldic-pennant.expedition .v8-pennant-crest {
-  background: radial-gradient(circle at 35% 28%, #c93b56, #6e162a) !important;
+  background: radial-gradient(circle at 35% 28%, #c4364d, #6b1524) !important;
   border-color: #fff0c4 !important;
 }
 
-/* 设施工作台、对话浮框、行囊/图鉴/结算弹窗同步升级为清透星辉曜蓝玻璃（零泥褐） */
-.v11-work-glass,
-.v4-modal-panel,
-.editorial-drawer,
-.v10-settlement-card,
-.v11-npc-dialogue {
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(124, 180, 255, 0.12) 0%, transparent 56%),
-    linear-gradient(180deg, rgba(16, 26, 46, 0.88) 0%, rgba(11, 18, 34, 0.93) 100%) !important;
-  border-color: rgba(226, 206, 158, 0.48) !important;
-  box-shadow:
-    0 24px 60px rgba(4, 9, 20, 0.72),
-    inset 0 1px 0 rgba(220, 236, 255, 0.18) !important;
-}
-.v11-npc-dialogue {
-  border-left: 4px solid #e6cb88 !important;
-}
-.v11-work-glass .v10-forge-inspector,
-.editorial-drawer .paperdoll-stage,
-.editorial-drawer .codex-showcase-card {
-  background: linear-gradient(165deg, rgba(22, 35, 62, 0.80) 0%, rgba(13, 21, 38, 0.90) 100%) !important;
-  border-color: rgba(214, 196, 150, 0.40) !important;
-}
-.v11-work-glass .v10-market-ledger {
-  background: rgba(11, 18, 34, 0.78) !important;
-}
-.v4-toast {
-  background: linear-gradient(180deg, rgba(18, 29, 52, 0.94) 0%, rgba(12, 20, 38, 0.96) 100%) !important;
-  border-color: rgba(226, 206, 158, 0.56) !important;
+/* ============================================================================
+ * 17.2 典籍/手账/行市/编年史/生态图鉴/行囊/系统设置/结算弹窗：
+ *      全面回归「古法象牙羊皮卷典籍（Illuminated Vellum Folio）」
+ *      彻底告别蓝色默认后台框架！
+ * ============================================================================ */
+.editorial-drawer-backdrop {
+  background: radial-gradient(circle at 50% 45%, rgba(20, 16, 12, 0.64) 0%, rgba(10, 8, 6, 0.84) 100%) !important;
+  backdrop-filter: blur(8px) !important;
+  -webkit-backdrop-filter: blur(8px) !important;
 }
 
-/* 回滚原版 V7 古典半厚涂透明主角立绘的完美承托（创角无顶部留白 / 行囊 / 雕金圆章） */
+.editorial-drawer,
+.v4-modal-panel,
+.v10-settlement-card {
+  --ink-strong: #1e150e;
+  --ink-light: #1e150e;
+  --ink-base: #2f2318;
+  --ink-dim: #5c4936;
+  --ink-faint: #7f6b55;
+  --gold-accent: #8c5c16;
+  --gold-hi: #6d450c;
+  --emerald: #1c6642;
+  --ether-hi: #4b4192;
+  --crimson: #8f1f30;
+  --crimson-hi: #ab283c;
+
+  position: relative;
+  border-radius: 4px !important;
+  background:
+    repeating-linear-gradient(
+      0deg,
+      rgba(138, 102, 52, 0.025) 0px,
+      rgba(138, 102, 52, 0.025) 1px,
+      transparent 1px,
+      transparent 4px
+    ),
+    radial-gradient(ellipse at 50% 0%, rgba(255, 253, 246, 0.94) 0%, rgba(246, 237, 217, 0.72) 55%, rgba(230, 214, 184, 0.96) 100%),
+    linear-gradient(180deg, #f7f0df 0%, #eadbc0 100%) !important;
+  color: #1e150e !important;
+  border: 2px solid #8c652a !important;
+  box-shadow:
+    0 30px 76px rgba(6, 4, 2, 0.76),
+    0 0 0 1px rgba(24, 18, 12, 0.85),
+    inset 0 0 0 5px rgba(247, 240, 223, 0.88),
+    inset 0 0 0 6.5px rgba(140, 101, 42, 0.56),
+    inset 0 0 42px rgba(152, 112, 54, 0.16) !important;
+}
+
+/* 四角锻铜卷草角花饰件 */
+.tome-corner {
+  position: absolute;
+  width: 24px;
+  height: 24px;
+  pointer-events: none;
+  z-index: 6;
+}
+.tome-corner::before,
+.tome-corner::after {
+  content: '';
+  position: absolute;
+  background: #8a6224;
+}
+.tome-corner::before {
+  width: 18px;
+  height: 2.5px;
+}
+.tome-corner::after {
+  width: 2.5px;
+  height: 18px;
+}
+.tome-corner.tl { top: 8px; left: 8px; }
+.tome-corner.tl::before, .tome-corner.tl::after { top: 0; left: 0; }
+.tome-corner.tr { top: 8px; right: 8px; }
+.tome-corner.tr::before, .tome-corner.tr::after { top: 0; right: 0; }
+.tome-corner.bl { bottom: 8px; left: 8px; }
+.tome-corner.bl::before, .tome-corner.bl::after { bottom: 0; left: 0; }
+.tome-corner.br { bottom: 8px; right: 8px; }
+.tome-corner.br::before, .tome-corner.br::after { bottom: 0; right: 0; }
+
+.tome-ornament-rule {
+  position: relative;
+  height: 1px;
+  margin: 0 26px;
+  background: linear-gradient(90deg, transparent 0%, rgba(146, 106, 44, 0.56) 20%, rgba(146, 106, 44, 0.72) 50%, rgba(146, 106, 44, 0.56) 80%, transparent 100%);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.tome-rule-diamond {
+  width: 8px;
+  height: 8px;
+  transform: rotate(45deg);
+  background: #8f1f30;
+  border: 1.5px solid #c99d4e;
+  box-shadow: 0 0 0 3px #f4ebd8;
+}
+
+.editorial-drawer-head,
+.v4-modal-head {
+  padding: 20px 28px 14px !important;
+  background: linear-gradient(180deg, rgba(255, 252, 244, 0.72) 0%, rgba(242, 231, 207, 0.34) 100%) !important;
+  border-bottom: none !important;
+}
+.editorial-drawer-head h2,
+.v4-modal-head h2 {
+  color: #1c130c !important;
+  letter-spacing: 0.04em;
+  text-shadow: 0 1px 0 rgba(255, 252, 244, 0.8);
+}
+.editorial-drawer-subtitle {
+  color: #5c4936 !important;
+}
+.editorial-drawer-body {
+  padding: 16px 28px 24px !important;
+}
+
+.editorial-drawer .kicker-tag {
+  color: #8c5c16 !important;
+}
+.editorial-drawer .kicker-tag::before {
+  background: #8f1f30 !important;
+}
+.editorial-drawer .tome-close-btn {
+  background: linear-gradient(180deg, #fcf8ee 0%, #eadcc1 100%) !important;
+  border: 1.5px solid #9c7435 !important;
+  color: #2c1e12 !important;
+  border-radius: 3px !important;
+  box-shadow: 0 2px 6px rgba(68, 46, 18, 0.14);
+}
+.editorial-drawer .tome-close-btn:hover {
+  background: #8f1f30 !important;
+  border-color: #701422 !important;
+  color: #fff9ee !important;
+}
+
+/* 典籍页签：古籍折页书签（绯红火漆激活态，零蓝底） */
+.editorial-drawer .editorial-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 10px;
+  border-bottom: 1.5px solid rgba(146, 106, 44, 0.30) !important;
+}
+.editorial-drawer .editorial-tab {
+  border-radius: 3px !important;
+  background: linear-gradient(180deg, rgba(255, 252, 245, 0.88) 0%, rgba(238, 226, 200, 0.82) 100%) !important;
+  border: 1px solid rgba(146, 106, 44, 0.44) !important;
+  color: #463525 !important;
+  font-weight: 600;
+  transition: all 0.16s ease;
+}
+.editorial-drawer .editorial-tab:hover {
+  background: #fffdf8 !important;
+  border-color: #8c5c16 !important;
+  color: #1c130c !important;
+}
+.editorial-drawer .editorial-tab.active {
+  background: linear-gradient(180deg, #9c2537 0%, #6f1624 100%) !important;
+  border-color: #b88a3e !important;
+  color: #fffaf0 !important;
+  box-shadow: 0 4px 12px rgba(111, 22, 36, 0.28), inset 0 1px 0 rgba(255, 232, 186, 0.32) !important;
+}
+
+/* 典籍内所有卡片、行条目、表单输入统一宣纸墨字风格 */
+.editorial-drawer .ledger-row,
+.editorial-drawer .option-group,
+.editorial-drawer .v4-module-card,
+.editorial-drawer .folio-block,
+.editorial-drawer .pouch-item-card,
+.editorial-drawer .bag-equip-row,
+.editorial-drawer .item-inspector-box {
+  background: rgba(255, 252, 244, 0.82) !important;
+  border: 1px solid rgba(146, 106, 44, 0.38) !important;
+  border-radius: 4px !important;
+  color: #241910 !important;
+  box-shadow: 0 2px 8px rgba(84, 58, 24, 0.08) !important;
+}
+.editorial-drawer .ledger-row-title,
+.editorial-drawer .option-group-head strong,
+.editorial-drawer .v4-module-card strong,
+.editorial-drawer .pouch-item-card strong,
+.editorial-drawer .bag-equip-row strong {
+  color: #1c130c !important;
+}
+.editorial-drawer .ledger-row-desc,
+.editorial-drawer .option-group-head small {
+  color: #4a3a2a !important;
+}
+.editorial-drawer .ink-stamp-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  margin-right: 7px;
+  border-radius: 2px;
+  font-size: 0.68rem;
+  font-weight: 700;
+  background: rgba(143, 31, 48, 0.12) !important;
+  border: 1px solid rgba(143, 31, 48, 0.42) !important;
+  color: #821928 !important;
+}
+.editorial-drawer .v4-input {
+  background: #fffdf7 !important;
+  border: 1.5px solid rgba(146, 106, 44, 0.48) !important;
+  color: #1e150e !important;
+  border-radius: 3px !important;
+}
+.editorial-drawer .option-seg-btn {
+  background: rgba(255, 252, 244, 0.88) !important;
+  border: 1px solid rgba(146, 106, 44, 0.40) !important;
+  color: #463525 !important;
+  border-radius: 3px !important;
+}
+.editorial-drawer .option-seg-btn.active {
+  background: linear-gradient(180deg, #9c2537 0%, #6f1624 100%) !important;
+  border-color: #b88a3e !important;
+  color: #fffaf0 !important;
+}
+
+/* 典籍内：行市货架账簿（彻底革除冷蓝表格，改为古典手账金秤货簿） */
+.editorial-drawer .v10-filter-pill {
+  border-radius: 3px !important;
+  background: rgba(255, 252, 245, 0.86) !important;
+  border: 1px solid rgba(146, 106, 44, 0.44) !important;
+  color: #463525 !important;
+}
+.editorial-drawer .v10-filter-pill:hover {
+  border-color: #8c5c16 !important;
+  background: #fffdf8 !important;
+  color: #1c130c !important;
+}
+.editorial-drawer .v10-filter-pill.active {
+  background: linear-gradient(180deg, #9c2537 0%, #6f1624 100%) !important;
+  border-color: #b88a3e !important;
+  color: #fffaf0 !important;
+}
+.editorial-drawer .v10-market-ledger {
+  background: #fbf6e9 !important;
+  border: 1.5px solid rgba(146, 106, 44, 0.48) !important;
+  border-radius: 4px !important;
+  overflow: hidden;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.8);
+}
+.editorial-drawer .v10-ledger-head {
+  background: linear-gradient(180deg, #efe2c6 0%, #e4d2ae 100%) !important;
+  border-bottom: 1.5px solid rgba(140, 100, 42, 0.45) !important;
+  color: #4a3520 !important;
+  font-weight: 700;
+}
+.editorial-drawer .v10-ledger-row {
+  background: transparent !important;
+  border-bottom: 1px solid rgba(146, 106, 44, 0.22) !important;
+  color: #241910 !important;
+}
+.editorial-drawer .v10-ledger-row:nth-child(even) {
+  background: rgba(232, 218, 190, 0.34) !important;
+}
+.editorial-drawer .v10-ledger-row:hover {
+  background: rgba(214, 178, 108, 0.22) !important;
+}
+.editorial-drawer .v10-ledger-item strong {
+  color: #1c130c !important;
+}
+.editorial-drawer .v10-ledger-item small {
+  color: #66523e !important;
+}
+.editorial-drawer .v10-ledger-icon {
+  background: #231d17 !important;
+  border: 1.5px solid #b58d46 !important;
+  border-radius: 4px !important;
+  box-shadow: 0 2px 6px rgba(48, 32, 12, 0.22);
+}
+.editorial-drawer .v10-price-buy {
+  color: #961f30 !important;
+  font-weight: 800;
+}
+.editorial-drawer .v10-price-sell {
+  color: #7c5212 !important;
+  font-weight: 700;
+}
+.editorial-drawer .v10-owned-cell {
+  color: #1c6642 !important;
+  font-weight: 700;
+}
+.editorial-drawer .v10-owned-cell.zero {
+  color: #9c8972 !important;
+}
+
+/* 典籍内所有状态印章高对比度深墨/暗金/深翠/暗绯红（修复 V11 暗底亮字覆写） */
+.editorial-drawer .status-tag {
+  background: rgba(235, 222, 196, 0.85) !important;
+  border: 1px solid rgba(146, 106, 44, 0.44) !important;
+  color: #3a2a1a !important;
+}
+.editorial-drawer .status-tag.gold {
+  background: rgba(186, 138, 48, 0.18) !important;
+  border-color: rgba(148, 102, 24, 0.56) !important;
+  color: #6b4308 !important;
+}
+.editorial-drawer .status-tag.moss {
+  background: rgba(28, 102, 66, 0.14) !important;
+  border-color: rgba(28, 102, 66, 0.46) !important;
+  color: #165234 !important;
+}
+.editorial-drawer .status-tag.wine {
+  background: rgba(143, 31, 48, 0.14) !important;
+  border-color: rgba(143, 31, 48, 0.46) !important;
+  color: #7d1727 !important;
+}
+.editorial-drawer .status-tag.ether {
+  background: rgba(94, 72, 152, 0.14) !important;
+  border-color: rgba(94, 72, 152, 0.42) !important;
+  color: #463280 !important;
+}
+.editorial-drawer .status-tag.ink {
+  background: rgba(58, 44, 30, 0.10) !important;
+  border-color: rgba(110, 84, 52, 0.42) !important;
+  color: #2b1f14 !important;
+}
+.v11-work-glass .status-tag.ether {
+  background: rgba(126, 98, 52, 0.28) !important;
+  border-color: rgba(232, 198, 128, 0.54) !important;
+  color: #f6e1ad !important;
+}
+
+/* 典籍内：行囊肖像与魔物图鉴陈列板（保留画框深色黑曜底衬托手绘，文字外区全部羊皮卷高对比） */
+.editorial-drawer .paperdoll-stage,
+.editorial-drawer .codex-showcase-card {
+  background: rgba(255, 251, 242, 0.84) !important;
+  border: 1.5px solid rgba(146, 106, 44, 0.46) !important;
+  border-radius: 4px !important;
+  color: #241910 !important;
+}
+.editorial-drawer .paperdoll-bust-frame,
+.editorial-drawer .codex-portrait-stage.v13-codex-plate {
+  background: radial-gradient(circle at 50% 36%, #2f2822 0%, #161310 86%) !important;
+  border: 2px solid #9c7435 !important;
+  box-shadow: 0 8px 22px rgba(24, 16, 8, 0.32), inset 0 0 0 1px rgba(245, 223, 170, 0.28) !important;
+}
+.editorial-drawer .equip-slot-medallion {
+  background: rgba(255, 252, 246, 0.90) !important;
+  border: 1px solid rgba(146, 106, 44, 0.40) !important;
+}
+.editorial-drawer .equip-slot-medallion.equipped {
+  border-color: #9c7435 !important;
+  background: linear-gradient(90deg, rgba(226, 192, 120, 0.24), rgba(255, 252, 245, 0.94)) !important;
+}
+.editorial-drawer .equip-slot-text strong { color: #1c130c !important; }
+.editorial-drawer .equip-slot-text small,
+.editorial-drawer .equip-slot-kicker { color: #66523e !important; }
+.editorial-drawer .paperdoll-stat-cell {
+  background: rgba(248, 240, 224, 0.92) !important;
+  border: 1px solid rgba(146, 106, 44, 0.36) !important;
+}
+.editorial-drawer .paperdoll-stat-cell span { color: #614d39 !important; }
+.editorial-drawer .paperdoll-stat-cell b { color: #1e150e !important; }
+.editorial-drawer .codex-drop-pill {
+  background: rgba(255, 252, 244, 0.92) !important;
+  border: 1px solid rgba(146, 106, 44, 0.40) !important;
+}
+.editorial-drawer .codex-drop-pill strong { color: #1c130c !important; }
+.editorial-drawer .codex-drop-pill small { color: #66523e !important; }
+.editorial-drawer .item-tile {
+  background: rgba(255, 252, 245, 0.88) !important;
+  border: 1px solid rgba(146, 106, 44, 0.42) !important;
+  color: #241910 !important;
+}
+.editorial-drawer .item-tile.selected {
+  border-color: #8f1f30 !important;
+  box-shadow: 0 0 0 2px rgba(143, 31, 48, 0.22) !important;
+}
+.editorial-drawer .item-tile-name { color: #241910 !important; }
+.editorial-drawer .bag-empty-hint {
+  background: rgba(242, 232, 210, 0.72) !important;
+  border: 1px dashed rgba(146, 106, 44, 0.48) !important;
+  color: #5c4936 !important;
+}
+.editorial-drawer .chronicle-log-stream {
+  background: rgba(252, 248, 238, 0.86) !important;
+  border: 1px solid rgba(146, 106, 44, 0.36) !important;
+  border-radius: 4px;
+  padding: 10px 12px;
+}
+.editorial-drawer .chronicle-log-entry {
+  color: #2b1f14 !important;
+  border-bottom: 1px dashed rgba(146, 106, 44, 0.22);
+}
+
+/* 典籍专属：完整世界观双栏典籍阅读器 + 剧情抉择 + 势力权益 + 羁绊档案 */
+.tome-codex-layout {
+  display: grid;
+  grid-template-columns: 238px minmax(0, 1fr);
+  gap: 16px;
+  min-height: 420px;
+  max-height: 62vh;
+}
+.tome-codex-toc {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.tome-toc-btn {
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 3px;
+  border: 1px solid rgba(146, 106, 44, 0.36);
+  background: rgba(255, 252, 244, 0.76);
+  color: #3a2b1d;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  transition: all 0.16s ease;
+}
+.tome-toc-btn:hover {
+  background: #fffdf8;
+  border-color: #8c5c16;
+  transform: translateX(2px);
+}
+.tome-toc-btn.active {
+  background: linear-gradient(90deg, rgba(143, 31, 48, 0.14) 0%, rgba(255, 252, 244, 0.96) 100%);
+  border-color: #8f1f30;
+  border-left: 4px solid #8f1f30;
+  color: #1c130c;
+  box-shadow: 0 3px 10px rgba(96, 46, 26, 0.12);
+}
+.tome-toc-kicker {
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  color: #8c5c16;
+}
+.tome-toc-btn.active .tome-toc-kicker {
+  color: #8f1f30;
+}
+.tome-toc-btn strong {
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  line-height: 1.35;
+}
+.tome-codex-page {
+  overflow-y: auto;
+  padding: 18px 22px 22px;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #fffdf8 0%, #f6edd8 100%);
+  border: 1.5px solid rgba(146, 106, 44, 0.44);
+  box-shadow: inset 0 0 28px rgba(154, 114, 52, 0.10);
+}
+.tome-page-head h3 {
+  margin: 4px 0 4px;
+  font-family: var(--font-display);
+  font-size: 1.32rem;
+  color: #1c130c;
+}
+.tome-page-sub {
+  margin: 0;
+  font-size: 0.8rem;
+  color: #6b5640;
+}
+.tome-epigraph {
+  margin: 12px 0 16px;
+  padding: 10px 14px;
+  border-left: 3.5px solid #8f1f30;
+  background: rgba(143, 31, 48, 0.06);
+  font-style: italic;
+  font-size: 0.84rem;
+  line-height: 1.65;
+  color: #4d2820;
+}
+.tome-sections {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.tome-section-block h4 {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  color: #7c4d0e;
+  border-bottom: 1px dashed rgba(146, 106, 44, 0.34);
+  padding-bottom: 4px;
+}
+.tome-section-block p {
+  margin: 0;
+  font-size: 0.86rem;
+  line-height: 1.82;
+  color: #261b12;
+  text-align: justify;
+}
+
+.tome-story-card.status-available {
+  border-color: #9e6b20 !important;
+  border-left: 4px solid #8f1f30 !important;
+}
+.tome-story-card.status-completed {
+  border-color: rgba(28, 102, 66, 0.45) !important;
+  border-left: 4px solid #1c6642 !important;
+}
+.tome-story-card.status-locked {
+  opacity: 0.72;
+}
+.tome-story-state {
+  font-size: 0.74rem;
+  font-weight: 700;
+}
+.tome-story-state.state-available { color: #8f1f30; }
+.tome-story-state.state-completed { color: #1c6642; }
+.tome-story-state.state-locked { color: #786450; }
+.tome-story-subtitle {
+  font-size: 0.78rem;
+  color: #695440;
+  margin-bottom: 8px;
+}
+.tome-story-prose {
+  white-space: pre-line;
+  line-height: 1.82 !important;
+  font-size: 0.86rem !important;
+  color: #241910 !important;
+  margin-bottom: 12px !important;
+}
+.tome-choice-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.tome-choice-btn {
+  text-align: left;
+  padding: 11px 15px;
+  border-radius: 3px;
+  border: 1.5px solid rgba(146, 106, 44, 0.56);
+  border-left: 4px solid #8c5c16;
+  background: linear-gradient(90deg, rgba(238, 222, 188, 0.62) 0%, rgba(255, 252, 245, 0.96) 100%);
+  color: #1e150e;
+  cursor: pointer;
+  transition: all 0.16s ease;
+}
+.tome-choice-btn:hover {
+  background: linear-gradient(90deg, rgba(143, 31, 48, 0.12) 0%, #fffdf8 100%);
+  border-color: #8f1f30;
+  transform: translateX(3px);
+  box-shadow: 0 4px 12px rgba(112, 24, 38, 0.14);
+}
+.tome-choice-btn.danger {
+  border-left-color: #8f1f30;
+}
+.tome-choice-label {
+  font-weight: 700;
+  font-size: 0.88rem;
+  color: #1c130c;
+}
+.tome-choice-meta {
+  font-size: 0.74rem;
+  font-weight: 600;
+  color: #8c5c16;
+  margin-top: 3px;
+}
+.tome-outcome-box {
+  padding: 9px 13px;
+  border-radius: 3px;
+  background: rgba(28, 102, 66, 0.10);
+  border: 1px solid rgba(28, 102, 66, 0.36);
+  border-left: 3.5px solid #1c6642;
+  font-size: 0.82rem;
+  color: #1e150e;
+}
+.tome-outcome-box strong {
+  color: #175737;
+}
+.tome-perk-row {
+  font-size: 0.78rem;
+  padding: 7px 11px;
+  border-radius: 3px;
+}
+.tome-perk-row.unlocked {
+  background: rgba(28, 102, 66, 0.11);
+  border: 1px solid rgba(28, 102, 66, 0.38);
+  color: #184f33;
+}
+.tome-perk-row.locked {
+  background: rgba(226, 212, 184, 0.42);
+  border: 1px solid rgba(146, 106, 44, 0.28);
+  color: #695541;
+}
+.tome-relation-pill {
+  font-size: 0.73rem;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: rgba(236, 223, 196, 0.74);
+  border: 1px solid rgba(146, 106, 44, 0.42);
+  color: #2f2318;
+}
+.tome-secret-row {
+  font-size: 0.78rem;
+  padding: 7px 11px;
+  border-radius: 3px;
+}
+.tome-secret-row.unlocked {
+  background: rgba(186, 142, 62, 0.15);
+  border: 1px solid rgba(154, 108, 34, 0.46);
+  color: #261a10;
+}
+.tome-secret-row.locked {
+  background: rgba(232, 220, 196, 0.45);
+  border: 1px solid rgba(146, 106, 44, 0.24);
+  color: #705c47;
+}
+
+@media (max-width: 820px) {
+  .tome-codex-layout {
+    grid-template-columns: 1fr;
+    max-height: none;
+  }
+}
+
+/* ============================================================================
+ * 17.3 城镇室内设施工作台 / NPC 对话框 / 创角契约 / 吐司提示：
+ *      精锻乌铁黑曜石 × 双线古法香槟鎏金 × 绯红火漆（零蓝、零泥褐）
+ * ============================================================================ */
+.v11-work-glass,
+.v11-npc-dialogue {
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(226, 198, 138, 0.10) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(22, 19, 17, 0.92) 0%, rgba(14, 12, 11, 0.96) 100%) !important;
+  border: 1.5px solid rgba(218, 188, 128, 0.56) !important;
+  border-radius: 4px !important;
+  box-shadow:
+    0 24px 60px rgba(4, 3, 2, 0.78),
+    inset 0 0 0 1px rgba(255, 244, 214, 0.08),
+    inset 0 1px 0 rgba(242, 218, 160, 0.28) !important;
+}
+.v11-npc-dialogue {
+  border-left: 4px solid #dfbe78 !important;
+}
+.v11-work-glass .v10-forge-inspector {
+  background: linear-gradient(165deg, rgba(30, 26, 22, 0.92) 0%, rgba(18, 16, 14, 0.96) 100%) !important;
+  border: 1px solid rgba(214, 184, 124, 0.42) !important;
+  border-radius: 4px !important;
+}
+.v11-work-glass .v10-market-ledger {
+  background: rgba(16, 14, 12, 0.86) !important;
+  border-color: rgba(214, 184, 124, 0.36) !important;
+}
+.v11-work-glass .v10-ledger-head {
+  background: rgba(34, 29, 24, 0.92) !important;
+  border-bottom-color: rgba(214, 184, 124, 0.34) !important;
+}
+.v4-toast {
+  background: linear-gradient(180deg, rgba(26, 22, 19, 0.96) 0%, rgba(16, 14, 12, 0.98) 100%) !important;
+  border: 1.5px solid rgba(226, 198, 138, 0.62) !important;
+  border-left: 4px solid #b83044 !important;
+  border-radius: 4px !important;
+  color: #faf4e8 !important;
+}
+
+/* 建档契约页（左：黑曜鎏金油画立绘框，右：精锻黑曜鎏金契约面板，零蓝色） */
 .v13-class-frame {
   width: min(430px, 100%) !important;
   aspect-ratio: 15 / 16 !important;
   max-height: min(68vh, 510px) !important;
+  border-radius: 4px !important;
   background:
-    radial-gradient(circle at 50% 34%, rgba(92, 140, 224, 0.36) 0%, rgba(19, 31, 56, 0.90) 64%, rgba(11, 18, 34, 0.96) 100%) !important;
-  border-color: rgba(232, 212, 162, 0.72) !important;
+    radial-gradient(circle at 50% 34%, rgba(214, 178, 108, 0.18) 0%, rgba(26, 22, 19, 0.94) 64%, rgba(14, 12, 10, 0.98) 100%) !important;
+  border: 2px solid rgba(226, 198, 138, 0.74) !important;
 }
 .v13-class-art {
   width: 100% !important;
@@ -8453,34 +9081,35 @@ body {
   object-fit: cover !important;
   object-position: center top !important;
   padding-top: 0 !important;
-  filter: drop-shadow(0 16px 28px rgba(5, 10, 22, 0.78));
+  filter: drop-shadow(0 16px 28px rgba(6, 5, 4, 0.78));
 }
 .v10-registry-form {
+  border-radius: 4px !important;
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(124, 180, 255, 0.12) 0%, transparent 56%),
-    linear-gradient(180deg, rgba(16, 26, 46, 0.88) 0%, rgba(11, 18, 34, 0.94) 100%) !important;
-  border-color: rgba(226, 206, 158, 0.48) !important;
+    radial-gradient(ellipse at 50% 0%, rgba(226, 198, 138, 0.09) 0%, transparent 56%),
+    linear-gradient(180deg, rgba(22, 19, 17, 0.92) 0%, rgba(14, 12, 11, 0.96) 100%) !important;
+  border: 1.5px solid rgba(222, 194, 136, 0.54) !important;
+  box-shadow: 0 24px 60px rgba(4, 3, 2, 0.78), inset 0 1px 0 rgba(255, 244, 214, 0.18) !important;
 }
 .v10-registry-form .bento-mod {
-  background: rgba(18, 30, 54, 0.84) !important;
-  border-color: rgba(214, 196, 150, 0.36) !important;
+  background: rgba(30, 26, 22, 0.88) !important;
+  border-color: rgba(214, 184, 124, 0.36) !important;
+  border-radius: 3px !important;
 }
 .v10-registry-form .bento-mod:hover {
-  background: rgba(28, 46, 80, 0.92) !important;
+  background: rgba(44, 38, 32, 0.94) !important;
   border-color: var(--gold-hi) !important;
 }
 .v10-registry-form .bento-mod.bento-hero {
-  background: linear-gradient(135deg, rgba(160, 36, 58, 0.90), rgba(32, 26, 52, 0.94)) !important;
+  background: linear-gradient(135deg, rgba(154, 34, 52, 0.92), rgba(44, 24, 26, 0.96)) !important;
   border-color: var(--gold-hi) !important;
 }
 .v10-registry-form .v4-stat-mini-cell,
 .v10-registry-form .v4-module-card,
 .v10-registry-form .v4-input {
-  background: rgba(12, 20, 38, 0.72) !important;
-  border-color: rgba(214, 196, 150, 0.32) !important;
-}
-.editorial-drawer .paperdoll-bust-frame {
-  background: radial-gradient(circle at 50% 36%, rgba(82, 128, 208, 0.28), rgba(13, 21, 38, 0.92)) !important;
+  background: rgba(17, 15, 13, 0.82) !important;
+  border-color: rgba(214, 184, 124, 0.34) !important;
+  border-radius: 3px !important;
 }
 .paperdoll-hero-img {
   object-fit: contain !important;
@@ -8489,7 +9118,7 @@ body {
 }
 .v8-medallion-inner-mask,
 .v17-medallion-mask {
-  background: radial-gradient(circle at 50% 34%, #2d4675 0%, #121e38 78%) !important;
+  background: radial-gradient(circle at 50% 34%, #362e26 0%, #151210 78%) !important;
 }
 .v8-medallion-bust,
 .v17-medallion-img {
@@ -8501,7 +9130,9 @@ body {
   transform-origin: center 14% !important;
 }
 
-/* 17.2 V17 战斗舞台：零外框、零方块选项、纯星辉曜蓝鎏金圆章技策 */
+/* ============================================================================
+ * 17.4 战斗舞台：精锻乌铁黑曜石 × 雕金浮雕铭牌 × 绯红火漆（零冷蓝）
+ * ============================================================================ */
 .v17-combat-shell {
   position: relative;
   z-index: 16;
@@ -8535,11 +9166,11 @@ body {
   gap: 8px;
   padding: 4px 16px 4px 5px;
   border-radius: 999px;
-  background: linear-gradient(90deg, rgba(16, 26, 48, 0.88) 0%, rgba(24, 39, 70, 0.72) 100%);
+  background: linear-gradient(90deg, rgba(20, 17, 15, 0.92) 0%, rgba(32, 27, 23, 0.80) 100%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  border: 1.5px solid rgba(230, 210, 158, 0.56);
-  box-shadow: 0 8px 22px rgba(6, 12, 26, 0.48);
+  border: 1.5px solid rgba(226, 198, 138, 0.62);
+  box-shadow: 0 8px 22px rgba(6, 5, 4, 0.56);
 }
 .v17-turn-orb {
   display: inline-flex;
@@ -8547,7 +9178,7 @@ body {
   gap: 4px;
   padding: 3px 11px;
   border-radius: 999px;
-  background: linear-gradient(180deg, #c63852, #78192e);
+  background: linear-gradient(180deg, #b83248, #6e1526);
   border: 1px solid #f6e2ac;
   color: #fffaf0;
 }
@@ -8577,13 +9208,13 @@ body {
   font-size: 0.74rem;
 }
 .v17-order-pill.hero {
-  background: rgba(96, 178, 255, 0.20);
-  border: 1px solid rgba(154, 210, 255, 0.52);
-  color: #f2f8ff;
+  background: rgba(226, 192, 120, 0.20);
+  border: 1px solid rgba(240, 212, 146, 0.56);
+  color: #fff6e0;
 }
 .v17-order-pill.enemy {
-  background: rgba(214, 62, 86, 0.26);
-  border: 1px solid rgba(246, 124, 144, 0.52);
+  background: rgba(186, 44, 66, 0.28);
+  border: 1px solid rgba(242, 118, 136, 0.54);
   color: #ffe2e8;
 }
 .v17-order-pill small {
@@ -8594,10 +9225,10 @@ body {
   max-width: 440px;
   padding: 4px 14px;
   border-radius: 999px;
-  background: rgba(14, 23, 42, 0.76);
-  border: 1px solid rgba(226, 206, 158, 0.40);
+  background: rgba(20, 17, 15, 0.84);
+  border: 1px solid rgba(226, 198, 138, 0.44);
   font-size: 0.76rem;
-  color: #eef5ff;
+  color: #faf3e4;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
   animation: v10ToastSlideIn 0.22s var(--ease-out);
 }
@@ -8627,16 +9258,16 @@ body {
   clip-path: polygon(10px 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 10px 100%, 0 50%);
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  filter: drop-shadow(0 10px 22px rgba(6, 10, 22, 0.55));
+  filter: drop-shadow(0 10px 22px rgba(6, 5, 4, 0.64));
 }
 .v17-intent-blade.danger {
-  background: linear-gradient(90deg, rgba(142, 28, 52, 0.90) 0%, rgba(28, 22, 46, 0.86) 100%);
-  border-top: 1.5px solid rgba(255, 166, 182, 0.72);
-  border-bottom: 1.5px solid rgba(255, 166, 182, 0.44);
+  background: linear-gradient(90deg, rgba(138, 26, 46, 0.92) 0%, rgba(28, 20, 18, 0.90) 100%);
+  border-top: 1.5px solid rgba(255, 172, 186, 0.74);
+  border-bottom: 1.5px solid rgba(255, 172, 186, 0.44);
   color: #fff6f8;
 }
 .v17-intent-blade.calm {
-  background: linear-gradient(90deg, rgba(24, 86, 74, 0.90) 0%, rgba(16, 32, 54, 0.86) 100%);
+  background: linear-gradient(90deg, rgba(24, 86, 62, 0.92) 0%, rgba(22, 24, 20, 0.90) 100%);
   border-top: 1.5px solid rgba(132, 238, 194, 0.68);
   border-bottom: 1.5px solid rgba(132, 238, 194, 0.44);
   color: #edfff8;
@@ -8672,21 +9303,21 @@ body {
 }
 .v17-intent-copy small {
   font-size: 0.7rem;
-  color: rgba(240, 246, 255, 0.92);
+  color: rgba(252, 244, 232, 0.92);
 }
 
-/* 魔物脚下无厚重外框：纯悬浮刃形血条与护甲菱晶 */
+/* 魔物脚下无厚重外框：精锻乌铁悬浮刃形血条与护甲菱晶 */
 .v17-enemy-gauge {
   width: min(355px, 38vw);
   padding: 6px 14px 8px;
-  background: linear-gradient(90deg, rgba(13, 21, 40, 0.78) 0%, rgba(16, 26, 48, 0.68) 78%, rgba(16, 26, 48, 0.14) 100%);
-  border-top: 1.5px solid rgba(232, 212, 162, 0.56);
-  border-bottom: 1px solid rgba(182, 206, 244, 0.34);
+  background: linear-gradient(90deg, rgba(18, 15, 13, 0.86) 0%, rgba(24, 20, 17, 0.76) 78%, rgba(24, 20, 17, 0.18) 100%);
+  border-top: 1.5px solid rgba(228, 200, 140, 0.62);
+  border-bottom: 1px solid rgba(212, 180, 118, 0.34);
   clip-path: polygon(0 0, 100% 0, calc(100% - 14px) 50%, 100% 100%, 0 100%);
   display: flex;
   flex-direction: column;
   gap: 6px;
-  filter: drop-shadow(0 10px 22px rgba(5, 10, 22, 0.56));
+  filter: drop-shadow(0 10px 22px rgba(6, 5, 4, 0.64));
 }
 .v17-enemy-gauge.boss {
   width: min(395px, 42vw);
@@ -8744,7 +9375,6 @@ body {
   flex-wrap: wrap;
 }
 
-/* 左下角：无外框！悬浮圆形浮雕技策勋章群 + 放大版雕金圆形主角勋章 */
 .v17-player-stage {
   position: relative;
   z-index: 20;
@@ -8762,9 +9392,9 @@ body {
 .v17-skill-ribbon-tip {
   max-width: 520px;
   padding: 7px 22px 8px 14px;
-  background: linear-gradient(90deg, rgba(14, 24, 46, 0.84) 0%, rgba(20, 34, 62, 0.68) 76%, rgba(20, 34, 62, 0) 100%);
-  border-top: 1px solid rgba(232, 212, 162, 0.48);
-  border-bottom: 1px solid rgba(176, 206, 248, 0.28);
+  background: linear-gradient(90deg, rgba(18, 15, 13, 0.90) 0%, rgba(28, 24, 20, 0.76) 76%, rgba(28, 24, 20, 0) 100%);
+  border-top: 1px solid rgba(228, 200, 140, 0.52);
+  border-bottom: 1px solid rgba(212, 180, 118, 0.28);
   border-left: 3px solid #e8d29a;
   backdrop-filter: blur(8px);
   -webkit-backdrop-filter: blur(8px);
@@ -8789,7 +9419,7 @@ body {
   margin: 3px 0 0;
   font-size: 0.75rem;
   line-height: 1.45;
-  color: #dce7f8;
+  color: #ebe2d2;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.85);
 }
 .v17-reagent-pill {
@@ -8799,14 +9429,13 @@ body {
   gap: 5px;
   padding: 2px 9px;
   border-radius: 999px;
-  background: rgba(36, 112, 82, 0.42);
+  background: rgba(34, 98, 68, 0.46);
   border: 1px solid rgba(114, 232, 178, 0.56);
   font-size: 0.68rem;
   color: #b4f8d6;
   cursor: pointer;
 }
 
-/* 零方块！纯圆形雕花技策勋章行 + 药瓶 + 双尖棱锋施放刃键 */
 .v17-orb-deck {
   display: flex;
   align-items: center;
@@ -8827,7 +9456,7 @@ body {
   background: transparent;
   padding: 0;
   cursor: pointer;
-  color: #f4f8ff;
+  color: #faf4e8;
   transition: transform 0.2s var(--ease-out), filter 0.18s ease;
 }
 .v17-skill-orb-btn:hover {
@@ -8847,21 +9476,21 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 32% 28%, #2c487c 0%, #13203d 72%, #0c1529 100%);
-  border: 2px solid rgba(232, 212, 162, 0.72);
+  background: radial-gradient(circle at 32% 28%, #3c342c 0%, #1d1916 72%, #110f0d 100%);
+  border: 2px solid rgba(228, 200, 140, 0.78);
   box-shadow:
-    0 10px 24px rgba(5, 10, 24, 0.68),
-    inset 0 0 0 3px rgba(176, 210, 255, 0.12),
+    0 10px 24px rgba(6, 5, 4, 0.72),
+    inset 0 0 0 3px rgba(244, 224, 174, 0.12),
     inset 0 2px 6px rgba(255, 248, 224, 0.28);
-  color: #f4f8ff;
+  color: #faf4e8;
   transition: border-color 0.2s ease, box-shadow 0.2s ease, background 0.2s ease;
 }
 .v17-skill-orb-btn.selected .v17-orb-shell {
-  background: radial-gradient(circle at 32% 28%, #cc3d5a 0%, #6f1a32 72%, #3a0d1c 100%);
+  background: radial-gradient(circle at 32% 28%, #c4364e 0%, #6d1628 72%, #3a0d18 100%);
   border-color: #fff2c4;
   box-shadow:
     0 0 0 4px rgba(246, 218, 146, 0.28),
-    0 12px 28px rgba(186, 44, 74, 0.56),
+    0 12px 28px rgba(176, 38, 64, 0.56),
     inset 0 2px 8px rgba(255, 246, 214, 0.44);
   color: #fffdf6;
 }
@@ -8869,7 +9498,7 @@ body {
   width: 68px;
   height: 68px;
   font-size: 1.8rem;
-  background: radial-gradient(circle at 35% 30%, #7d6ef2, #2b2466);
+  background: radial-gradient(circle at 35% 30%, #7c6ae6, #322768);
   border-color: #e4dcff;
 }
 .v17-orb-key {
@@ -8882,7 +9511,7 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: #101b33;
+  background: #171411;
   border: 1.5px solid #ead49c;
   font-size: 0.68rem;
   font-weight: 800;
@@ -8909,15 +9538,15 @@ body {
   color: #b4ffe0;
 }
 .v17-orb-cost.spend {
-  background: #234782;
-  color: #cde6ff;
+  background: #4e428c;
+  color: #e6e0ff;
 }
 .v17-orb-name {
   font-family: var(--font-display);
   font-size: 0.78rem;
   font-weight: 700;
-  color: #f6f9ff;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 10px rgba(8, 14, 28, 0.92);
+  color: #faf4e8;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 10px rgba(10, 8, 6, 0.92);
   white-space: nowrap;
 }
 .v17-skill-orb-btn.selected .v17-orb-name {
@@ -8939,7 +9568,6 @@ body {
   height: 44px !important;
 }
 
-/* 双尖棱锋绯红鎏金施放刃键（彻底告别矩形按钮！） */
 .v17-blade-cast-btn {
   border: none;
   background: transparent;
@@ -8961,7 +9589,7 @@ body {
   align-items: center;
   gap: 9px;
   padding: 10px 24px;
-  background: linear-gradient(180deg, #ca3854 0%, #861c34 100%);
+  background: linear-gradient(180deg, #c2354e 0%, #7d192d 100%);
   border-top: 1.5px solid #ffebb4;
   border-bottom: 1.5px solid #e0be78;
   clip-path: polygon(13px 0, calc(100% - 13px) 0, 100% 50%, calc(100% - 13px) 100%, 13px 100%, 0 50%);
@@ -8982,7 +9610,7 @@ body {
 }
 
 /* ============================================================================
- * 18. V18 碧蓝幻想风雕金手绘技能铭牌（4 枚大号鎏金彩绘技能图框 + 1 行战术简报）
+ * 18. V18 雕金手绘技能铭牌（精锻乌铁黑曜底框 × 鎏金雕花 × 零蓝色）
  * ============================================================================ */
 .v18-player-stage {
   width: min(450px, 46vw);
@@ -8999,13 +9627,13 @@ body {
 .v18-gbf-brief {
   max-width: min(440px, 45vw);
   padding: 6px 22px 6px 12px;
-  background: linear-gradient(90deg, rgba(13, 22, 42, 0.90) 0%, rgba(19, 32, 60, 0.78) 82%, rgba(19, 32, 60, 0) 100%);
-  border-top: 1px solid rgba(232, 212, 162, 0.56);
-  border-bottom: 1px solid rgba(176, 206, 248, 0.30);
+  background: linear-gradient(90deg, rgba(18, 15, 13, 0.92) 0%, rgba(28, 24, 20, 0.80) 82%, rgba(28, 24, 20, 0) 100%);
+  border-top: 1px solid rgba(228, 200, 140, 0.56);
+  border-bottom: 1px solid rgba(212, 180, 118, 0.28);
   border-left: 3px solid #f0d898;
   backdrop-filter: blur(10px);
   -webkit-backdrop-filter: blur(10px);
-  box-shadow: 0 8px 20px rgba(4, 9, 20, 0.44);
+  box-shadow: 0 8px 20px rgba(6, 5, 4, 0.50);
 }
 .v18-brief-line {
   display: flex;
@@ -9026,8 +9654,8 @@ body {
   font-size: 0.65rem;
   font-weight: 800;
   letter-spacing: 0.06em;
-  border: 1px solid rgba(240, 216, 152, 0.52);
-  background: rgba(34, 52, 86, 0.76);
+  border: 1px solid rgba(236, 210, 148, 0.52);
+  background: rgba(44, 36, 28, 0.84);
   color: #f8e4ae;
   white-space: nowrap;
 }
@@ -9035,11 +9663,11 @@ body {
 .v18-brief-tag.tone-counter { background: rgba(154, 34, 58, 0.44); border-color: #f48ca0; color: #ffd4dc; }
 .v18-brief-tag.tone-enchant { background: rgba(26, 114, 78, 0.42); border-color: #7ee8b8; color: #c4ffe2; }
 .v18-brief-tag.tone-chant { background: rgba(84, 56, 164, 0.46); border-color: #c6b6ff; color: #ebe4ff; }
-.v18-brief-tag.tone-domain { background: rgba(26, 98, 128, 0.44); border-color: #84d6f8; color: #cef2ff; }
+.v18-brief-tag.tone-domain { background: rgba(112, 86, 40, 0.48); border-color: #f0cf86; color: #fff0c8; }
 
 .v18-brief-desc {
   font-size: 0.74rem;
-  color: #e4eefc;
+  color: #ece3d4;
   line-height: 1.4;
   text-shadow: 0 1px 4px rgba(0, 0, 0, 0.92);
 }
@@ -9073,7 +9701,7 @@ body {
   border: none;
   background: transparent;
   cursor: pointer;
-  color: #f6f9ff;
+  color: #faf4e8;
   transition: transform 0.2s var(--ease-out), filter 0.18s ease;
 }
 .v18-gbf-plate:hover {
@@ -9087,28 +9715,27 @@ body {
   filter: grayscale(0.35);
 }
 
-/* 大号鎏金雕花彩绘技能图框（碧蓝幻想工艺感） */
 .v18-plate-frame {
   position: relative;
   width: 78px;
   height: 78px;
-  border-radius: 10px;
+  border-radius: 6px;
   overflow: visible;
   display: flex;
   align-items: center;
   justify-content: center;
-  background: radial-gradient(circle at 50% 40%, #1d2f52 0%, #0b1326 100%);
+  background: radial-gradient(circle at 50% 40%, #2c251f 0%, #12100e 100%);
   border: 2px solid #cfa962;
   box-shadow:
-    0 10px 24px rgba(4, 8, 18, 0.74),
-    0 0 0 1px rgba(10, 16, 30, 0.92),
-    inset 0 0 14px rgba(8, 14, 28, 0.72);
+    0 10px 24px rgba(6, 5, 4, 0.76),
+    0 0 0 1px rgba(14, 12, 10, 0.92),
+    inset 0 0 14px rgba(10, 8, 6, 0.72);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .v18-gbf-plate:hover .v18-plate-frame {
   border-color: #f6df9e;
   box-shadow:
-    0 12px 26px rgba(4, 8, 18, 0.80),
+    0 12px 26px rgba(6, 5, 4, 0.82),
     0 0 16px rgba(232, 204, 134, 0.34);
 }
 .v18-gbf-plate.selected .v18-plate-frame {
@@ -9122,14 +9749,14 @@ body {
 .v18-plate-art {
   width: 100%;
   height: 100%;
-  border-radius: 8px;
+  border-radius: 4px;
   object-fit: cover;
   display: block;
 }
 .v18-plate-fallback {
   width: 100%;
   height: 100%;
-  border-radius: 8px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9137,17 +9764,15 @@ body {
   font-size: 1.5rem;
 }
 
-/* 内嵌雕金细线高光框与底部微暗过渡 */
 .v18-plate-inner-rim {
   position: absolute;
   inset: 2px;
-  border-radius: 7px;
+  border-radius: 4px;
   border: 1px solid rgba(255, 242, 200, 0.26);
-  background: linear-gradient(180deg, rgba(255, 246, 218, 0.10) 0%, transparent 32%, rgba(8, 12, 24, 0.42) 100%);
+  background: linear-gradient(180deg, rgba(255, 246, 218, 0.10) 0%, transparent 32%, rgba(10, 8, 6, 0.42) 100%);
   pointer-events: none;
 }
 
-/* 顶部机制色带 */
 .v18-plate-accent {
   position: absolute;
   top: -1px;
@@ -9162,9 +9787,8 @@ body {
 .v18-gbf-plate.tone-counter .v18-plate-accent { background: linear-gradient(90deg, transparent, #ff7690, transparent); }
 .v18-gbf-plate.tone-enchant .v18-plate-accent { background: linear-gradient(90deg, transparent, #64f0b0, transparent); }
 .v18-gbf-plate.tone-chant .v18-plate-accent { background: linear-gradient(90deg, transparent, #b89eff, transparent); }
-.v18-gbf-plate.tone-domain .v18-plate-accent { background: linear-gradient(90deg, transparent, #6cd8ff, transparent); }
+.v18-gbf-plate.tone-domain .v18-plate-accent { background: linear-gradient(90deg, transparent, #f0cf86, transparent); }
 
-/* 左上快捷键金徽 */
 .v18-plate-key {
   position: absolute;
   top: -6px;
@@ -9172,11 +9796,11 @@ body {
   z-index: 4;
   width: 21px;
   height: 21px;
-  border-radius: 5px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: linear-gradient(180deg, #1d2d4e, #0e182d);
+  background: linear-gradient(180deg, #2d2620, #14110e);
   border: 1.5px solid #e6cb88;
   font-size: 0.68rem;
   font-weight: 800;
@@ -9189,7 +9813,6 @@ body {
   color: #24120c;
 }
 
-/* 左下极简机制微标 */
 .v18-plate-tag {
   position: absolute;
   left: 4px;
@@ -9197,7 +9820,7 @@ body {
   z-index: 4;
   padding: 1px 5px;
   border-radius: 3px;
-  background: rgba(10, 17, 32, 0.86);
+  background: rgba(16, 14, 12, 0.88);
   border: 1px solid rgba(236, 212, 152, 0.52);
   font-size: 0.58rem;
   font-weight: 700;
@@ -9205,7 +9828,6 @@ body {
   line-height: 1.25;
 }
 
-/* 右下星素宝石消耗徽 */
 .v18-plate-cost {
   position: absolute;
   right: -5px;
@@ -9223,24 +9845,23 @@ body {
   color: #c4ffe6;
 }
 .v18-plate-cost.spend {
-  background: linear-gradient(180deg, #2d62b2, #183568);
-  color: #d6ecff;
+  background: linear-gradient(180deg, #6250a6, #3b2d70);
+  color: #ede6ff;
 }
 
-/* 图框下方精炼鎏金技能铭牌 */
 .v18-plate-nameplate {
   min-width: 78px;
   padding: 2px 7px;
-  border-radius: 4px;
-  background: linear-gradient(180deg, rgba(16, 26, 48, 0.90), rgba(10, 17, 32, 0.94));
-  border: 1px solid rgba(226, 204, 152, 0.42);
+  border-radius: 3px;
+  background: linear-gradient(180deg, rgba(24, 20, 17, 0.92), rgba(14, 12, 10, 0.96));
+  border: 1px solid rgba(226, 198, 138, 0.44);
   font-family: var(--font-display);
   font-size: 0.75rem;
   font-weight: 700;
-  color: #f4f8ff;
+  color: #faf4e8;
   text-align: center;
   white-space: nowrap;
-  box-shadow: 0 4px 12px rgba(4, 8, 18, 0.62);
+  box-shadow: 0 4px 12px rgba(6, 5, 4, 0.66);
 }
 .v18-gbf-plate.selected .v18-plate-nameplate {
   background: linear-gradient(180deg, rgba(164, 38, 60, 0.92), rgba(92, 18, 34, 0.96));
@@ -9255,7 +9876,6 @@ body {
   flex-shrink: 0;
 }
 
-/* 同材质鎏金雕花药水槽 */
 .v18-gbf-potions {
   display: inline-flex;
   align-items: center;
@@ -9267,10 +9887,10 @@ body {
   width: 50px;
   height: 50px;
   padding: 4px;
-  border-radius: 9px;
-  background: radial-gradient(circle at 40% 30%, rgba(28, 45, 78, 0.92), rgba(12, 20, 38, 0.96));
+  border-radius: 6px;
+  background: radial-gradient(circle at 40% 30%, rgba(40, 34, 28, 0.94), rgba(16, 14, 12, 0.96));
   border: 1.5px solid #d6b672;
-  box-shadow: 0 8px 18px rgba(4, 8, 18, 0.64), inset 0 1px 0 rgba(255, 246, 216, 0.24);
+  box-shadow: 0 8px 18px rgba(6, 5, 4, 0.68), inset 0 1px 0 rgba(255, 246, 216, 0.24);
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -9297,7 +9917,7 @@ body {
   min-width: 18px;
   height: 18px;
   border-radius: 999px;
-  background: #101b33;
+  background: #171411;
   border: 1.2px solid #ecd49a;
   font-size: 0.64rem;
   line-height: 16px;
@@ -9310,13 +9930,13 @@ body {
 }
 
 /* ============================================================================
- * 19. M6 制作人验收调试抽屉（星夜曜蓝金高对比风格，补齐原 game.css 样式）
+ * 19. 制作人验收调试抽屉（精锻乌铁黑曜金风格，彻底移除冷蓝）
  * ============================================================================ */
 .debug-drawer-backdrop {
   position: fixed;
   inset: 0;
   z-index: 95;
-  background: rgba(5, 10, 22, 0.68);
+  background: rgba(8, 6, 5, 0.72);
   backdrop-filter: blur(6px);
   -webkit-backdrop-filter: blur(6px);
   display: flex;
@@ -9330,10 +9950,10 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
-  background: linear-gradient(180deg, rgba(16, 26, 46, 0.96) 0%, rgba(10, 17, 32, 0.98) 100%);
-  border-left: 1.5px solid rgba(226, 206, 158, 0.50);
-  box-shadow: -18px 0 48px rgba(4, 8, 18, 0.78);
-  color: #f3f7ff;
+  background: linear-gradient(180deg, rgba(22, 19, 17, 0.97) 0%, rgba(14, 12, 10, 0.99) 100%);
+  border-left: 1.5px solid rgba(226, 198, 138, 0.56);
+  box-shadow: -18px 0 48px rgba(4, 3, 2, 0.80);
+  color: #faf4e8;
 }
 .debug-drawer-head {
   display: flex;
@@ -9341,7 +9961,7 @@ body {
   justify-content: space-between;
   gap: 12px;
   padding-bottom: 10px;
-  border-bottom: 1px solid rgba(226, 206, 158, 0.28);
+  border-bottom: 1px solid rgba(226, 198, 138, 0.30);
 }
 .debug-drawer-title {
   font-family: var(--font-display);
@@ -9350,17 +9970,17 @@ body {
   color: #fffaf0;
 }
 .debug-drawer .muted {
-  color: #c2d0e6;
+  color: #cbbba2;
 }
 .debug-drawer .notice-close {
   width: 30px;
   height: 30px;
-  border-radius: 6px;
+  border-radius: 4px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: rgba(24, 38, 66, 0.85);
-  border: 1px solid rgba(226, 206, 158, 0.42);
+  background: rgba(34, 29, 24, 0.90);
+  border: 1px solid rgba(226, 198, 138, 0.44);
   color: #fff6e2;
   cursor: pointer;
 }
@@ -9369,9 +9989,9 @@ body {
   flex-direction: column;
   gap: 8px;
   padding: 12px 14px;
-  border-radius: 8px;
-  background: rgba(12, 20, 38, 0.76);
-  border: 1px solid rgba(214, 196, 150, 0.26);
+  border-radius: 4px;
+  background: rgba(16, 14, 12, 0.82);
+  border: 1px solid rgba(214, 184, 124, 0.28);
 }
 .debug-section-title {
   font-size: 0.84rem;
@@ -9386,10 +10006,10 @@ body {
 }
 .debug-drawer .mini-btn {
   padding: 7px 10px;
-  border-radius: 6px;
-  border: 1px solid rgba(214, 196, 150, 0.36);
-  background: rgba(24, 38, 66, 0.90);
-  color: #f4f8ff;
+  border-radius: 4px;
+  border: 1px solid rgba(214, 184, 124, 0.38);
+  background: rgba(32, 27, 23, 0.92);
+  color: #faf4e8;
   font-size: 0.74rem;
   font-weight: 700;
   text-align: left;
@@ -9398,19 +10018,19 @@ body {
 }
 .debug-drawer .mini-btn:hover:not(:disabled) {
   border-color: #ffe8ad;
-  background: rgba(36, 56, 94, 0.95);
+  background: rgba(48, 40, 32, 0.96);
 }
 .debug-drawer .mini-btn:disabled {
   opacity: 0.42;
   cursor: not-allowed;
 }
 .debug-drawer .mini-btn.primary {
-  background: linear-gradient(180deg, rgba(168, 38, 62, 0.92), rgba(108, 22, 40, 0.96));
+  background: linear-gradient(180deg, rgba(162, 36, 56, 0.94), rgba(102, 20, 36, 0.96));
   border-color: #f6df9e;
   color: #fffaf0;
 }
 .debug-drawer .mini-btn.danger {
-  background: rgba(120, 26, 44, 0.72);
+  background: rgba(120, 26, 44, 0.74);
   border-color: rgba(244, 128, 148, 0.56);
   color: #ffe0e6;
 }
@@ -9426,9 +10046,9 @@ body {
 }
 .debug-eco-card {
   padding: 10px 12px;
-  border-radius: 6px;
-  background: rgba(18, 29, 52, 0.84);
-  border: 1px solid rgba(214, 196, 150, 0.24);
+  border-radius: 4px;
+  background: rgba(24, 20, 17, 0.88);
+  border: 1px solid rgba(214, 184, 124, 0.26);
   display: flex;
   flex-direction: column;
   gap: 7px;
@@ -9461,13 +10081,13 @@ body {
 .debug-niche-row .bar-label {
   display: flex;
   justify-content: space-between;
-  color: #d6e2f4;
+  color: #e6dac8;
   margin-bottom: 2px;
 }
 .debug-niche-row .bar-track {
   width: 100%;
   border-radius: 999px;
-  background: rgba(8, 14, 28, 0.88);
+  background: rgba(12, 10, 8, 0.90);
   overflow: hidden;
 }
 .debug-bar-fill { height: 100%; border-radius: 999px; }
@@ -9477,7 +10097,7 @@ body {
 .debug-bar-fill.lord { background: #e8566e; }
 .debug-event-slot {
   font-size: 0.74rem;
-  color: #dce8fa;
+  color: #eae0cf;
   display: flex;
   flex-direction: column;
   gap: 2px;

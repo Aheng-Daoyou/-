@@ -16,6 +16,7 @@ import questsRaw from '../../data/progression/quests.json';
 import npcsRaw from '../../data/narrative/npcs.json';
 import storyChaptersRaw from '../../data/narrative/story_chapters.json';
 import wildEventsRaw from '../../data/narrative/wild_events.json';
+import worldCodexRaw from '../../data/narrative/world_codex.json';
 import fallbackTemplatesRaw from '../../data/templates/fallback_templates.json';
 import type {
   CharacterClassData,
@@ -43,6 +44,7 @@ import type {
   SkillData,
   StoryChapterData,
   WildEventData,
+  WorldCodexVolumeData,
 } from './types.ts';
 
 export const CURRENT_SCHEMA_VERSION = 4;
@@ -63,6 +65,8 @@ export const QUESTS_DATA: readonly QuestData[] = questsRaw as QuestData[];
 export const NPCS_DATA: readonly NpcProfileData[] = npcsRaw as NpcProfileData[];
 export const STORY_CHAPTERS_DATA: readonly StoryChapterData[] = storyChaptersRaw as StoryChapterData[];
 export const WILD_EVENTS_DATA: readonly WildEventData[] = wildEventsRaw as WildEventData[];
+export const WORLD_CODEX_DATA: readonly WorldCodexVolumeData[] =
+  worldCodexRaw as WorldCodexVolumeData[];
 export const COMPANIONS_DATA: readonly CompanionData[] = companionsRaw as CompanionData[];
 export const REVERSE_INDEX_DATA: ReverseIndexData = reverseIndexRaw as unknown as ReverseIndexData;
 export const FALLBACK_TEMPLATES_DATA: FallbackTemplatesData =
