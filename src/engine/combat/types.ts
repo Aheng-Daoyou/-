@@ -37,6 +37,13 @@ export interface ActiveDomain {
   readonly effect: SkillDomainEffect;
 }
 
+export interface ActiveConstruct {
+  readonly skillId: string;
+  readonly skillName: string;
+  readonly remainingTurns: number;
+  readonly damageMultiplier: number;
+}
+
 export interface ActiveDot {
   readonly sourceSkillId: string;
   readonly sourceName: string;
@@ -127,6 +134,7 @@ export interface CombatState {
   readonly player: PlayerCombatState;
   readonly enemy: EnemyCombatState;
   readonly activeDomain: ActiveDomain | null;
+  readonly activeConstruct?: ActiveConstruct | null;
   readonly nextEnemyIntent: EnemyIntentPreview | null;
   readonly triggeredBreakKill: boolean;
   readonly totalBreaksTriggered: number;

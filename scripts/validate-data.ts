@@ -689,15 +689,15 @@ export function validateDataBundle(
     }
     if (cls.tier === 1) {
       const levels = cls.levelGrowth.map((g) => g.level);
-      const expected = [1, 2, 3, 4, 5, 6];
-      const hasAllSix = expected.every((lv) => levels.includes(lv));
-      if (!hasAllSix) {
+      const expected = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
+      const hasAllTen = expected.every((lv) => levels.includes(lv));
+      if (!hasAllTen) {
         issues.push({
           category: 'BALANCE_PATCH',
           file: `data/${DATA_FILE_MAP.classes}`,
           entityId: cls.id,
           line: findLineNumber(rawTexts.classes, cls.id),
-          message: `基础职业「${cls.name}」(${cls.id}) 缺少完整的 Lv.1 ~ Lv.6 属性成长表`,
+          message: `基础职业「${cls.name}」(${cls.id}) 缺少完整的 Lv.1 ~ Lv.10 属性成长表`,
         });
       }
     }

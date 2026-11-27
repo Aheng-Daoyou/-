@@ -29,6 +29,7 @@ import {
 import type {
   ActionValidationResult,
   ActiveChant,
+  ActiveConstruct,
   ActiveCounterStance,
   ActiveDomain,
   ActiveDot,
@@ -206,7 +207,9 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     corrodedTurns: 0,
     corrodedJustApplied: false,
     acidResistCharges: computed.affixIds.includes('affix_acid_resist_once') ? 1 : 0,
-    openingCritAvailable: computed.affixIds.includes('affix_opening_crit'),
+    openingCritAvailable:
+      computed.affixIds.includes('affix_opening_crit') ||
+      computed.affixIds.includes('affix_starfall_pierce'),
     rescueCostDiscountRatio: config.rescueCostDiscountRatio ?? 0,
   };
 
@@ -252,6 +255,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     player,
     enemy,
     activeDomain: null,
+    activeConstruct: null,
     nextEnemyIntent,
     triggeredBreakKill: false,
     totalBreaksTriggered: 0,
@@ -348,6 +352,9 @@ export function resolveCombatTurn(
   const player = clonePlayer(state.player);
   const enemy = cloneEnemy(state.enemy);
   let activeDomain: ActiveDomain | null = state.activeDomain ? { ...state.activeDomain } : null;
+  let activeConstruct: ActiveConstruct | null = state.activeConstruct
+    ? { ...state.activeConstruct }
+    : null;
   let status = state.status;
   let triggeredBreakKill = state.triggeredBreakKill;
   let totalBreaksTriggered = state.totalBreaksTriggered;
@@ -572,9 +579,23 @@ export function resolveCombatTurn(
     if (
       !isCounter &&
       skill.tags.includes('ARMOR_BREAK') &&
-      hasAffix(player, 'affix_extra_armor_break')
+      (hasAffix(player, 'affix_extra_armor_break') || hasAffix(player, 'affix_starsteel_bastion'))
     ) {
       armorBreakAmount += 1;
+    }
+    if (
+      !isCounter &&
+      skill.tags.includes('ARMOR_BREAK') &&
+      hasAffix(player, 'affix_starsteel_bastion') &&
+      (options.hitIndex ?? 0) === 0
+    ) {
+      player.shield += 10;
+      pushEvent({
+        type: 'SHIELD_GAINED',
+        actor: 'PLAYER',
+        message: `🛡️ 「星钢破阵大剑」共鸣，凝聚 10 点铁壁护盾（当前护盾 ${player.shield}）。`,
+        payload: { amount: 10, shieldAfter: player.shield, source: 'affix_starsteel_bastion' },
+      });
     }
     if (isBasic && player.enchant?.effect.basicAttackArmorBreak) {
       armorBreakAmount += player.enchant.effect.basicAttackArmorBreak;
@@ -602,7 +623,10 @@ export function resolveCombatTurn(
         const magicDefFactor = skill.ignoresPhysicalArmor ? 0.25 : 0.35;
         defReduction = enemy.def * magicDefFactor;
       } else {
-        const effectiveEnemyDef = enemy.def * (1 - (skill.ignoreDefRatio ?? 0));
+        const extraIgnore =
+          skill.tags.includes('ARMOR_BREAK') && hasAffix(player, 'affix_starfall_pierce') ? 0.25 : 0;
+        const effectiveIgnore = Math.min(1, (skill.ignoreDefRatio ?? 0) + extraIgnore);
+        const effectiveEnemyDef = enemy.def * (1 - effectiveIgnore);
         defReduction = effectiveEnemyDef * 0.5;
       }
 
@@ -618,18 +642,25 @@ export function resolveCombatTurn(
       }
 
       // 目标处于破防状态：受 combat_rules.json brokenBonusDamageRatio (+35%) 易伤
+      const hasPredatorMark = player.passives.some((p) => p.id === 'passive_predator_mark');
       if (wasAlreadyBroken) {
         base *= 1 + rules.armorBreak.brokenBonusDamageRatio;
         if (skill.brokenTargetBonusRatio) {
           base *= 1 + skill.brokenTargetBonusRatio;
         }
+        if (hasPredatorMark) {
+          base *= 1.2;
+        }
       }
 
-      // 暴击判定（豺筋短弓首击 +25% 暴击率）
+      // 暴击判定（豺筋短弓/星陨反曲弓首击 +25% 暴击率；星影追猎者对破防目标 +25% 暴击率）
       let critChance = BASE_CRIT_CHANCE;
       if (player.openingCritAvailable && turn === 1) {
         critChance += OPENING_CRIT_BONUS;
         player.openingCritAvailable = false;
+      }
+      if (wasAlreadyBroken && hasPredatorMark) {
+        critChance += 0.25;
       }
       const [critHit, rngAfterCrit] = rollChance(currentRng, critChance);
       currentRng = rngAfterCrit;
@@ -851,16 +882,19 @@ export function resolveCombatTurn(
         },
       });
 
-      if (hasAffix(player, 'affix_chant_shield')) {
-        player.shield += CHANT_SHIELD_AFFIX_VALUE;
+      if (hasAffix(player, 'affix_chant_shield') || hasAffix(player, 'affix_conduit_overcharge')) {
+        const shieldAmt = hasAffix(player, 'affix_conduit_overcharge') ? 20 : CHANT_SHIELD_AFFIX_VALUE;
+        player.shield += shieldAmt;
         pushEvent({
           type: 'SHIELD_GAINED',
           actor: 'PLAYER',
-          message: `「星苔橡木杖」触发共鸣，咏唱时获得 ${CHANT_SHIELD_AFFIX_VALUE} 点临时护盾（当前护盾 ${player.shield}）。`,
+          message: `法杖共鸣触发，咏唱时获得 ${shieldAmt} 点临时护盾（当前护盾 ${player.shield}）。`,
           payload: {
-            amount: CHANT_SHIELD_AFFIX_VALUE,
+            amount: shieldAmt,
             shieldAfter: player.shield,
-            source: 'affix_chant_shield',
+            source: hasAffix(player, 'affix_conduit_overcharge')
+              ? 'affix_conduit_overcharge'
+              : 'affix_chant_shield',
           },
         });
       }
@@ -970,6 +1004,35 @@ export function resolveCombatTurn(
           },
         });
       }
+      return;
+    }
+
+    // 4b. [构装] 技能：部署持续炮台，每回合结束时自动轰击目标
+    if (skill.tags.includes('CONSTRUCT')) {
+      const duration = skill.constructDurationTurns ?? 3;
+      const mult = skill.constructDamageMultiplier ?? 0.75;
+      const deployShield = skill.constructDeployShield ?? 0;
+      activeConstruct = {
+        skillId: skill.id,
+        skillName: skill.name,
+        remainingTurns: duration,
+        damageMultiplier: mult,
+      };
+      if (deployShield > 0) {
+        player.shield += deployShield;
+        pushEvent({
+          type: 'SHIELD_GAINED',
+          actor: 'PLAYER',
+          message: `🛡️ 部署「${skill.name}」同时展开 ${deployShield} 点星素护盾（当前护盾 ${player.shield}）。`,
+          payload: { amount: deployShield, shieldAfter: player.shield, source: skill.id },
+        });
+      }
+      pushEvent({
+        type: 'CONSTRUCT_DEPLOYED',
+        actor: 'PLAYER',
+        message: `⚙️ 「${skill.name}」已架设就绪，将在未来 ${duration} 个回合自动开火追击！`,
+        payload: { skillId: skill.id, duration, damageMultiplier: mult },
+      });
       return;
     }
 
@@ -1337,6 +1400,56 @@ export function resolveCombatTurn(
 
   // === 回合末 & 下一回合初状态结算（仅在战斗持续时） ===
   let nextTurn = turn;
+  if (status === 'ONGOING' && activeConstruct && activeConstruct.remainingTurns > 0) {
+    const constructPassive = player.passives.find((p) => p.trigger === 'ON_CONSTRUCT_ACTIVE');
+    const conduitMult = hasAffix(player, 'affix_conduit_overcharge') ? 1.25 : 1.0;
+    const passiveMult = constructPassive ? 1.25 : 1.0;
+    let barrageBase = Math.max(
+      1,
+      player.matk * activeConstruct.damageMultiplier * conduitMult * passiveMult - enemy.def * 0.25,
+    );
+    if (enemy.brokenTurns > 0) {
+      barrageBase *= 1 + rules.armorBreak.brokenBonusDamageRatio;
+    }
+    const constructDmg = Math.max(1, Math.round(barrageBase));
+    enemy.hp = Math.max(0, enemy.hp - constructDmg);
+
+    pushEvent({
+      type: 'CONSTRUCT_FIRED',
+      actor: 'PLAYER',
+      message: `⚙️ 「${activeConstruct.skillName}」自动锁定 ${enemy.name} 齐射，造成 ${constructDmg} 点星素炮火伤害！`,
+      payload: {
+        skillId: activeConstruct.skillId,
+        damage: constructDmg,
+        enemyHpAfter: enemy.hp,
+      },
+    });
+
+    let brokeByConstruct = false;
+    if (constructPassive?.armorBreakBonus) {
+      brokeByConstruct = applyArmorBreakToEnemy(
+        constructPassive.armorBreakBonus,
+        constructPassive.name,
+      );
+    }
+
+    checkEnemyDefeated(brokeByConstruct);
+    const nextConstructTurns = activeConstruct.remainingTurns - 1;
+    if (status === 'ONGOING') {
+      if (nextConstructTurns <= 0) {
+        pushEvent({
+          type: 'CONSTRUCT_EXPIRED',
+          actor: 'PLAYER',
+          message: `⚙️ 「${activeConstruct.skillName}」能量耗尽，自动收起。`,
+          payload: { skillId: activeConstruct.skillId },
+        });
+        activeConstruct = null;
+      } else {
+        activeConstruct = { ...activeConstruct, remainingTurns: nextConstructTurns };
+      }
+    }
+  }
+
   if (status === 'ONGOING') {
     // 1. 敌方腐蚀 DoT 结算
     if (enemy.dot && enemy.dot.remainingTurns > 0) {
@@ -1460,6 +1573,7 @@ export function resolveCombatTurn(
     player,
     enemy,
     activeDomain,
+    activeConstruct,
     nextEnemyIntent,
     triggeredBreakKill,
     totalBreaksTriggered,

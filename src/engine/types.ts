@@ -130,6 +130,9 @@ export interface SkillData {
   readonly enchantEffect?: SkillEnchantEffect;
   readonly domainDurationTurns?: number;
   readonly domainEffect?: SkillDomainEffect;
+  readonly constructDurationTurns?: number;
+  readonly constructDamageMultiplier?: number;
+  readonly constructDeployShield?: number;
   readonly consumesShieldAsTrueDamage?: boolean;
   readonly description: string;
 }
@@ -763,6 +766,9 @@ export type FactEventType =
   | 'DOMAIN_REPLACED'
   | 'DOMAIN_TICK'
   | 'DOMAIN_EXPIRED'
+  | 'CONSTRUCT_DEPLOYED'
+  | 'CONSTRUCT_FIRED'
+  | 'CONSTRUCT_EXPIRED'
   | 'SHIELD_GAINED'
   | 'ETHER_CHANGED'
   | 'HEAL_APPLIED'

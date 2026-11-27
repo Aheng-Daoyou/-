@@ -110,6 +110,7 @@ export function ClassEmblemIcon({
 }) {
   switch (classId) {
     case 'class_ranger':
+    case 'class_star_stalker':
       return (
         <svg
           viewBox="0 0 16 16"
@@ -135,6 +136,7 @@ export function ClassEmblemIcon({
         </svg>
       );
     case 'class_arcanist':
+    case 'class_leyline_artificer':
       return (
         <svg
           viewBox="0 0 16 16"

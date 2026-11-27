@@ -357,6 +357,11 @@ export default function CombatModule() {
                   [领域 · {combat.activeDomain.skillName}] 余{combat.activeDomain.remainingTurns}
                 </span>
               )}
+              {combat.activeConstruct && (
+                <span className="v8-wax-chip ether" style={{ padding: '2px 9px', fontSize: '0.68rem' }}>
+                  [构装 · {combat.activeConstruct.skillName}] 余{combat.activeConstruct.remainingTurns}
+                </span>
+              )}
             </div>
           </div>
 

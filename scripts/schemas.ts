@@ -180,6 +180,9 @@ export const SkillSchema = z.object({
       turnStartShieldGain: z.number().int().positive().optional(),
     })
     .optional(),
+  constructDurationTurns: z.number().int().positive().optional(),
+  constructDamageMultiplier: z.number().positive().optional(),
+  constructDeployShield: z.number().int().min(0).optional(),
   consumesShieldAsTrueDamage: z.boolean().optional(),
   description: z.string().min(1),
 });

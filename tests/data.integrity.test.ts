@@ -34,11 +34,11 @@ describe('M1 数据真源完整性与护栏校验', () => {
       nodes: 7,
       edges: 6,
       monsters: 7,
-      skills: 13,
-      classes: 4,
+      skills: 15,
+      classes: 6,
       materials: 14,
       consumables: 2,
-      recipes: 9,
+      recipes: 12,
       factions: 6,
       quests: 5,
       npcs: 6,
@@ -51,11 +51,11 @@ describe('M1 数据真源完整性与护栏校验', () => {
     expect(result.ok).toBe(true);
     const bundle = result.bundle!;
 
-    // 1. 三个基础职业均有完整的 Lv.1 ~ Lv.6 属性成长表
+    // 1. 三个基础职业均有完整的 Lv.1 ~ Lv.10 属性成长表
     const tier1Classes = bundle.classes.filter((c) => c.tier === 1);
     expect(tier1Classes).toHaveLength(3);
     for (const cls of tier1Classes) {
-      expect(cls.levelGrowth.map((g) => g.level)).toEqual([1, 2, 3, 4, 5, 6]);
+      expect(cls.levelGrowth.map((g) => g.level)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9, 10]);
     }
 
     // 2. 星素学徒「地脉聚能」破甲层数调整为 2

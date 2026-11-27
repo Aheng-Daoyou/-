@@ -5,7 +5,7 @@
   "counts": {
     "materials": 14,
     "consumables": 2,
-    "recipes": 9,
+    "recipes": 12,
     "monsters": 7
   },
   "materials": {
@@ -494,6 +494,20 @@
             "category": "EQUIPMENT",
             "outputName": "铁熊重甲",
             "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_starfall_recurve",
+            "recipeName": "锻造：星陨反曲弓",
+            "category": "EQUIPMENT",
+            "outputName": "星陨反曲弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_vanguard_starsteel_greatsword",
+            "recipeName": "锻造：星钢破阵大剑",
+            "category": "EQUIPMENT",
+            "outputName": "星钢破阵大剑",
+            "qtyRequired": 3
           }
         ],
         "quests": [],
@@ -544,6 +558,13 @@
             "recipeName": "锻造：豺筋短弓",
             "category": "EQUIPMENT",
             "outputName": "豺筋短弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_starfall_recurve",
+            "recipeName": "锻造：星陨反曲弓",
+            "category": "EQUIPMENT",
+            "outputName": "星陨反曲弓",
             "qtyRequired": 2
           }
         ],
@@ -636,6 +657,13 @@
             "category": "CONSUMABLE",
             "outputName": "星苔微光瓶",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_leyline_conduit_staff",
+            "recipeName": "锻造：地脉导能法杖",
+            "category": "EQUIPMENT",
+            "outputName": "地脉导能法杖",
+            "qtyRequired": 3
           }
         ],
         "quests": [],
@@ -695,6 +723,13 @@
             "category": "EQUIPMENT",
             "outputName": "铁熊重甲",
             "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_vanguard_starsteel_greatsword",
+            "recipeName": "锻造：星钢破阵大剑",
+            "category": "EQUIPMENT",
+            "outputName": "星钢破阵大剑",
+            "qtyRequired": 2
           }
         ],
         "quests": [],
@@ -752,10 +787,30 @@
             "category": "EQUIPMENT",
             "outputName": "棘角共鸣护符",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_starfall_recurve",
+            "recipeName": "锻造：星陨反曲弓",
+            "category": "EQUIPMENT",
+            "outputName": "星陨反曲弓",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_leyline_conduit_staff",
+            "recipeName": "锻造：地脉导能法杖",
+            "category": "EQUIPMENT",
+            "outputName": "地脉导能法杖",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
-        "promotions": [],
+        "promotions": [
+          {
+            "classId": "class_star_stalker",
+            "className": "星影追猎者",
+            "qtyRequired": 1
+          }
+        ],
         "skills": [],
         "tags": []
       }
@@ -852,10 +907,37 @@
             "category": "EQUIPMENT",
             "outputName": "棘角共鸣护符",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_starfall_recurve",
+            "recipeName": "锻造：星陨反曲弓",
+            "category": "EQUIPMENT",
+            "outputName": "星陨反曲弓",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_leyline_conduit_staff",
+            "recipeName": "锻造：地脉导能法杖",
+            "category": "EQUIPMENT",
+            "outputName": "地脉导能法杖",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_vanguard_starsteel_greatsword",
+            "recipeName": "锻造：星钢破阵大剑",
+            "category": "EQUIPMENT",
+            "outputName": "星钢破阵大剑",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
-        "promotions": [],
+        "promotions": [
+          {
+            "classId": "class_leyline_artificer",
+            "className": "地脉构装师",
+            "qtyRequired": 1
+          }
+        ],
         "skills": [],
         "tags": [
           "武器/技能附魔介质"
@@ -903,6 +985,20 @@
             "recipeName": "锻造：铁熊重甲",
             "category": "EQUIPMENT",
             "outputName": "铁熊重甲",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_leyline_conduit_staff",
+            "recipeName": "锻造：地脉导能法杖",
+            "category": "EQUIPMENT",
+            "outputName": "地脉导能法杖",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_vanguard_starsteel_greatsword",
+            "recipeName": "锻造：星钢破阵大剑",
+            "category": "EQUIPMENT",
+            "outputName": "星钢破阵大剑",
             "qtyRequired": 1
           }
         ],

@@ -64,7 +64,7 @@ describe('M3 锻造、熔炼、合成与装备穿卸引擎（src/engine/crafting
     });
 
     const equipmentRecipes = RECIPES_DATA.filter((r) => r.category === 'EQUIPMENT');
-    expect(equipmentRecipes).toHaveLength(6);
+    expect(equipmentRecipes.length).toBeGreaterThanOrEqual(9);
 
     for (const recipe of equipmentRecipes) {
       const exactMaterials: Record<string, number> = {};

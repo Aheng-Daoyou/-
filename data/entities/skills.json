@@ -182,5 +182,33 @@
     "armorBreak": 2,
     "consumesShieldAsTrueDamage": true,
     "description": "重装破阵骑士专属技：消耗自身当前全部护盾值，转化为等量真实破甲伤害并削减 2 层护甲。"
+  },
+  {
+    "id": "skill_starfall_salvo",
+    "name": "星陨齐射",
+    "classId": "class_star_stalker",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "PHYSICAL",
+    "etherCost": 6,
+    "etherGain": 0,
+    "powerMultiplier": 0.62,
+    "hitCount": 3,
+    "armorBreak": 2,
+    "brokenTargetBonusRatio": 0.5,
+    "description": "星影追猎者专属技：连续射出 3 支星矢，共削减 2 层护甲；对已破防目标伤害额外 +50%。"
+  },
+  {
+    "id": "skill_leyline_turret",
+    "name": "地脉星素炮台",
+    "classId": "class_leyline_artificer",
+    "tags": ["CONSTRUCT"],
+    "damageType": "MAGICAL",
+    "etherCost": 6,
+    "etherGain": 0,
+    "constructDurationTurns": 3,
+    "constructDamageMultiplier": 0.75,
+    "constructDeployShield": 12,
+    "ignoresPhysicalArmor": true,
+    "description": "地脉构装师专属技：立刻凝聚 12 点护盾并展开持续 3 回合的星素炮台，每回合玩家行动后自动轰击目标造成 75% 魔攻法术伤害。"
   }
 ]

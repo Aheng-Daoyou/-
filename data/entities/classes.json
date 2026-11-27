@@ -19,7 +19,11 @@
       { "level": 3, "expRequired": 150, "maxHp": 148, "maxEther": 20, "atk": 21, "matk": 8, "def": 14, "spd": 11 },
       { "level": 4, "expRequired": 280, "maxHp": 174, "maxEther": 22, "atk": 25, "matk": 9, "def": 17, "spd": 11 },
       { "level": 5, "expRequired": 460, "maxHp": 204, "maxEther": 25, "atk": 29, "matk": 10, "def": 20, "spd": 12 },
-      { "level": 6, "expRequired": 700, "maxHp": 238, "maxEther": 28, "atk": 34, "matk": 11, "def": 23, "spd": 13 }
+      { "level": 6, "expRequired": 700, "maxHp": 238, "maxEther": 28, "atk": 34, "matk": 11, "def": 23, "spd": 13 },
+      { "level": 7, "expRequired": 1020, "maxHp": 276, "maxEther": 31, "atk": 39, "matk": 12, "def": 27, "spd": 14 },
+      { "level": 8, "expRequired": 1420, "maxHp": 318, "maxEther": 34, "atk": 45, "matk": 13, "def": 31, "spd": 15 },
+      { "level": 9, "expRequired": 1920, "maxHp": 364, "maxEther": 37, "atk": 51, "matk": 14, "def": 35, "spd": 16 },
+      { "level": 10, "expRequired": 2550, "maxHp": 414, "maxEther": 40, "atk": 58, "matk": 15, "def": 40, "spd": 17 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -45,7 +49,11 @@
       { "level": 3, "expRequired": 150, "maxHp": 125, "maxEther": 23, "atk": 23, "matk": 10, "def": 11, "spd": 18 },
       { "level": 4, "expRequired": 280, "maxHp": 146, "maxEther": 26, "atk": 27, "matk": 12, "def": 13, "spd": 20 },
       { "level": 5, "expRequired": 460, "maxHp": 170, "maxEther": 29, "atk": 31, "matk": 13, "def": 15, "spd": 22 },
-      { "level": 6, "expRequired": 700, "maxHp": 198, "maxEther": 32, "atk": 36, "matk": 15, "def": 17, "spd": 24 }
+      { "level": 6, "expRequired": 700, "maxHp": 198, "maxEther": 32, "atk": 36, "matk": 15, "def": 17, "spd": 24 },
+      { "level": 7, "expRequired": 1020, "maxHp": 228, "maxEther": 35, "atk": 41, "matk": 17, "def": 20, "spd": 26 },
+      { "level": 8, "expRequired": 1420, "maxHp": 262, "maxEther": 39, "atk": 47, "matk": 19, "def": 23, "spd": 29 },
+      { "level": 9, "expRequired": 1920, "maxHp": 298, "maxEther": 43, "atk": 54, "matk": 21, "def": 26, "spd": 32 },
+      { "level": 10, "expRequired": 2550, "maxHp": 338, "maxEther": 47, "atk": 61, "matk": 24, "def": 30, "spd": 35 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -71,7 +79,11 @@
       { "level": 3, "expRequired": 150, "maxHp": 112, "maxEther": 34, "atk": 10, "matk": 25, "def": 9, "spd": 12 },
       { "level": 4, "expRequired": 280, "maxHp": 130, "maxEther": 39, "atk": 11, "matk": 30, "def": 11, "spd": 13 },
       { "level": 5, "expRequired": 460, "maxHp": 152, "maxEther": 44, "atk": 12, "matk": 35, "def": 13, "spd": 14 },
-      { "level": 6, "expRequired": 700, "maxHp": 176, "maxEther": 50, "atk": 13, "matk": 41, "def": 15, "spd": 15 }
+      { "level": 6, "expRequired": 700, "maxHp": 176, "maxEther": 50, "atk": 13, "matk": 41, "def": 15, "spd": 15 },
+      { "level": 7, "expRequired": 1020, "maxHp": 202, "maxEther": 56, "atk": 14, "matk": 47, "def": 17, "spd": 17 },
+      { "level": 8, "expRequired": 1420, "maxHp": 230, "maxEther": 63, "atk": 15, "matk": 54, "def": 20, "spd": 18 },
+      { "level": 9, "expRequired": 1920, "maxHp": 260, "maxEther": 70, "atk": 16, "matk": 61, "def": 23, "spd": 20 },
+      { "level": 10, "expRequired": 2550, "maxHp": 294, "maxEther": 78, "atk": 18, "matk": 69, "def": 26, "spd": 22 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -119,6 +131,95 @@
         "trigger": "ON_COUNTER_SUCCESS",
         "armorBreakBonus": 1,
         "description": "每次成功触发 [反击] 时，自动对攻击者额外施加 1 层 [破甲]。"
+      }
+    ]
+  },
+  {
+    "id": "class_star_stalker",
+    "name": "星影追猎者",
+    "englishName": "Star Stalker",
+    "tier": 2,
+    "parentClassId": "class_ranger",
+    "role": "高速破甲收割、星陨多段齐射",
+    "description": "林地游侠历经赤铁领主讨伐试炼后觉醒的星辉猎手，擅长精准猎杀已破防的巨型异化体。",
+    "skillIds": [
+      "skill_gale_volley",
+      "skill_gap_snipe",
+      "skill_acid_arrow",
+      "skill_greythorn_snare",
+      "skill_starfall_salvo"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_thorn_antler_branch", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 28,
+      "maxEther": 6,
+      "atk": 6,
+      "matk": 2,
+      "def": 3,
+      "spd": 5
+    },
+    "passives": [
+      {
+        "id": "passive_predator_mark",
+        "name": "猎手印记",
+        "trigger": "ON_ARMOR_BREAK",
+        "description": "攻击处于 [破防] 状态的敌方目标时，暴击率额外 +25% 且伤害额外 +20%。"
+      }
+    ]
+  },
+  {
+    "id": "class_leyline_artificer",
+    "name": "地脉构装师",
+    "englishName": "Leyline Artificer",
+    "tier": 2,
+    "parentClassId": "class_arcanist",
+    "role": "魔导构装炮台、持续压制与护壁",
+    "description": "星素学徒融合古代锻炉秘术与纯星铁砂后晋升的奥术工匠，可当场展开自动追击的星素构装炮台。",
+    "skillIds": [
+      "skill_ether_bolt",
+      "skill_leyline_converge",
+      "skill_starlight_aegis",
+      "skill_starmoss_infusion",
+      "skill_leyline_turret"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_pure_star_iron_sand", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 24,
+      "maxEther": 10,
+      "atk": 1,
+      "matk": 7,
+      "def": 4,
+      "spd": 2
+    },
+    "passives": [
+      {
+        "id": "passive_construct_resonance",
+        "name": "炉芯共鸣",
+        "trigger": "ON_CONSTRUCT_ACTIVE",
+        "armorBreakBonus": 1,
+        "description": "展开 [构装] 炮台时，炮台每次自动齐射额外削减目标 1 层护甲且伤害 +25%。"
       }
     ]
   }
