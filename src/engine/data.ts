@@ -1,5 +1,6 @@
 import classesRaw from '../../data/entities/classes.json';
 import combatRulesRaw from '../../data/entities/combat_rules.json';
+import companionsRaw from '../../data/entities/companions.json';
 import monstersRaw from '../../data/entities/monsters.json';
 import skillsRaw from '../../data/entities/skills.json';
 import consumablesRaw from '../../data/economy/consumables.json';
@@ -14,10 +15,12 @@ import factionsRaw from '../../data/progression/factions.json';
 import questsRaw from '../../data/progression/quests.json';
 import npcsRaw from '../../data/narrative/npcs.json';
 import storyChaptersRaw from '../../data/narrative/story_chapters.json';
+import wildEventsRaw from '../../data/narrative/wild_events.json';
 import fallbackTemplatesRaw from '../../data/templates/fallback_templates.json';
 import type {
   CharacterClassData,
   CombatRulesData,
+  CompanionData,
   ComputedPlayerStats,
   ConsumableData,
   EdgeData,
@@ -39,6 +42,7 @@ import type {
   ReverseIndexData,
   SkillData,
   StoryChapterData,
+  WildEventData,
 } from './types.ts';
 
 export const CURRENT_SCHEMA_VERSION = 4;
@@ -58,6 +62,8 @@ export const FACTIONS_DATA: readonly FactionData[] = factionsRaw as unknown as F
 export const QUESTS_DATA: readonly QuestData[] = questsRaw as QuestData[];
 export const NPCS_DATA: readonly NpcProfileData[] = npcsRaw as NpcProfileData[];
 export const STORY_CHAPTERS_DATA: readonly StoryChapterData[] = storyChaptersRaw as StoryChapterData[];
+export const WILD_EVENTS_DATA: readonly WildEventData[] = wildEventsRaw as WildEventData[];
+export const COMPANIONS_DATA: readonly CompanionData[] = companionsRaw as CompanionData[];
 export const REVERSE_INDEX_DATA: ReverseIndexData = reverseIndexRaw as unknown as ReverseIndexData;
 export const FALLBACK_TEMPLATES_DATA: FallbackTemplatesData =
   fallbackTemplatesRaw as FallbackTemplatesData;
@@ -93,6 +99,8 @@ const factionById = new Map<string, FactionData>(FACTIONS_DATA.map((f) => [f.id,
 const questById = new Map<string, QuestData>(QUESTS_DATA.map((q) => [q.id, q]));
 const npcById = new Map<string, NpcProfileData>(NPCS_DATA.map((n) => [n.id, n]));
 const storyChapterById = new Map<string, StoryChapterData>(STORY_CHAPTERS_DATA.map((c) => [c.id, c]));
+const wildEventById = new Map<string, WildEventData>(WILD_EVENTS_DATA.map((e) => [e.id, e]));
+const companionById = new Map<string, CompanionData>(COMPANIONS_DATA.map((c) => [c.id, c]));
 
 export function getBaseClasses(): readonly CharacterClassData[] {
   return CLASSES_DATA.filter((c) => c.tier === 1);
@@ -214,6 +222,22 @@ export function getStoryChapterById(chapterId: string): StoryChapterData {
   const found = storyChapterById.get(chapterId);
   if (!found) {
     throw new Error(`Unknown chapterId: ${chapterId}`);
+  }
+  return found;
+}
+
+export function getWildEventById(eventId: string): WildEventData {
+  const found = wildEventById.get(eventId);
+  if (!found) {
+    throw new Error(`Unknown wildEventId: ${eventId}`);
+  }
+  return found;
+}
+
+export function getCompanionById(companionId: string): CompanionData {
+  const found = companionById.get(companionId);
+  if (!found) {
+    throw new Error(`Unknown companionId: ${companionId}`);
   }
   return found;
 }

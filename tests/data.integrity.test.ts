@@ -43,6 +43,8 @@ describe('M1 数据真源完整性与护栏校验', () => {
       quests: 9,
       npcs: 6,
       storyChapters: 5,
+      wildEvents: 10,
+      companions: 3,
     });
   });
 

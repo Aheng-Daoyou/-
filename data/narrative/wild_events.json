@@ -1,0 +1,382 @@
+[
+  {
+    "id": "evt_abandoned_campfire",
+    "title": "林道冷灶余烬",
+    "regionId": "region_moss_trail",
+    "description": "你在树荫间发现一处尚有余温的冒险者营火，旁边的木箱上落着半张灰棘堡行商徽记。",
+    "choices": [
+      {
+        "id": "evt_campfire_search",
+        "label": "仔细翻找木箱夹层补给",
+        "outcomeText": "在木箱底部摸到几枚铜币与一捆干燥苔壳。",
+        "copperDelta": 28,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_tough_moss_shell",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_campfire_rest",
+        "label": "拨旺余烬稍作吐纳调息",
+        "outcomeText": "温暖炭火驱散了林间湿气，你的生命与星素得到温和回复。",
+        "copperDelta": 0,
+        "hpDelta": 24,
+        "etherDelta": 8,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_starmoss_spring",
+    "title": "微光星苔泉眼",
+    "regionId": "region_moss_trail",
+    "description": "溪畔石缝涌出泛着淡蓝星素的清泉，周围簇生着罕见的发光星苔。",
+    "choices": [
+      {
+        "id": "evt_spring_harvest",
+        "label": "谨慎采摘泉边成熟发光星苔",
+        "outcomeText": "顺手采下两束品相极佳的发光星苔，并在泉水旁记下奥尔德叮嘱的节制采法。",
+        "copperDelta": 0,
+        "hpDelta": 0,
+        "etherDelta": 4,
+        "factionId": "faction_verdant_root",
+        "reputationDelta": 15,
+        "npcId": "npc_aldor",
+        "affinityDelta": 6,
+        "grantMaterialId": "mat_glowing_starmoss",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_spring_drink",
+        "label": "汲饮星素泉水充盈魔力与精力",
+        "outcomeText": "甘冽泉水令周身星素澎湃复苏。",
+        "copperDelta": 0,
+        "hpDelta": 30,
+        "etherDelta": 15,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_wandering_peddler",
+    "title": "迷途的北境行脚商",
+    "regionId": "ANY",
+    "description": "一名背着沉重货箱的行商正被险路难住，他认出你胸前的灰棘堡通行铜章后松了口气。",
+    "choices": [
+      {
+        "id": "evt_peddler_escort",
+        "label": "指明安全近道并分担一段行囊",
+        "outcomeText": "行商感激不尽，塞给你 42 铜答谢费并表示会向莉亚娜掌柜美言几句。",
+        "copperDelta": 42,
+        "hpDelta": -6,
+        "etherDelta": 0,
+        "factionId": "faction_golden_scales",
+        "reputationDelta": 18,
+        "npcId": "npc_liana",
+        "affinityDelta": 8,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_peddler_trade",
+        "label": "花 20 铜低价购入对方急于脱手的粗矿存货",
+        "outcomeText": "你付清 20 铜，换回两块沉甸甸的赤铁粗矿。",
+        "copperDelta": -20,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_raw_red_iron",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_injured_guild_scout",
+    "title": "受伤的星环见习斥候",
+    "regionId": "ANY",
+    "description": "岩石后方传出微弱呼救，一名星环公会斥候小腿被野兽划伤，正紧握着巡查手札。",
+    "choices": [
+      {
+        "id": "evt_scout_aid",
+        "label": "包扎其伤势并护送至安稳岔路口",
+        "outcomeText": "斥候千恩万谢地将 30 铜急救补贴和手札情报转交给你，星环公会声望提升。",
+        "copperDelta": 30,
+        "hpDelta": -8,
+        "etherDelta": 0,
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 22,
+        "npcId": "npc_erin",
+        "affinityDelta": 10,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_scout_ambush",
+        "label": "趁机接管斥候发现的巢穴方位，正面迎敌！",
+        "outcomeText": "循着斥候所指山隙走去，迎面扑出一头徘徊在附近觅食的灰鬃豺狼！",
+        "copperDelta": 15,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 10,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": "mon_grey_jackal"
+      }
+    ]
+  },
+  {
+    "id": "evt_ancient_iron_chest",
+    "title": "矿壁暗槽中的古代铁箱",
+    "regionId": "region_red_iron_gorge",
+    "description": "在赤铁岩层裂隙之间卡着一只刻有铁砧古印的旧式工具箱，锈蚀锁扣仍可强行撬开。",
+    "choices": [
+      {
+        "id": "evt_chest_pry",
+        "label": "用随身兵刃小心撬开锈锁",
+        "outcomeText": "箱内竟完好保存着一块精炼铁锭与几枚旧时代铜币。",
+        "copperDelta": 36,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": "faction_anvil_hearth",
+        "reputationDelta": 16,
+        "npcId": "npc_holger",
+        "affinityDelta": 8,
+        "grantMaterialId": "mat_refined_iron_ingot",
+        "grantMaterialQty": 1,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_chest_force",
+        "label": "用力震开整座石匣，顺带收取周边粗矿",
+        "outcomeText": "惊动了一只在矿隙打洞的噬矿地鼠，但你也先手震出了纯净星铁砂！",
+        "copperDelta": 0,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_pure_star_iron_sand",
+        "grantMaterialQty": 1,
+        "triggerCombatMonsterId": "mon_ore_mole"
+      }
+    ]
+  },
+  {
+    "id": "evt_smoldering_ley_vein",
+    "title": "赤铁硫磺喷气晶孔",
+    "regionId": "region_red_iron_gorge",
+    "description": "脚下裂缝正喷涌温热星素蒸汽，空气里飘荡着微弱而易被吸收的矿脉魔力。",
+    "choices": [
+      {
+        "id": "evt_vein_channel",
+        "label": "引气入脉吸收外溢星素",
+        "outcomeText": "炙热而磅礴的地脉星素瞬间注满经络，星素全额提振！",
+        "copperDelta": 0,
+        "hpDelta": -5,
+        "etherDelta": 24,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_vein_scrape",
+        "label": "趁蒸汽间歇刮取凝结在岩口的粗盐与矿渣",
+        "outcomeText": "收集到三份结晶矿谷粗盐，商行肯定会开出不错的价格。",
+        "copperDelta": 0,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": "faction_golden_scales",
+        "reputationDelta": 12,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_gorge_coarse_salt",
+        "grantMaterialQty": 3,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_dawn_pilgrim_shrine",
+    "title": "路畔晨星石龛",
+    "regionId": "ANY",
+    "description": "石道转角处矗立着一座积雪尚未覆没的晨星小龛，龛前长明银灯竟然仍在摇曳。",
+    "choices": [
+      {
+        "id": "evt_shrine_pray",
+        "label": "添置些许灯油并默诵晨星平安祷词",
+        "outcomeText": "银灯跃起柔和星辉，伤痛悄然平复，赛琳娜记下了这份虔敬善举。",
+        "copperDelta": -10,
+        "hpDelta": 42,
+        "etherDelta": 10,
+        "factionId": "faction_astral_dawn",
+        "reputationDelta": 25,
+        "npcId": "npc_selina",
+        "affinityDelta": 10,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_shrine_salute",
+        "label": "致敬后继续警惕周边巡视",
+        "outcomeText": "在龛座下发现前人留下的 18 铜旅途互助零钱。",
+        "copperDelta": 18,
+        "hpDelta": 10,
+        "etherDelta": 5,
+        "factionId": "faction_astral_dawn",
+        "reputationDelta": 10,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_verdant_totem",
+    "title": "苍根古木纠缠结印",
+    "regionId": "region_moss_trail",
+    "description": "一株枯而不倒的银叶老槐树干上结满翠绿苔环，似是苍根古教留下的林间坐标。",
+    "choices": [
+      {
+        "id": "evt_totem_tend",
+        "label": "拂去树皮上的虫蚀并整理地脉结印",
+        "outcomeText": "林风拂过，树冠飘落柔韧的苔壳材料，翡翠与苍根修会均记下你的善意。",
+        "copperDelta": 0,
+        "hpDelta": 12,
+        "etherDelta": 8,
+        "factionId": "faction_verdant_root",
+        "reputationDelta": 24,
+        "npcId": "npc_aldor",
+        "affinityDelta": 10,
+        "grantMaterialId": "mat_tough_moss_shell",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_totem_study",
+        "label": "拓印树皮纹路呈交翡翠守望学者",
+        "outcomeText": "拓片换得了翡翠守望修会的生态观测褒奖。",
+        "copperDelta": 26,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": "faction_emerald_vigil",
+        "reputationDelta": 22,
+        "npcId": "npc_mira",
+        "affinityDelta": 6,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  },
+  {
+    "id": "evt_frozen_caravan",
+    "title": "雪掩的王朝古运柩车",
+    "regionId": "region_froststar_rift",
+    "description": "极北冰脊背风坡下露出一辆覆满万年冰壳的古代星铁补给车轮毂，车厢内或许仍有遗宝。",
+    "choices": [
+      {
+        "id": "evt_caravan_extract",
+        "label": "敲开冰壳提取残留的霜星碎晶",
+        "outcomeText": "你成功拆出两枚成色极佳的霜星碎晶，并顺手收起 45 枚古币折现。",
+        "copperDelta": 45,
+        "hpDelta": -8,
+        "etherDelta": 0,
+        "factionId": "faction_golden_scales",
+        "reputationDelta": 20,
+        "npcId": "npc_liana",
+        "affinityDelta": 8,
+        "grantMaterialId": "mat_froststar_shard",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_caravan_guard",
+        "label": "警戒掀开车帘查看古械部件",
+        "outcomeText": "冰下突然蹿出一头巡猎至此的霜刃苍狼，但它身旁的晶芯已归你囊中！",
+        "copperDelta": 0,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": null,
+        "reputationDelta": 0,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_glacier_core",
+        "grantMaterialQty": 1,
+        "triggerCombatMonsterId": "mon_rime_wolf"
+      }
+    ]
+  },
+  {
+    "id": "evt_astral_ice_echo",
+    "title": "冰晶碑林的星环共鸣脉冲",
+    "regionId": "region_froststar_rift",
+    "description": "半截折断的古代冰蓝星碑正在轻微蜂鸣，仿佛回应着你体内的星素节奏。",
+    "choices": [
+      {
+        "id": "evt_ice_echo_attune",
+        "label": "伸手触碰碑面引导星素共鸣",
+        "outcomeText": "冰蓝星辉涌入全身，生命与星素大幅恢复，你隐约瞥见三百年前星环运转的旧影。",
+        "copperDelta": 0,
+        "hpDelta": 48,
+        "etherDelta": 25,
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 25,
+        "npcId": "npc_erin",
+        "affinityDelta": 10,
+        "grantMaterialId": null,
+        "grantMaterialQty": 0,
+        "triggerCombatMonsterId": null
+      },
+      {
+        "id": "evt_ice_echo_collect",
+        "label": "收集碑脚震落的霜鳞丝与古币",
+        "outcomeText": "收获两束霜鳞丝与 55 铜研究赏金。",
+        "copperDelta": 55,
+        "hpDelta": 0,
+        "etherDelta": 0,
+        "factionId": "faction_emerald_vigil",
+        "reputationDelta": 25,
+        "npcId": null,
+        "affinityDelta": 0,
+        "grantMaterialId": "mat_frost_silk",
+        "grantMaterialQty": 2,
+        "triggerCombatMonsterId": null
+      }
+    ]
+  }
+]

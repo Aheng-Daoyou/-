@@ -5,6 +5,7 @@ import { z } from 'zod';
 import {
   CharacterClassSchema,
   CombatRulesSchema,
+  CompanionSchema,
   ConsumableSchema,
   EdgeSchema,
   FactionSchema,
@@ -19,6 +20,7 @@ import {
   RegionSchema,
   SkillSchema,
   StoryChapterSchema,
+  WildEventSchema,
   type RawDataBundle,
   type ValidatedDataBundle,
 } from './schemas.ts';
@@ -58,6 +60,8 @@ export interface ValidationResult {
     quests: number;
     npcs: number;
     storyChapters: number;
+    wildEvents: number;
+    companions: number;
   };
 }
 
@@ -78,6 +82,8 @@ export const DATA_FILE_MAP = {
   fallbackTemplates: 'templates/fallback_templates.json',
   npcs: 'narrative/npcs.json',
   storyChapters: 'narrative/story_chapters.json',
+  wildEvents: 'narrative/wild_events.json',
+  companions: 'entities/companions.json',
 } as const;
 
 type DataKey = keyof typeof DATA_FILE_MAP;
@@ -309,6 +315,20 @@ export function validateDataBundle(
     rawTexts.storyChapters,
     issues,
   );
+  const wildEvents = parseWithSchema(
+    z.array(WildEventSchema).min(1),
+    rawBundle.wildEvents,
+    `data/${DATA_FILE_MAP.wildEvents}`,
+    rawTexts.wildEvents,
+    issues,
+  );
+  const companions = parseWithSchema(
+    z.array(CompanionSchema).min(1),
+    rawBundle.companions,
+    `data/${DATA_FILE_MAP.companions}`,
+    rawTexts.companions,
+    issues,
+  );
 
   if (
     !regions ||
@@ -326,7 +346,9 @@ export function validateDataBundle(
     !quests ||
     !fallbackTemplates ||
     !npcs ||
-    !storyChapters
+    !storyChapters ||
+    !wildEvents ||
+    !companions
   ) {
     return {
       ok: false,
@@ -345,6 +367,8 @@ export function validateDataBundle(
         quests: quests?.length ?? 0,
         npcs: npcs?.length ?? 0,
         storyChapters: storyChapters?.length ?? 0,
+        wildEvents: wildEvents?.length ?? 0,
+        companions: companions?.length ?? 0,
       },
     };
   }
@@ -373,6 +397,8 @@ export function validateDataBundle(
     rawTexts.storyChapters,
     issues,
   );
+  checkUniqueIds(wildEvents, `data/${DATA_FILE_MAP.wildEvents}`, rawTexts.wildEvents, issues);
+  checkUniqueIds(companions, `data/${DATA_FILE_MAP.companions}`, rawTexts.companions, issues);
 
   // Track material sources & usages for Checks #2 and #3
   const materialSources = new Map<string, string[]>();
@@ -1183,6 +1209,56 @@ export function validateDataBundle(
     }
   }
 
+  for (const we of wildEvents) {
+    if (we.regionId !== 'ANY' && !regionMap.has(we.regionId)) {
+      issues.push({
+        category: 'DEAD_LINK',
+        file: `data/${DATA_FILE_MAP.wildEvents}`,
+        entityId: we.id,
+        line: findLineNumber(rawTexts.wildEvents, we.regionId, we.id),
+        message: `野外奇遇「${we.title}」引用了不存在的区域 "${we.regionId}"`,
+      });
+    }
+    for (const c of we.choices) {
+      if (c.factionId && !factionMap.has(c.factionId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.wildEvents}`,
+          entityId: we.id,
+          line: findLineNumber(rawTexts.wildEvents, c.factionId, c.id),
+          message: `奇遇选项「${c.label}」引用了不存在的势力 "${c.factionId}"`,
+        });
+      }
+      if (c.npcId && !npcMap.has(c.npcId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.wildEvents}`,
+          entityId: we.id,
+          line: findLineNumber(rawTexts.wildEvents, c.npcId, c.id),
+          message: `奇遇选项「${c.label}」引用了不存在的 NPC "${c.npcId}"`,
+        });
+      }
+      if (c.grantMaterialId && !materialMap.has(c.grantMaterialId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.wildEvents}`,
+          entityId: we.id,
+          line: findLineNumber(rawTexts.wildEvents, c.grantMaterialId, c.id),
+          message: `奇遇选项「${c.label}」引用了不存在的材料 "${c.grantMaterialId}"`,
+        });
+      }
+      if (c.triggerCombatMonsterId && !monsterMap.has(c.triggerCombatMonsterId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.wildEvents}`,
+          entityId: we.id,
+          line: findLineNumber(rawTexts.wildEvents, c.triggerCombatMonsterId, c.id),
+          message: `奇遇选项「${c.label}」引用了不存在的魔物 "${c.triggerCombatMonsterId}"`,
+        });
+      }
+    }
+  }
+
   const bundle: ValidatedDataBundle = {
     regions,
     nodes,
@@ -1200,6 +1276,8 @@ export function validateDataBundle(
     fallbackTemplates,
     npcs,
     storyChapters,
+    wildEvents,
+    companions,
   };
 
   return {
@@ -1220,6 +1298,8 @@ export function validateDataBundle(
       quests: quests.length,
       npcs: npcs.length,
       storyChapters: storyChapters.length,
+      wildEvents: wildEvents.length,
+      companions: companions.length,
     },
   };
 }
@@ -1244,6 +1324,8 @@ export function validateDataDirectory(dataDir: string): ValidationResult {
         quests: 0,
         npcs: 0,
         storyChapters: 0,
+        wildEvents: 0,
+        companions: 0,
       },
     };
   }
@@ -1256,7 +1338,7 @@ export function formatValidationReport(result: ValidationResult): string {
     const s = result.summary;
     lines.push('✅ [Kalain Data Validator] 全部数据真源校验通过！（零报错）');
     lines.push(
-      `   统计：${s.regions} 个区域 | ${s.nodes} 个节点 | ${s.edges} 条道路 | ${s.monsters} 种魔物 | ${s.materials} 种材料 | ${s.consumables} 种消耗品 | ${s.recipes} 条配方 | ${s.classes} 个职业 | ${s.skills} 个技能 | ${s.factions} 个势力 | ${s.quests} 条委托 | ${s.npcs} 名NPC | ${s.storyChapters} 幕主线`,
+      `   统计：${s.regions} 个区域 | ${s.nodes} 个节点 | ${s.edges} 条道路 | ${s.monsters} 种魔物 | ${s.materials} 种材料 | ${s.consumables} 种消耗品 | ${s.recipes} 条配方 | ${s.classes} 个职业 | ${s.skills} 个技能 | ${s.factions} 个势力 | ${s.quests} 条委托 | ${s.npcs} 名NPC | ${s.storyChapters} 幕主线 | ${s.wildEvents} 个奇遇 | ${s.companions} 位酒馆同伴`,
     );
     lines.push('   已通过检查：Zod Schema 强校验 / 零死链 / 零无源材料 / 零孤儿材料 / 基准+极端市价(0.65x vs 2.10x*0.50)防套利 / 生态闭环与连通性 / 补丁专项约束');
   } else {

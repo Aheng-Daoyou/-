@@ -133,9 +133,13 @@ export interface CombatState {
   readonly status: CombatStatus;
   readonly player: PlayerCombatState;
   readonly enemy: EnemyCombatState;
+  readonly enemies?: readonly EnemyCombatState[];
+  readonly nextEnemyIntent: EnemyIntentPreview | null;
+  readonly nextEnemyIntents?: readonly (EnemyIntentPreview | null)[];
+  readonly selectedTargetIndex?: number;
+  readonly companionId?: string | null;
   readonly activeDomain: ActiveDomain | null;
   readonly activeConstruct?: ActiveConstruct | null;
-  readonly nextEnemyIntent: EnemyIntentPreview | null;
   readonly triggeredBreakKill: boolean;
   readonly totalBreaksTriggered: number;
   readonly defeatRescue: DefeatRescueOutcome | null;
@@ -147,9 +151,11 @@ export type CombatAction =
       readonly type: 'USE_SKILL';
       readonly skillId: string;
       readonly useReagent?: boolean;
+      readonly targetIndex?: number;
     }
   | {
       readonly type: 'RELEASE_CHANT';
+      readonly targetIndex?: number;
     }
   | {
       readonly type: 'USE_CONSUMABLE';
@@ -160,6 +166,8 @@ export interface CreateCombatConfig {
   readonly classId: string;
   readonly level: number;
   readonly monsterId: string;
+  readonly extraMonsterIds?: readonly string[];
+  readonly companionId?: string | null;
   readonly equippedIds?: readonly string[];
   readonly initialCopper?: number;
   readonly initialHp?: number;

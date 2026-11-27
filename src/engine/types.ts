@@ -611,6 +611,47 @@ export interface StoryChapterData {
   readonly choices: readonly StoryChoiceData[];
 }
 
+export interface WildEventChoiceData {
+  readonly id: string;
+  readonly label: string;
+  readonly outcomeText: string;
+  readonly copperDelta: number;
+  readonly hpDelta: number;
+  readonly etherDelta: number;
+  readonly factionId: string | null;
+  readonly reputationDelta: number;
+  readonly npcId: string | null;
+  readonly affinityDelta: number;
+  readonly grantMaterialId: string | null;
+  readonly grantMaterialQty: number;
+  readonly triggerCombatMonsterId: string | null;
+}
+
+export interface WildEventData {
+  readonly id: string;
+  readonly title: string;
+  readonly regionId: string;
+  readonly description: string;
+  readonly choices: readonly WildEventChoiceData[];
+}
+
+export interface CompanionData {
+  readonly id: string;
+  readonly name: string;
+  readonly title: string;
+  readonly hireCost: number;
+  readonly durationDays: number;
+  readonly role: string;
+  readonly description: string;
+  readonly assistEffect: {
+    readonly shieldGain: number;
+    readonly healHp: number;
+    readonly restoreEther: number;
+    readonly bonusDamage: number;
+    readonly armorBreak: number;
+  };
+}
+
 export interface NpcBondProgress {
   readonly affinity: number;
   readonly unlockedSecretIndices: readonly number[];
@@ -813,7 +854,12 @@ export type FactEventType =
   | 'BOSS_DEFEATED'
   | 'STORY_CHAPTER_UNLOCKED'
   | 'STORY_CHOICE_MADE'
-  | 'NPC_BOND_UP';
+  | 'NPC_BOND_UP'
+  | 'COMPANION_HIRED'
+  | 'COMPANION_EXPIRED'
+  | 'COMPANION_ASSIST'
+  | 'WILD_EVENT_TRIGGERED'
+  | 'WILD_EVENT_RESOLVED';
 
 export interface FactEvent {
   readonly turn: number;

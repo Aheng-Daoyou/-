@@ -17,10 +17,12 @@ import {
   getEdgeById,
   getEquippedIdList,
   getFactionById,
+  getCompanionById,
   getMaterialById,
   getMonsterById,
   getNodeById,
   getRegionById,
+  getWildEventById,
   MARKET_RULES_DATA,
 } from '../data.ts';
 import {
@@ -37,17 +39,23 @@ import {
 } from '../ecology/index.ts';
 import { createInitialMarketState, getMaterialMarketQuotes } from '../economy/index.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
-import { resolveLoot } from '../loot/index.ts';
+import {
+  resolveLoot,
+  type LootDropItem,
+  type LootResult,
+  type SlotCResolutionDetail,
+} from '../loot/index.ts';
 import {
   addNpcAffinity,
   createInitialNarrativeMemory,
   createInitialNpcBonds,
   createInitialStoryState,
+  pickWildEventForRegion,
   renderTemplateFromState,
   selectTavernGossipSpec,
   syncStoryUnlocks,
 } from '../narrative/index.ts';
-import { applyExpAndLevelUp, meetsFactionRank } from '../progression/index.ts';
+import { applyExpAndLevelUp, addFactionReputation, meetsFactionRank } from '../progression/index.ts';
 import {
   createInitialQuestStates,
   recordQuestMonsterKill,
@@ -255,6 +263,9 @@ export function travelToNode(
   if (state.activeCombat) {
     return { ok: false, reason: '战斗尚未结束，无法移动。', state, events: [] };
   }
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
 
   if (state.world.currentNodeId === targetNodeId) {
     return { ok: false, reason: '你已经位于该节点。', state, events: [] };
@@ -332,6 +343,7 @@ export function travelToNode(
           consumables: workingState.player.inventory.consumables,
           reagents: workingState.player.inventory.materials,
           rescueCostDiscountRatio: getRescueDiscountRatio(workingState),
+          companionId: workingState.activeCompanion?.companionId ?? null,
         });
         const ambushEvent: FactEvent = {
           turn: 0,
@@ -425,6 +437,7 @@ export function engageRoadBlockade(
     consumables: clockRes.state.player.inventory.consumables,
     reagents: clockRes.state.player.inventory.materials,
     rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
+    companionId: clockRes.state.activeCompanion?.companionId ?? null,
   });
 
   const encounterEvent: FactEvent = {
@@ -633,6 +646,9 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法采集。', state, events: [] };
   }
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
 
   const node = getNodeById(state.world.currentNodeId);
   if (node.gatherSources.length === 0) {
@@ -748,14 +764,67 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
  * - 自动过滤处于重生冷却的精英/领主魔物
  * - 掠食者饥饿外溢或商路警戒（HAZARD）时，掠食者遇敌权重翻倍并外溢至前哨林道
  */
-export function exploreEncounter(state: GameState): EngineActionOutcome<{ readonly monsterId: string }> {
+export function exploreEncounter(
+  state: GameState,
+  options?: { readonly forceWildEvent?: boolean; readonly skipWildEvent?: boolean },
+): EngineActionOutcome<{
+  readonly monsterId: string;
+  readonly extraMonsterIds?: readonly string[];
+  readonly wildEventId?: string;
+}> {
   if (state.activeCombat) {
     return { ok: false, reason: '你正在战斗中。', state, events: [] };
+  }
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
   }
 
   const node = getNodeById(state.world.currentNodeId);
   if (node.encounterPool.length === 0) {
     return { ok: false, reason: `「${node.name}」是安全区，没有野外魔物出没。`, state, events: [] };
+  }
+
+  // 荒野奇遇抽样（非领主巢穴且完成首次遇敌后，或由测试显式指定）
+  let workingExploreRng = state.rng;
+  const allowWildEvent =
+    !options?.skipWildEvent &&
+    node.type !== 'LAIR' &&
+    (options?.forceWildEvent || Object.keys(state.codex).length > 0);
+  if (allowWildEvent) {
+    let triggerEvent = Boolean(options?.forceWildEvent);
+    if (!triggerEvent) {
+      const [rolled, rngAfter] = rollChance(workingExploreRng, 0.25);
+      workingExploreRng = rngAfter;
+      triggerEvent = rolled;
+    }
+    if (triggerEvent) {
+      const [wildEvent, rngAfterPick] = pickWildEventForRegion(node.regionId, workingExploreRng);
+      const clockRes = advanceStateByHours({ ...state, rng: rngAfterPick }, 1);
+      const eventFact: FactEvent = {
+        turn: 0,
+        type: 'WILD_EVENT_TRIGGERED',
+        actor: 'SYSTEM',
+        message: `🧭 在「${node.name}」巡查途中触发荒野奇遇：【${wildEvent.title}】！`,
+        payload: { eventId: wildEvent.id, nodeId: node.id, regionId: node.regionId },
+      };
+      const nextState = appendFactLogs(
+        {
+          ...clockRes.state,
+          pendingWildEvent: {
+            eventId: wildEvent.id,
+            nodeId: node.id,
+            triggeredDay: clockRes.state.world.day,
+          },
+        },
+        [eventFact],
+      );
+      return {
+        ok: true,
+        state: nextState,
+        events: [...clockRes.events, eventFact],
+        meta: { monsterId: '', wildEventId: wildEvent.id },
+      };
+    }
   }
 
   const primaryEdgeId = getRegionPrimaryTradeEdgeId(node.regionId);
@@ -808,19 +877,40 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
     return { ok: false, reason: '当前区域未配置有效遭遇池。', state, events: [] };
   }
 
-  const [pickedMonsterId, rngAfterPick] = pickWeighted(state.rng, candidates);
+  const [pickedMonsterId, rngAfterPick] = pickWeighted(workingExploreRng, candidates);
   if (!pickedMonsterId) {
     return { ok: false, reason: '当前区域未配置有效遭遇池。', state, events: [] };
   }
 
   const monster = getMonsterById(pickedMonsterId);
-  const clockRes = advanceStateByHours({ ...state, rng: rngAfterPick }, 1);
-  const nextCodex = recordMonsterEncounter(clockRes.state.codex, monster.id);
+  let exploreRng = rngAfterPick;
+  const extraMonsterIds: string[] = [];
+
+  const MULTI_TARGET_NODES = new Set(['moss_ford', 'moss_hollow', 'gorge_vent', 'frost_glacier']);
+  if (node.type !== 'LAIR' && MULTI_TARGET_NODES.has(node.id) && monster.niche !== 'LORD') {
+    const [spawnSecond, rngAfterSecondRoll] = rollChance(exploreRng, 0.35);
+    exploreRng = rngAfterSecondRoll;
+    if (spawnSecond) {
+      const nonLordCandidates = candidates.filter((c) => getMonsterById(c.item).niche !== 'LORD');
+      const [secondId, rngAfterSecondPick] = pickWeighted(exploreRng, nonLordCandidates);
+      exploreRng = rngAfterSecondPick;
+      if (secondId) {
+        extraMonsterIds.push(secondId);
+      }
+    }
+  }
+
+  const clockRes = advanceStateByHours({ ...state, rng: exploreRng }, 1);
+  let nextCodex = recordMonsterEncounter(clockRes.state.codex, monster.id);
+  for (const exId of extraMonsterIds) {
+    nextCodex = recordMonsterEncounter(nextCodex, exId);
+  }
 
   const combatState = createCombatState({
     classId: clockRes.state.player.classId,
     level: clockRes.state.player.level,
     monsterId: monster.id,
+    extraMonsterIds,
     equippedIds: getEquippedIdList(clockRes.state.player.equipped),
     initialCopper: clockRes.state.player.copper,
     initialHp: Math.max(1, clockRes.state.player.hp),
@@ -828,16 +918,24 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
     consumables: clockRes.state.player.inventory.consumables,
     reagents: clockRes.state.player.inventory.materials,
     rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
+    companionId: clockRes.state.activeCompanion?.companionId ?? null,
   });
+
+  const extraNames = extraMonsterIds.map((id) => getMonsterById(id).name);
+  const encounterMessage =
+    extraNames.length > 0
+      ? `在「${node.name}」巡查时同时遭遇了「${monster.name}」与「${extraNames.join('、')}」！`
+      : `在「${node.name}」巡查时遭遇了「${monster.name}」（${monster.nicheLabel}）！`;
 
   const encounterEvent: FactEvent = {
     turn: 0,
     type: 'ENCOUNTER_TRIGGERED',
     actor: 'SYSTEM',
-    message: `在「${node.name}」巡查时遭遇了「${monster.name}」（${monster.nicheLabel}）！`,
+    message: encounterMessage,
     payload: {
       nodeId: node.id,
       monsterId: monster.id,
+      extraMonsterIds,
     },
   };
 
@@ -855,7 +953,7 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
     ok: true,
     state: nextState,
     events: [...clockRes.events, encounterEvent],
-    meta: { monsterId: monster.id },
+    meta: { monsterId: monster.id, extraMonsterIds },
   };
 }
 
@@ -903,7 +1001,12 @@ export function dispatchCombatAction(
   const globalNarrativeEvents: FactEvent[] = [];
 
   if (combatAfter.status === 'VICTORY') {
-    const monster = getMonsterById(combatAfter.enemy.monsterId);
+    const defeatedMonsterIds =
+      combatAfter.enemies && combatAfter.enemies.length > 0
+        ? combatAfter.enemies.map((e) => e.monsterId)
+        : [combatAfter.enemy.monsterId];
+    const primaryMonsterId = defeatedMonsterIds[0]!;
+    const monster = getMonsterById(primaryMonsterId);
     const hasSilverAstralRank = meetsFactionRank(
       'faction_astral_ring',
       state.reputation['faction_astral_ring'] ?? 0,
@@ -915,55 +1018,103 @@ export function dispatchCombatAction(
         ] ?? 0.1)
       : 0;
 
-    const lootOutput = resolveLoot(
-      combatAfter.enemy.monsterId,
+    // 汇总多目标战斗的全部掉落、经验与铜币（1v1 保持单只结算结果完全一致）
+    let totalExp = 0;
+    let totalCopper = 0;
+    const mergedDropsMap = new Map<
+      string,
       {
-        brokenKill: combatAfter.triggeredBreakKill,
-        extraSlotBRollChance: silverExtraLootRollChance,
-      },
-      nextPity,
-      nextRng,
-      combatAfter.turn,
-    );
-    nextRng = lootOutput.rng;
-    nextPity = lootOutput.pityTracker;
-    lastLoot = lootOutput.result;
+        slot: LootDropItem['slot'];
+        materialId: string;
+        materialName: string;
+        rarityLabel: string;
+        qty: number;
+        triggeredPity: boolean;
+      }
+    >();
+    const allLootEvents: FactEvent[] = [];
+    const allSlotCDetails: SlotCResolutionDetail[] = [];
+    let anySlotBRemoved = false;
+    let allSlotBRolledEmpty = true;
+
+    for (const defId of defeatedMonsterIds) {
+      const lootOutput = resolveLoot(
+        defId,
+        {
+          brokenKill: combatAfter.triggeredBreakKill,
+          extraSlotBRollChance: silverExtraLootRollChance,
+        },
+        nextPity,
+        nextRng,
+        combatAfter.turn,
+      );
+      nextRng = lootOutput.rng;
+      nextPity = lootOutput.pityTracker;
+      totalExp += lootOutput.result.expReward;
+      totalCopper += lootOutput.result.copperReward;
+      anySlotBRemoved = anySlotBRemoved || lootOutput.result.slotBEmptyRemoved;
+      allSlotBRolledEmpty = allSlotBRolledEmpty && lootOutput.result.slotBRolledEmpty;
+      allSlotCDetails.push(...lootOutput.result.slotCDetails);
+      allLootEvents.push(...lootOutput.events);
+      for (const drop of lootOutput.result.drops) {
+        const prev = mergedDropsMap.get(drop.materialId);
+        if (prev) {
+          prev.qty += drop.qty;
+          prev.triggeredPity = prev.triggeredPity || drop.triggeredPity;
+        } else {
+          mergedDropsMap.set(drop.materialId, { ...drop });
+        }
+      }
+      nextCodex = recordMonsterKill(nextCodex, defId);
+    }
+
+    const mergedDrops: readonly LootDropItem[] = Array.from(mergedDropsMap.values());
+    const defeatedNamesTitle = defeatedMonsterIds.map((id) => getMonsterById(id).name).join('、');
+    lastLoot = {
+      monsterId: primaryMonsterId,
+      monsterName: defeatedNamesTitle,
+      expReward: totalExp,
+      copperReward: totalCopper,
+      drops: mergedDrops,
+      slotBEmptyRemoved: anySlotBRemoved,
+      slotBRolledEmpty: allSlotBRolledEmpty,
+      slotCDetails: allSlotCDetails,
+    } satisfies LootResult;
 
     let nextMaterials = nextPlayer.inventory.materials;
-    for (const drop of lootOutput.result.drops) {
+    for (const drop of mergedDrops) {
       nextMaterials = adjustRecordCount(nextMaterials, drop.materialId, drop.qty);
     }
 
     nextPlayer = {
       ...nextPlayer,
-      copper: nextPlayer.copper + lootOutput.result.copperReward,
+      copper: nextPlayer.copper + totalCopper,
       inventory: {
         ...nextPlayer.inventory,
         materials: nextMaterials,
       },
     };
 
-    const levelResult = applyExpAndLevelUp(nextPlayer, lootOutput.result.expReward);
+    const levelResult = applyExpAndLevelUp(nextPlayer, totalExp);
     nextPlayer = levelResult.player;
 
-    nextCodex = recordMonsterKill(nextCodex, combatAfter.enemy.monsterId);
-
     const lootSummary =
-      lootOutput.result.drops.length > 0
-        ? lootOutput.result.drops.map((d) => `${d.materialName}×${d.qty}`).join('、')
+      mergedDrops.length > 0
+        ? mergedDrops.map((d) => `${d.materialName}×${d.qty}`).join('、')
         : '零散战利品';
-    const isBoss = monster.niche === 'LORD';
+    const isBoss = defeatedMonsterIds.some((id) => getMonsterById(id).niche === 'LORD');
     const region = getRegionById(monster.regionId);
+    const defeatedDisplay = defeatedMonsterIds.map((id) => getMonsterById(id).name).join('、');
 
     const renderedVictory = renderTemplateFromState(
       { rng: nextRng, narrative: nextNarrative },
       isBoss ? 'boss_victory' : 'combat_victory',
       {
-        monsterName: monster.name,
+        monsterName: defeatedDisplay,
         playerName: nextPlayer.name,
         regionName: region.name,
-        expGained: lootOutput.result.expReward,
-        copperGained: lootOutput.result.copperReward,
+        expGained: totalExp,
+        copperGained: totalCopper,
         lootSummary,
         bountifulDays: ECOLOGY_LORD_BOUNTIFUL_DAYS,
       },
@@ -981,10 +1132,11 @@ export function dispatchCombatAction(
       message: renderedVictory.text,
       payload: {
         monsterId: monster.id,
-        monsterName: monster.name,
+        monsterIds: defeatedMonsterIds,
+        monsterName: defeatedDisplay,
         isBoss,
-        expGained: lootOutput.result.expReward,
-        copperGained: lootOutput.result.copperReward,
+        expGained: totalExp,
+        copperGained: totalCopper,
         lootSummary,
         templateIndex: renderedVictory.templateIndex,
       },
@@ -995,13 +1147,13 @@ export function dispatchCombatAction(
       ...combatAfter,
       log: [
         ...combatAfter.log,
-        ...lootOutput.events,
+        ...allLootEvents,
         ...(isBoss ? [victoryNarrativeEvent] : []),
         ...levelResult.events,
       ],
     };
 
-    collectedEvents.push(...lootOutput.events, ...(isBoss ? [victoryNarrativeEvent] : []), ...levelResult.events);
+    collectedEvents.push(...allLootEvents, ...(isBoss ? [victoryNarrativeEvent] : []), ...levelResult.events);
   } else if (combatAfter.status === 'DEFEAT' && combatAfter.defeatRescue) {
     const rescue = combatAfter.defeatRescue;
     nextPlayer = {
@@ -1062,20 +1214,29 @@ export function dispatchCombatAction(
   nextState = appendFactLogs(nextState, notableEvents);
 
   if (combatAfter.status === 'VICTORY') {
-    const ecoUpdated = applyMonsterKillToEcology(nextState, combatAfter.enemy.monsterId);
-    nextState = ecoUpdated.state;
-    collectedEvents.push(...ecoUpdated.events);
+    const defeatedMonsterIds =
+      combatAfter.enemies && combatAfter.enemies.length > 0
+        ? combatAfter.enemies.map((e) => e.monsterId)
+        : [combatAfter.enemy.monsterId];
+    for (const defId of defeatedMonsterIds) {
+      const ecoUpdated = applyMonsterKillToEcology(nextState, defId);
+      nextState = ecoUpdated.state;
+      collectedEvents.push(...ecoUpdated.events);
 
-    const questUpdated = recordQuestMonsterKill(nextState, combatAfter.enemy.monsterId);
-    nextState = questUpdated.state;
-    collectedEvents.push(...questUpdated.events);
+      const questUpdated = recordQuestMonsterKill(nextState, defId);
+      nextState = questUpdated.state;
+      collectedEvents.push(...questUpdated.events);
+    }
 
     const erinBond = addNpcAffinity(nextState, 'npc_erin', 3);
     nextState = erinBond.state;
     collectedEvents.push(...erinBond.events);
 
-    const defeatedMon = getMonsterById(combatAfter.enemy.monsterId);
-    if (defeatedMon.niche === 'APEX' || defeatedMon.niche === 'LORD') {
+    const hasEliteOrLord = defeatedMonsterIds.some((id) => {
+      const n = getMonsterById(id).niche;
+      return n === 'APEX' || n === 'LORD';
+    });
+    if (hasEliteOrLord) {
       const selinaBond = addNpcAffinity(nextState, 'npc_selina', 8);
       nextState = selinaBond.state;
       collectedEvents.push(...selinaBond.events);
@@ -1364,5 +1525,188 @@ export function listenTavernGossip(state: GameState): EngineActionOutcome<Tavern
       hotMaterialName,
       hotMaterialPrice,
     },
+  };
+}
+
+/**
+ * E4：在酒馆雇佣 3 日同行的北境佣兵伙伴（加里克 / 伊拉拉 / 凯尔）。
+ */
+export function hireTavernCompanion(
+  state: GameState,
+  companionId: string,
+): EngineActionOutcome {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法招募同行佣兵。', state, events: [] };
+  }
+  const currentNode = getNodeById(state.world.currentNodeId);
+  if (!currentNode.facilities.includes('tavern')) {
+    return { ok: false, reason: '只有在灰棘堡「断剑与麦酒」酒馆才能招募同行佣兵。', state, events: [] };
+  }
+  const comp = getCompanionById(companionId);
+  if (state.player.copper < comp.hireCost) {
+    return {
+      ok: false,
+      reason: `雇佣「${comp.name}」需要 ${comp.hireCost} 铜币，当前仅持有 ${state.player.copper} 铜币。`,
+      state,
+      events: [],
+    };
+  }
+
+  const hireEvent: FactEvent = {
+    turn: 0,
+    type: 'COMPANION_HIRED',
+    actor: 'PLAYER',
+    message: `🤝 支付 ${comp.hireCost} 铜币签下契约，「${comp.name}」加入探索小队，将随行协同作战 ${comp.durationDays} 日！`,
+    payload: { companionId: comp.id, hireCost: comp.hireCost, durationDays: comp.durationDays },
+  };
+
+  const miraBond = addNpcAffinity(
+    appendFactLogs(
+      {
+        ...state,
+        player: {
+          ...state.player,
+          copper: state.player.copper - comp.hireCost,
+        },
+        activeCompanion: {
+          companionId: comp.id,
+          remainingDays: comp.durationDays,
+          hiredOnDay: state.world.day,
+        },
+      },
+      [hireEvent],
+    ),
+    'npc_mira',
+    5,
+  );
+
+  return {
+    ok: true,
+    state: miraBond.state,
+    events: [hireEvent, ...miraBond.events],
+  };
+}
+
+/**
+ * E4：结算挂起的荒野奇遇抉择（奖励铜币、回复、材料、声望/好感或触发遇敌）。
+ */
+export function resolveWildEventChoice(
+  state: GameState,
+  choiceId: string,
+): EngineActionOutcome {
+  if (!state.pendingWildEvent) {
+    return { ok: false, reason: '当前没有等待抉择的荒野奇遇。', state, events: [] };
+  }
+  if (state.activeCombat) {
+    return { ok: false, reason: '请先完成当前战斗。', state, events: [] };
+  }
+
+  const wildEvent = getWildEventById(state.pendingWildEvent.eventId);
+  const choice = wildEvent.choices.find((c) => c.id === choiceId);
+  if (!choice) {
+    return { ok: false, reason: `奇遇「${wildEvent.title}」不存在选项「${choiceId}」。`, state, events: [] };
+  }
+
+  const stats = computePlayerStats(
+    state.player.classId,
+    state.player.level,
+    getEquippedIdList(state.player.equipped),
+  );
+
+  let nextMaterials = state.player.inventory.materials;
+  if (choice.grantMaterialId && choice.grantMaterialQty > 0) {
+    nextMaterials = adjustRecordCount(nextMaterials, choice.grantMaterialId, choice.grantMaterialQty);
+  }
+
+  const nextHp = Math.max(1, Math.min(stats.maxHp, state.player.hp + choice.hpDelta));
+  const nextEther = Math.max(0, Math.min(stats.maxEther, state.player.ether + choice.etherDelta));
+  const nextCopper = Math.max(0, state.player.copper + choice.copperDelta);
+
+  const resolvedEvent: FactEvent = {
+    turn: 0,
+    type: 'WILD_EVENT_RESOLVED',
+    actor: 'PLAYER',
+    message: `🧭 【${wildEvent.title}】选择「${choice.label}」：${choice.outcomeText}`,
+    payload: {
+      eventId: wildEvent.id,
+      choiceId: choice.id,
+      copperDelta: choice.copperDelta,
+      hpDelta: choice.hpDelta,
+      etherDelta: choice.etherDelta,
+    },
+  };
+
+  let nextState: GameState = appendFactLogs(
+    {
+      ...state,
+      pendingWildEvent: null,
+      player: {
+        ...state.player,
+        hp: nextHp,
+        ether: nextEther,
+        copper: nextCopper,
+        inventory: {
+          ...state.player.inventory,
+          materials: nextMaterials,
+        },
+      },
+    },
+    [resolvedEvent],
+  );
+  const collectedEvents: FactEvent[] = [resolvedEvent];
+
+  if (choice.factionId && choice.reputationDelta !== 0) {
+    const repRes = addFactionReputation(nextState, choice.factionId, choice.reputationDelta);
+    nextState = repRes.state;
+    collectedEvents.push(...repRes.events);
+  }
+  if (choice.npcId && choice.affinityDelta !== 0) {
+    const bondRes = addNpcAffinity(nextState, choice.npcId, choice.affinityDelta);
+    nextState = bondRes.state;
+    collectedEvents.push(...bondRes.events);
+  }
+
+  if (choice.triggerCombatMonsterId) {
+    const mon = getMonsterById(choice.triggerCombatMonsterId);
+    const combatState = createCombatState({
+      classId: nextState.player.classId,
+      level: nextState.player.level,
+      monsterId: mon.id,
+      equippedIds: getEquippedIdList(nextState.player.equipped),
+      initialCopper: nextState.player.copper,
+      initialHp: Math.max(1, nextState.player.hp),
+      initialEther: Math.max(0, nextState.player.ether),
+      consumables: nextState.player.inventory.consumables,
+      reagents: nextState.player.inventory.materials,
+      rescueCostDiscountRatio: getRescueDiscountRatio(nextState),
+      companionId: nextState.activeCompanion?.companionId ?? null,
+    });
+    const encounterFact: FactEvent = {
+      turn: 0,
+      type: 'ENCOUNTER_TRIGGERED',
+      actor: 'SYSTEM',
+      message: `⚔️ 奇遇触发遇敌：迎面遭遇「${mon.name}」！`,
+      payload: { monsterId: mon.id, fromWildEventId: wildEvent.id },
+    };
+    nextState = appendFactLogs(
+      {
+        ...nextState,
+        codex: recordMonsterEncounter(nextState.codex, mon.id),
+        activeCombat: combatState,
+        lastCombatLoot: null,
+      },
+      [encounterFact],
+    );
+    collectedEvents.push(encounterFact);
+  }
+
+  const questSynced = syncQuestReadiness(nextState);
+  nextState = questSynced.state;
+  collectedEvents.push(...questSynced.events);
+
+  return {
+    ok: true,
+    state: nextState,
+    events: collectedEvents,
   };
 }

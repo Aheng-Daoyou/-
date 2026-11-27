@@ -3,6 +3,7 @@ import {
   canExecuteAction,
   CONSUMABLES_DATA,
   getClassSkills,
+  getCompanionById,
   getEffectivePlayerDef,
   getMaterialById,
   getMonsterById,
@@ -156,6 +157,7 @@ export default function CombatModule() {
   const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [targetIdx, setTargetIdx] = useState(0);
   const [preferReagent, setPreferReagent] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [hitFx, setHitFx] = useState<CombatFxState | null>(null);
@@ -272,8 +274,13 @@ export default function CombatModule() {
               activeSkill.optionalReagent.qty,
         );
         const pending: CombatAction = combat.player.chanting
-          ? { type: 'RELEASE_CHANT' }
-          : { type: 'USE_SKILL', skillId: activeSkill.id, useReagent: canReag };
+          ? { type: 'RELEASE_CHANT', targetIndex: resolvedTargetIdx }
+          : {
+              type: 'USE_SKILL',
+              skillId: activeSkill.id,
+              useReagent: canReag,
+              targetIndex: resolvedTargetIdx,
+            };
         if (canExecuteAction(combat, pending).ok) {
           executeTurn(pending);
         }
@@ -281,11 +288,18 @@ export default function CombatModule() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [combat, classSkills, selectedIdx, preferReagent]);
+  }, [combat, classSkills, selectedIdx, preferReagent, targetIdx]);
 
   if (!gameState || !combat) return null;
 
-  const { player, enemy } = combat;
+  const { player } = combat;
+  const enemies = combat.enemies && combat.enemies.length > 0 ? combat.enemies : [combat.enemy];
+  const resolvedTargetIdx =
+    enemies[targetIdx] && enemies[targetIdx].hp > 0
+      ? targetIdx
+      : Math.max(0, enemies.findIndex((e) => e.hp > 0));
+  const enemy = enemies[resolvedTargetIdx] ?? combat.enemy;
+  const activeCompanionData = combat.companionId ? getCompanionById(combat.companionId) : null;
   const monsterData = getMonsterById(enemy.monsterId);
   const isBoss = monsterData.niche === 'LORD';
   const ongoing = combat.status === 'ONGOING';
@@ -301,15 +315,21 @@ export default function CombatModule() {
   );
 
   const pendingAction: CombatAction = player.chanting
-    ? { type: 'RELEASE_CHANT' }
-    : { type: 'USE_SKILL', skillId: activeSkill.id, useReagent: canUseReagent };
+    ? { type: 'RELEASE_CHANT', targetIndex: resolvedTargetIdx }
+    : {
+        type: 'USE_SKILL',
+        skillId: activeSkill.id,
+        useReagent: canUseReagent,
+        targetIndex: resolvedTargetIdx,
+      };
   const actionCheck = canExecuteAction(combat, pendingAction);
 
   const enemyHpPct = Math.min(100, Math.round((enemy.hp / Math.max(1, enemy.maxHp)) * 100));
   const playerHpPct = Math.min(100, Math.round((player.hp / Math.max(1, player.maxHp)) * 100));
   const playerEthPct = Math.min(100, Math.round((player.ether / Math.max(1, player.maxEther)) * 100));
 
-  const intent = combat.nextEnemyIntent;
+  const intent =
+    combat.nextEnemyIntents?.[resolvedTargetIdx] ?? combat.nextEnemyIntent;
   const isCalmIntent =
     intent?.type === 'CHARGE' ||
     intent?.type === 'HEAL' ||
@@ -362,6 +382,11 @@ export default function CombatModule() {
                   [构装 · {combat.activeConstruct.skillName}] 余{combat.activeConstruct.remainingTurns}
                 </span>
               )}
+              {activeCompanionData && (
+                <span className="v8-wax-chip moss" style={{ padding: '2px 9px', fontSize: '0.68rem' }}>
+                  🤝 {activeCompanionData.name}
+                </span>
+              )}
             </div>
           </div>
 
@@ -385,8 +410,51 @@ export default function CombatModule() {
         </button>
       </div>
 
-      {/* 2. 右侧平地接地魔物（明确靠右、绝不居中、零厚重外框） */}
+      {/* 2. 右侧平地接地魔物（明确靠右、绝不居中、零厚重外框；1v2 时支持点击切换锁定目标） */}
       <div className={`v17-enemy-stage ${isBoss ? 'boss' : ''}`}>
+        {enemies.length > 1 && ongoing && (
+          <div
+            role="radiogroup"
+            aria-label="切换战斗锁定目标"
+            style={{
+              display: 'flex',
+              gap: 8,
+              flexWrap: 'wrap',
+              justifyContent: 'flex-end',
+              marginBottom: 8,
+              zIndex: 6,
+            }}
+          >
+            {enemies.map((en, idx) => {
+              const isCurrent = idx === resolvedTargetIdx;
+              const isDead = en.hp <= 0;
+              const enIntent = combat.nextEnemyIntents?.[idx];
+              return (
+                <button
+                  key={`${en.monsterId}-${idx}`}
+                  type="button"
+                  disabled={isDead}
+                  onClick={() => setTargetIdx(idx)}
+                  className={`v8-wax-chip ${isCurrent ? 'wine' : 'gold'}`}
+                  style={{
+                    cursor: isDead ? 'not-allowed' : 'pointer',
+                    opacity: isDead ? 0.42 : isCurrent ? 1 : 0.78,
+                    padding: '5px 10px',
+                    border: isCurrent
+                      ? '1px solid rgba(255, 224, 150, 0.85)'
+                      : '1px solid rgba(160, 175, 210, 0.3)',
+                  }}
+                >
+                  {isDead
+                    ? `✕ ${en.name} (已倒下)`
+                    : `${isCurrent ? '🎯 ' : ''}${en.name} ${en.hp}/${en.maxHp}${
+                        en.armorStacks > 0 ? ` · 甲${en.armorStacks}` : ''
+                      }${enIntent ? ` · ${enIntent.label}` : ''}`}
+                </button>
+              );
+            })}
+          </div>
+        )}
         {ongoing && intent && (
           <div className={`v17-intent-blade ${isCalmIntent ? 'calm' : 'danger'}`} aria-live="polite">
             <span className="v17-intent-orb">
@@ -521,6 +589,7 @@ export default function CombatModule() {
                           sk.optionalReagent &&
                           (player.reagents[sk.optionalReagent.materialId] ?? 0) >= sk.optionalReagent.qty,
                       ),
+                      targetIndex: resolvedTargetIdx,
                     };
                     const usable = canExecuteAction(combat, testAct).ok;
                     const costShort = sk.consumesShieldAsTrueDamage

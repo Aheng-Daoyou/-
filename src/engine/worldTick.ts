@@ -3,6 +3,7 @@ import { createCombatState } from './combat/index.ts';
 import {
   computePlayerStats,
   getClassGrowthTable,
+  getCompanionById,
   getEquippedIdList,
   getMonsterById,
   getRegionById,
@@ -150,6 +151,36 @@ export function advanceWorldDay(
   const storySynced = syncStoryUnlocks(workingState, { appendToLogs: true });
   workingState = storySynced.state;
   orderedEvents.push(...storySynced.events);
+
+  if (workingState.activeCompanion) {
+    const nextCompDays = workingState.activeCompanion.remainingDays - 1;
+    const comp = getCompanionById(workingState.activeCompanion.companionId);
+    if (nextCompDays <= 0) {
+      const expireEvent: FactEvent = {
+        turn: 0,
+        type: 'COMPANION_EXPIRED',
+        actor: 'SYSTEM',
+        message: `🤝 酒馆同伴「${comp.name}」的 3 日同行契约已满期，在灰棘堡暂别离队。`,
+        payload: { companionId: comp.id },
+      };
+      workingState = appendFactLogs(
+        {
+          ...workingState,
+          activeCompanion: null,
+        },
+        [expireEvent],
+      );
+      orderedEvents.push(expireEvent);
+    } else {
+      workingState = {
+        ...workingState,
+        activeCompanion: {
+          ...workingState.activeCompanion,
+          remainingDays: nextCompDays,
+        },
+      };
+    }
+  }
 
   return {
     ok: true,

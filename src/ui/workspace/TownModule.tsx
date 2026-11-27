@@ -4,6 +4,7 @@ import {
   buildAllFactionStandings,
   buildQuestViews,
   canCraftRecipe,
+  COMPANIONS_DATA,
   CONSUMABLES_DATA,
   evaluatePromotionEligibility,
   getAdjacentConnections,
@@ -269,6 +270,7 @@ export default function TownModule({
   const sellEquipment = useGameStore((s) => s.sellEquipment);
   const listenGossip = useGameStore((s) => s.listenGossip);
   const restAtTavern = useGameStore((s) => s.restAtTavern);
+  const hireCompanion = useGameStore((s) => s.hireCompanion);
 
   const voiceEnabled = useUiSettingsStore((s) => s.voiceEnabled);
   const setVoiceEnabled = useUiSettingsStore((s) => s.setVoiceEnabled);
@@ -1290,6 +1292,58 @@ export default function TownModule({
                     </p>
                   </div>
                 )}
+                <div className="v4-module-card tone-gold" style={{ marginTop: 12 }}>
+                  <div className="ledger-row-head" style={{ marginBottom: 8 }}>
+                    <strong style={{ color: 'var(--ink-light)', fontSize: '0.96rem' }}>
+                      酒馆佣兵招募 · 三日同行契约
+                    </strong>
+                    {gameState.activeCompanion ? (
+                      <span className="status-tag moss">
+                        当前同行：{COMPANIONS_DATA.find((c) => c.id === gameState.activeCompanion?.companionId)?.name}（余 {gameState.activeCompanion.remainingDays} 日）
+                      </span>
+                    ) : (
+                      <span className="status-tag">未招募同行伙伴</span>
+                    )}
+                  </div>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                    {COMPANIONS_DATA.map((comp) => {
+                      const isActive = gameState.activeCompanion?.companionId === comp.id;
+                      const canAfford = player.copper >= comp.hireCost;
+                      return (
+                        <div key={comp.id} className="v4-module-card tone-ether">
+                          <div className="ledger-row-head">
+                            <strong style={{ color: 'var(--ink-light)' }}>{comp.name}</strong>
+                            <span className="status-tag gold v10-num">
+                              {comp.hireCost} 铜 / {comp.durationDays}日
+                            </span>
+                          </div>
+                          <div style={{ fontSize: '0.75rem', color: 'var(--emerald)', marginBottom: 4 }}>
+                            {comp.role}
+                          </div>
+                          <p className="ledger-row-desc" style={{ marginBottom: 8 }}>{comp.description}</p>
+                          <button
+                            type="button"
+                            className="btn-ink-line sm"
+                            disabled={isActive || !canAfford}
+                            onClick={() => {
+                              hireCompanion(comp.id);
+                              triggerNpcSpeech({
+                                voiceKey: 'tavern_greet_1',
+                                text: `「${comp.name} 可是一位信得过的好手，接下来的荒野旅途就请多互相照应啦！」`,
+                              });
+                            }}
+                          >
+                            {isActive
+                              ? `随行中（余 ${gameState.activeCompanion?.remainingDays} 日）`
+                              : canAfford
+                                ? `雇佣同行（-${comp.hireCost} 铜）`
+                                : `铜币不足（需 ${comp.hireCost} 铜）`}
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </div>
                 <EcologyBriefingCard
                   day={world.day}
                   items={gameState.dailyBriefings}

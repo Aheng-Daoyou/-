@@ -2,6 +2,7 @@ import {
   COMBAT_RULES_DATA,
   computePlayerStats,
   getClassById,
+  getCompanionById,
   getConsumableById,
   getMaterialById,
   getMonsterById,
@@ -15,6 +16,7 @@ import {
 import type {
   CombatRulesData,
   FactEvent,
+  MonsterData,
   SkillData,
 } from '../types.ts';
 import {
@@ -151,6 +153,28 @@ export function resolveDefeatRescue(
 /**
  * 创建初始战斗状态（纯函数，读取 data/ JSON 数据）。
  */
+function buildEnemyCombatUnit(monster: MonsterData): EnemyCombatState {
+  return {
+    monsterId: monster.id,
+    name: monster.name,
+    nicheLabel: monster.nicheLabel,
+    hp: monster.stats.hp,
+    maxHp: monster.stats.hp,
+    atk: monster.stats.atk,
+    def: monster.stats.def,
+    spd: monster.stats.spd,
+    armorStacks: monster.initialArmorStacks,
+    initialArmorStacks: monster.initialArmorStacks,
+    brokenTurns: 0,
+    brokenJustApplied: false,
+    burrowed: false,
+    isCharged: false,
+    chargedInterruptible: false,
+    dot: null,
+    intentIndex: 0,
+  };
+}
+
 export function createCombatState(config: CreateCombatConfig): CombatState {
   const cls = getClassById(config.classId);
   const monster = getMonsterById(config.monsterId);
@@ -213,37 +237,32 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     rescueCostDiscountRatio: config.rescueCostDiscountRatio ?? 0,
   };
 
-  const enemy: EnemyCombatState = {
-    monsterId: monster.id,
-    name: monster.name,
-    nicheLabel: monster.nicheLabel,
-    hp: monster.stats.hp,
-    maxHp: monster.stats.hp,
-    atk: monster.stats.atk,
-    def: monster.stats.def,
-    spd: monster.stats.spd,
-    armorStacks: monster.initialArmorStacks,
-    initialArmorStacks: monster.initialArmorStacks,
-    brokenTurns: 0,
-    brokenJustApplied: false,
-    burrowed: false,
-    isCharged: false,
-    chargedInterruptible: false,
-    dot: null,
-    intentIndex: 0,
-  };
+  const primaryEnemy = buildEnemyCombatUnit(monster);
+  const extraEnemies = (config.extraMonsterIds ?? []).map((id) =>
+    buildEnemyCombatUnit(getMonsterById(id)),
+  );
+  const enemies: EnemyCombatState[] = [primaryEnemy, ...extraEnemies];
+  const nextEnemyIntents = enemies.map((e) =>
+    buildEnemyIntentPreview(player, e, getMonsterById(e.monsterId)),
+  );
+  const enemy = enemies[0];
+  const nextEnemyIntent = nextEnemyIntents[0]!;
 
-  const nextEnemyIntent = buildEnemyIntentPreview(player, enemy, monster);
+  const startMessage =
+    enemies.length > 1
+      ? `遭遇 ${enemies.length} 名敌手：${enemies.map((e) => `${e.name}(HP ${e.maxHp})`).join(' 与 ')}！首要目标下回合意图：${nextEnemyIntent.label}。`
+      : `遭遇 ${monster.name}（${monster.nicheLabel}，HP ${monster.stats.hp}${monster.initialArmorStacks > 0 ? `，护甲 ${monster.initialArmorStacks} 层` : ''}）！下回合意图：${nextEnemyIntent.label}。`;
 
   const startEvent: FactEvent = {
     turn: 1,
     type: 'COMBAT_STARTED',
     actor: 'SYSTEM',
-    message: `遭遇 ${monster.name}（${monster.nicheLabel}，HP ${monster.stats.hp}${monster.initialArmorStacks > 0 ? `，护甲 ${monster.initialArmorStacks} 层` : ''}）！下回合意图：${nextEnemyIntent.label}。`,
+    message: startMessage,
     payload: {
       classId: player.classId,
       level: player.level,
       monsterId: monster.id,
+      enemyIds: enemies.map((e) => e.monsterId),
       initialArmorStacks: monster.initialArmorStacks,
       nextIntentId: nextEnemyIntent.intentId,
     },
@@ -254,9 +273,13 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     status: 'ONGOING',
     player,
     enemy,
+    enemies,
     activeDomain: null,
     activeConstruct: null,
     nextEnemyIntent,
+    nextEnemyIntents,
+    selectedTargetIndex: 0,
+    companionId: config.companionId ?? null,
     triggeredBreakKill: false,
     totalBreaksTriggered: 0,
     defeatRescue: null,
@@ -347,10 +370,31 @@ export function resolveCombatTurn(
     throw new Error(validation.reason ?? 'Invalid combat action');
   }
 
-  const monster = getMonsterById(state.enemy.monsterId);
+  const enemies: MutableEnemy[] =
+    state.enemies && state.enemies.length > 1
+      ? state.enemies.map((e) => cloneEnemy(e))
+      : [cloneEnemy(state.enemy)];
+  let targetIdx =
+    (action.type === 'USE_SKILL' || action.type === 'RELEASE_CHANT') &&
+    action.targetIndex !== undefined
+      ? Math.max(0, Math.min(enemies.length - 1, Math.floor(action.targetIndex)))
+      : Math.max(0, Math.min(enemies.length - 1, state.selectedTargetIndex ?? 0));
+  if (enemies[targetIdx] && enemies[targetIdx].hp <= 0) {
+    const aliveIdx = enemies.findIndex((e) => e.hp > 0);
+    if (aliveIdx >= 0) targetIdx = aliveIdx;
+  }
+
+  let activeIdx = targetIdx;
+  let enemy = enemies[activeIdx]!;
+  let monster = getMonsterById(enemy.monsterId);
+  const selectEnemyContext = (idx: number) => {
+    activeIdx = idx;
+    enemy = enemies[idx]!;
+    monster = getMonsterById(enemy.monsterId);
+  };
+
   const turn = state.turn;
   const player = clonePlayer(state.player);
-  const enemy = cloneEnemy(state.enemy);
   let activeDomain: ActiveDomain | null = state.activeDomain ? { ...state.activeDomain } : null;
   let activeConstruct: ActiveConstruct | null = state.activeConstruct
     ? { ...state.activeConstruct }
@@ -362,8 +406,9 @@ export function resolveCombatTurn(
   let currentRng = rng;
   const events: FactEvent[] = [];
 
-  let enemyActedThisTurn = false;
-  let enemyTurnInterrupted = false;
+  const enemyActedFlags = enemies.map(() => false);
+  const enemyInterruptedFlags = enemies.map(() => false);
+  const fallenNotified = enemies.map((e) => e.hp <= 0);
 
   const pushEvent = (event: Omit<FactEvent, 'turn'>) => {
     events.push({ turn, ...event });
@@ -411,9 +456,9 @@ export function resolveCombatTurn(
         if (enemy.isCharged && enemy.chargedInterruptible) {
           enemy.isCharged = false;
           enemy.chargedInterruptible = false;
-          if (!enemyActedThisTurn) {
+          if (!enemyActedFlags[activeIdx]) {
             // 敌方上回合蓄力完成，本回合原本要释放蓄力大招 -> 立即打断并跳过
-            enemyTurnInterrupted = true;
+            enemyInterruptedFlags[activeIdx] = true;
             enemy.intentIndex = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
             pushEvent({
               type: 'ENEMY_CHARGE_INTERRUPTED',
@@ -439,11 +484,11 @@ export function resolveCombatTurn(
             });
           }
         } else if (
-          !enemyActedThisTurn &&
+          !enemyActedFlags[activeIdx] &&
           currentIntent.type === 'CHARGE' &&
           (currentIntent.interruptible ?? true)
         ) {
-          enemyTurnInterrupted = true;
+          enemyInterruptedFlags[activeIdx] = true;
           enemy.isCharged = false;
           enemy.chargedInterruptible = false;
           // 跳过 CHARGE 及其紧随其后的释放招式（如果存在）
@@ -482,19 +527,32 @@ export function resolveCombatTurn(
   const checkEnemyDefeated = (brokeOnThisHit: boolean) => {
     if (enemy.hp <= 0 && status === 'ONGOING') {
       enemy.hp = 0;
-      status = 'VICTORY';
-      triggeredBreakKill = brokeOnThisHit || enemy.brokenTurns > 0;
-      pushEvent({
-        type: 'COMBAT_VICTORY',
-        actor: 'SYSTEM',
-        message: `🏆 击败了 ${enemy.name}！${triggeredBreakKill ? '（触发「破防击杀」，Slot B 移除空槽！）' : ''}`,
-        payload: {
-          monsterId: enemy.monsterId,
-          triggeredBreakKill,
-          totalBreaksTriggered,
-          turns: turn,
-        },
-      });
+      const allDead = enemies.every((e) => e.hp <= 0);
+      if (allDead) {
+        status = 'VICTORY';
+        triggeredBreakKill = brokeOnThisHit || enemy.brokenTurns > 0;
+        const defeatedNames = enemies.map((e) => e.name).join(' 与 ');
+        pushEvent({
+          type: 'COMBAT_VICTORY',
+          actor: 'SYSTEM',
+          message: `🏆 击败了 ${defeatedNames}！${triggeredBreakKill ? '（触发「破防击杀」，Slot B 移除空槽！）' : ''}`,
+          payload: {
+            monsterId: enemy.monsterId,
+            monsterIds: enemies.map((e) => e.monsterId),
+            triggeredBreakKill,
+            totalBreaksTriggered,
+            turns: turn,
+          },
+        });
+      } else if (!fallenNotified[activeIdx]) {
+        fallenNotified[activeIdx] = true;
+        pushEvent({
+          type: 'DAMAGE_DEALT',
+          actor: 'SYSTEM',
+          message: `💀 ${enemy.name} 已被击倒！继续应对剩余敌手！`,
+          payload: { monsterId: enemy.monsterId, targetDefeated: true, targetIndex: activeIdx },
+        });
+      }
     }
   };
 
@@ -791,10 +849,19 @@ export function resolveCombatTurn(
       });
 
       const hits = skill.hitCount ?? 1;
-      for (let i = 0; i < hits; i += 1) {
-        resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hits });
+      const targets = skill.aoe
+        ? enemies.map((_, idx) => idx).filter((idx) => enemies[idx].hp > 0)
+        : [targetIdx];
+      for (const tIdx of targets) {
+        selectEnemyContext(tIdx);
+        for (let i = 0; i < hits; i += 1) {
+          resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hits });
+          if (status !== 'ONGOING') break;
+        }
         if (status !== 'ONGOING') break;
       }
+      const nextAlive = enemies.findIndex((e) => e.hp > 0);
+      if (nextAlive >= 0) selectEnemyContext(nextAlive);
       return;
     }
 
@@ -1036,22 +1103,31 @@ export function resolveCombatTurn(
       return;
     }
 
-    // 5. 直接攻击类技能（含多段）
+    // 5. 直接攻击类技能（含多段与群体 AOE）
     const hitCount = skill.hitCount ?? 1;
-    for (let i = 0; i < hitCount; i += 1) {
-      resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hitCount });
-      if (status !== 'ONGOING') {
-        break;
+    const targets = skill.aoe
+      ? enemies.map((_, idx) => idx).filter((idx) => enemies[idx].hp > 0)
+      : [targetIdx];
+    for (const tIdx of targets) {
+      selectEnemyContext(tIdx);
+      for (let i = 0; i < hitCount; i += 1) {
+        resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hitCount });
+        if (status !== 'ONGOING') {
+          break;
+        }
       }
+      if (status !== 'ONGOING') break;
     }
+    const nextAlive = enemies.findIndex((e) => e.hp > 0);
+    if (nextAlive >= 0) selectEnemyContext(nextAlive);
   };
 
-  const executeEnemyAction = () => {
-    if (status !== 'ONGOING' || enemy.hp <= 0 || enemyTurnInterrupted) {
+  const executeSingleEnemyTurn = () => {
+    if (status !== 'ONGOING' || enemy.hp <= 0 || enemyInterruptedFlags[activeIdx]) {
       return;
     }
 
-    enemyActedThisTurn = true;
+    enemyActedFlags[activeIdx] = true;
 
     // 1. 长耳岩兔残血逃跑判定
     if (isFleeWarningActive(enemy, monster)) {
@@ -1373,6 +1449,19 @@ export function resolveCombatTurn(
     }
   };
 
+  const executeEnemyAction = () => {
+    for (let eIdx = 0; eIdx < enemies.length; eIdx += 1) {
+      if (status !== 'ONGOING') break;
+      if (enemies[eIdx].hp <= 0 || enemyInterruptedFlags[eIdx]) continue;
+      selectEnemyContext(eIdx);
+      executeSingleEnemyTurn();
+    }
+    const firstAlive = enemies.findIndex((e) => e.hp > 0);
+    if (firstAlive >= 0) {
+      selectEnemyContext(firstAlive);
+    }
+  };
+
   // === 决定本回合行动先后手 ===
   const playerHasPriority =
     action.type === 'USE_CONSUMABLE' ||
@@ -1401,6 +1490,8 @@ export function resolveCombatTurn(
   // === 回合末 & 下一回合初状态结算（仅在战斗持续时） ===
   let nextTurn = turn;
   if (status === 'ONGOING' && activeConstruct && activeConstruct.remainingTurns > 0) {
+    const aliveIdx = Math.max(0, enemies.findIndex((e) => e.hp > 0));
+    selectEnemyContext(aliveIdx);
     const constructPassive = player.passives.find((p) => p.trigger === 'ON_CONSTRUCT_ACTIVE');
     const conduitMult = hasAffix(player, 'affix_conduit_overcharge') ? 1.25 : 1.0;
     const passiveMult = constructPassive ? 1.25 : 1.0;
@@ -1450,24 +1541,69 @@ export function resolveCombatTurn(
     }
   }
 
+  if (status === 'ONGOING' && state.companionId) {
+    const comp = getCompanionById(state.companionId);
+    const fx = comp.assistEffect;
+    const assistNotes: string[] = [];
+    if (fx.shieldGain > 0) {
+      player.shield += fx.shieldGain;
+      assistNotes.push(`护盾 +${fx.shieldGain}`);
+    }
+    if (fx.healHp > 0) {
+      const before = player.hp;
+      player.hp = Math.min(player.maxHp, player.hp + fx.healHp);
+      assistNotes.push(`生命 +${player.hp - before}`);
+    }
+    if (fx.restoreEther > 0) {
+      const before = player.ether;
+      player.ether = Math.min(player.maxEther, player.ether + fx.restoreEther);
+      assistNotes.push(`星素 +${player.ether - before}`);
+    }
+    let companionBroke = false;
+    if (fx.bonusDamage > 0 || fx.armorBreak > 0) {
+      const aliveIdx = Math.max(0, enemies.findIndex((e) => e.hp > 0));
+      selectEnemyContext(aliveIdx);
+      if (fx.bonusDamage > 0) {
+        enemy.hp = Math.max(0, enemy.hp - fx.bonusDamage);
+        assistNotes.push(`对 ${enemy.name} 造成 ${fx.bonusDamage} 穿刺伤害`);
+      }
+      if (fx.armorBreak > 0 && enemy.hp > 0) {
+        companionBroke = applyArmorBreakToEnemy(fx.armorBreak, comp.name);
+      }
+      checkEnemyDefeated(companionBroke);
+    }
+    if (assistNotes.length > 0) {
+      pushEvent({
+        type: 'COMPANION_ASSIST',
+        actor: 'PLAYER',
+        message: `🤝 同行佣兵「${comp.name}」协同支援：${assistNotes.join('、')}！`,
+        payload: { companionId: comp.id, notes: assistNotes },
+      });
+    }
+  }
+
   if (status === 'ONGOING') {
-    // 1. 敌方腐蚀 DoT 结算
-    if (enemy.dot && enemy.dot.remainingTurns > 0) {
-      const dotDmg = enemy.dot.damagePerTurn;
+    // 1. 敌方腐蚀 DoT 结算（遍历全部存活目标）
+    for (let eIdx = 0; eIdx < enemies.length; eIdx += 1) {
+      if (status !== 'ONGOING') break;
+      const curEnemy = enemies[eIdx]!;
+      if (curEnemy.hp <= 0 || !curEnemy.dot || curEnemy.dot.remainingTurns <= 0) continue;
+      selectEnemyContext(eIdx);
+      const dotDmg = enemy.dot!.damagePerTurn;
       enemy.hp = Math.max(0, enemy.hp - dotDmg);
-      const nextDotTurns = enemy.dot.remainingTurns - 1;
+      const nextDotTurns = enemy.dot!.remainingTurns - 1;
       pushEvent({
         type: 'DOT_TICK',
         actor: 'PLAYER',
-        message: `🧪 「${enemy.dot.sourceName}」腐蚀生效，${enemy.name} 损失 ${dotDmg} 点生命值。`,
+        message: `🧪 「${enemy.dot!.sourceName}」腐蚀生效，${enemy.name} 损失 ${dotDmg} 点生命值。`,
         payload: {
-          sourceSkillId: enemy.dot.sourceSkillId,
+          sourceSkillId: enemy.dot!.sourceSkillId,
           damage: dotDmg,
           enemyHpAfter: enemy.hp,
           remainingTurns: nextDotTurns,
         },
       });
-      enemy.dot = nextDotTurns > 0 ? { ...enemy.dot, remainingTurns: nextDotTurns } : null;
+      enemy.dot = nextDotTurns > 0 ? { ...enemy.dot!, remainingTurns: nextDotTurns } : null;
       checkEnemyDefeated(false);
     }
   }
@@ -1496,12 +1632,15 @@ export function resolveCombatTurn(
       }
     }
 
-    // 4. 破防回合递减（若本回合刚触发破防，保留至下一整回合）
-    if (enemy.brokenTurns > 0) {
-      if (enemy.brokenJustApplied) {
-        enemy.brokenJustApplied = false;
-      } else {
-        enemy.brokenTurns = Math.max(0, enemy.brokenTurns - 1);
+    // 4. 破防回合递减（遍历全部存活目标）
+    for (const curEnemy of enemies) {
+      if (curEnemy.hp <= 0) continue;
+      if (curEnemy.brokenTurns > 0) {
+        if (curEnemy.brokenJustApplied) {
+          curEnemy.brokenJustApplied = false;
+        } else {
+          curEnemy.brokenTurns = Math.max(0, curEnemy.brokenTurns - 1);
+        }
       }
     }
 
@@ -1564,17 +1703,33 @@ export function resolveCombatTurn(
     }
   }
 
-  const nextEnemyIntent =
-    status === 'ONGOING' ? buildEnemyIntentPreview(player, enemy, monster) : null;
+  const firstAliveFinal = enemies.findIndex((e) => e.hp > 0);
+  const finalTargetIdx =
+    firstAliveFinal >= 0
+      ? enemies[targetIdx] && enemies[targetIdx].hp > 0
+        ? targetIdx
+        : firstAliveFinal
+      : 0;
+  const finalEnemy = enemies[finalTargetIdx]!;
+  const nextEnemyIntents = enemies.map((e) =>
+    status === 'ONGOING' && e.hp > 0
+      ? buildEnemyIntentPreview(player, e, getMonsterById(e.monsterId))
+      : null,
+  );
+  const nextEnemyIntent = nextEnemyIntents[finalTargetIdx] ?? null;
 
   const nextState: CombatState = {
     turn: nextTurn,
     status,
     player,
-    enemy,
+    enemy: finalEnemy,
+    enemies,
     activeDomain,
     activeConstruct,
     nextEnemyIntent,
+    nextEnemyIntents,
+    selectedTargetIndex: finalTargetIdx,
+    companionId: state.companionId ?? null,
     triggeredBreakKill,
     totalBreaksTriggered,
     defeatRescue,

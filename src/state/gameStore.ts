@@ -32,9 +32,11 @@ import {
   exploreEncounter,
   gatherAtCurrentNode,
   getMonsterById,
+  hireTavernCompanion,
   listenTavernGossip,
   promotePlayerClass,
   resolveStoryChoice,
+  resolveWildEventChoice,
   restAtTavern,
   sellConsumableToShop,
   sellEquipmentToShop,
@@ -196,6 +198,8 @@ export interface GameStoreState {
   listenGossip: () => void;
   promoteClass: (targetClassId: string) => void;
   chooseStoryBranch: (chapterId: string, choiceId: string) => void;
+  hireCompanion: (companionId: string) => void;
+  resolveWildEvent: (choiceId: string) => void;
 
   // M4/M5/M6 世界日推进与制作人验收调试指令（纯引擎驱动）
   advanceDay: () => void;
@@ -696,6 +700,18 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => resolveStoryChoice(s, chapterId, choiceId),
         (out) => out.meta?.choice.outcomeText ?? out.events[0]?.message ?? null,
+      ),
+
+    hireCompanion: (companionId) =>
+      applyEngineAction(
+        (s) => hireTavernCompanion(s, companionId),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    resolveWildEvent: (choiceId) =>
+      applyEngineAction(
+        (s) => resolveWildEventChoice(s, choiceId),
+        (out) => out.events[0]?.message ?? null,
       ),
 
     advanceDay: () =>

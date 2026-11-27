@@ -1,0 +1,50 @@
+[
+  {
+    "id": "comp_garrick",
+    "name": "铁盾佣兵 · 加里克",
+    "title": "前哨重盾老兵",
+    "hireCost": 75,
+    "durationDays": 3,
+    "role": "前排护卫 · 每回合末凝聚 +14 铁壁护盾",
+    "description": "曾效力灰棘堡城防队的退伍重盾兵，擅长在混战间隙举盾稳住阵线，大幅降低多目标围攻损耗。",
+    "assistEffect": {
+      "shieldGain": 14,
+      "healHp": 0,
+      "restoreEther": 0,
+      "bonusDamage": 0,
+      "armorBreak": 0
+    }
+  },
+  {
+    "id": "comp_elara",
+    "name": "草药修女 · 伊拉拉",
+    "title": "苍根与晨星行医",
+    "hireCost": 80,
+    "durationDays": 3,
+    "role": "随行医护 · 每回合末恢复 16 生命与 3 星素",
+    "description": "随身携带新鲜星苔药膏与暖炉清茶的巡行医女，能于激战回合间隙持续稳定开拓者的生命与星素循环。",
+    "assistEffect": {
+      "shieldGain": 0,
+      "healHp": 16,
+      "restoreEther": 3,
+      "bonusDamage": 0,
+      "armorBreak": 0
+    }
+  },
+  {
+    "id": "comp_kael",
+    "name": "霜风斥候 · 凯尔",
+    "title": "北境猎狼手",
+    "hireCost": 90,
+    "durationDays": 3,
+    "role": "精准协战 · 每回合末造成 18 穿透伤并削减 1 层护甲",
+    "description": "常年在霜星裂谷边线活动的老练弩手，能抓住魔物转身刹那以淬星弩矢撕裂敌方护甲。",
+    "assistEffect": {
+      "shieldGain": 0,
+      "healHp": 0,
+      "restoreEther": 0,
+      "bonusDamage": 18,
+      "armorBreak": 1
+    }
+  }
+]

@@ -515,6 +515,47 @@ export const StoryChapterSchema = z.object({
   choices: z.array(StoryChoiceSchema).min(1),
 });
 
+export const WildEventChoiceSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  outcomeText: z.string().min(1),
+  copperDelta: z.number().int(),
+  hpDelta: z.number().int(),
+  etherDelta: z.number().int(),
+  factionId: z.string().min(1).nullable(),
+  reputationDelta: z.number().int(),
+  npcId: z.string().min(1).nullable(),
+  affinityDelta: z.number().int(),
+  grantMaterialId: z.string().min(1).nullable(),
+  grantMaterialQty: z.number().int().min(0),
+  triggerCombatMonsterId: z.string().min(1).nullable(),
+});
+
+export const WildEventSchema = z.object({
+  id: z.string().min(1),
+  title: z.string().min(1),
+  regionId: z.string().min(1),
+  description: z.string().min(1),
+  choices: z.array(WildEventChoiceSchema).min(1),
+});
+
+export const CompanionSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  title: z.string().min(1),
+  hireCost: z.number().int().positive(),
+  durationDays: z.number().int().positive(),
+  role: z.string().min(1),
+  description: z.string().min(1),
+  assistEffect: z.object({
+    shieldGain: z.number().int().min(0),
+    healHp: z.number().int().min(0),
+    restoreEther: z.number().int().min(0),
+    bonusDamage: z.number().int().min(0),
+    armorBreak: z.number().int().min(0),
+  }),
+});
+
 export type RegionData = z.infer<typeof RegionSchema>;
 export type NodeData = z.infer<typeof NodeSchema>;
 export type EdgeData = z.infer<typeof EdgeSchema>;
@@ -531,6 +572,8 @@ export type QuestData = z.infer<typeof QuestSchema>;
 export type FallbackTemplatesData = z.infer<typeof FallbackTemplatesSchema>;
 export type NpcProfileData = z.infer<typeof NpcProfileSchema>;
 export type StoryChapterData = z.infer<typeof StoryChapterSchema>;
+export type WildEventData = z.infer<typeof WildEventSchema>;
+export type CompanionData = z.infer<typeof CompanionSchema>;
 
 export interface RawDataBundle {
   regions: unknown;
@@ -549,6 +592,8 @@ export interface RawDataBundle {
   fallbackTemplates: unknown;
   npcs: unknown;
   storyChapters: unknown;
+  wildEvents: unknown;
+  companions: unknown;
 }
 
 export interface ValidatedDataBundle {
@@ -568,4 +613,6 @@ export interface ValidatedDataBundle {
   fallbackTemplates: FallbackTemplatesData;
   npcs: NpcProfileData[];
   storyChapters: StoryChapterData[];
+  wildEvents: WildEventData[];
+  companions: CompanionData[];
 }
