@@ -1,0 +1,466 @@
+import { useRef, useState } from 'react';
+import { getClassById, getNodeById } from '../../engine/index.ts';
+import { useGameStore } from '../../state/index.ts';
+import { EditorialDrawer } from '../components/ChronicleOrnament.tsx';
+import {
+  useUiSettingsStore,
+  type MotionLevel,
+  type ReadingScale,
+} from '../settings/uiSettingsStore.ts';
+
+export function SystemOptionsDrawer({
+  initialTab = 'settings',
+  onClose,
+}: {
+  readonly initialTab?: 'settings' | 'lore' | 'mechanics';
+  readonly onClose: () => void;
+}) {
+  const [tab, setTab] = useState<'settings' | 'lore' | 'mechanics'>(initialTab);
+  const motionLevel = useUiSettingsStore((s) => s.motionLevel);
+  const particlesEnabled = useUiSettingsStore((s) => s.particlesEnabled);
+  const parallaxEnabled = useUiSettingsStore((s) => s.parallaxEnabled);
+  const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
+  const readingScale = useUiSettingsStore((s) => s.readingScale);
+
+  const setMotionLevel = useUiSettingsStore((s) => s.setMotionLevel);
+  const setParticlesEnabled = useUiSettingsStore((s) => s.setParticlesEnabled);
+  const setParallaxEnabled = useUiSettingsStore((s) => s.setParallaxEnabled);
+  const setCombatShakeEnabled = useUiSettingsStore((s) => s.setCombatShakeEnabled);
+  const setReadingScale = useUiSettingsStore((s) => s.setReadingScale);
+  const resetDefaults = useUiSettingsStore((s) => s.resetDefaults);
+
+  const motionOptions: ReadonlyArray<{ id: MotionLevel; label: string; sub: string }> = [
+    { id: 'full', label: 'L2 标准灵动', sub: '星轨微旋 · 图层呼吸 · 全动效' },
+    { id: 'subtle', label: 'L1 静谧微动', sub: '轻粒子 · 温和过渡' },
+    { id: 'off', label: '静止纸页', sub: '关闭持续动画' },
+  ];
+
+  const scaleOptions: ReadonlyArray<{ id: ReadingScale; label: string }> = [
+    { id: 'standard', label: '标准字级 (100%)' },
+    { id: 'comfortable', label: '舒展阅读 (106%)' },
+  ];
+
+  return (
+    <EditorialDrawer
+      indexCode="SYSTEM & ARCHIVE // 05"
+      title="系统选项与边疆典籍"
+      subtitle="视觉动效偏好保存在本地浏览器，随时可调；世界观卷宗供旅途查阅。"
+      wide
+      onClose={onClose}
+    >
+      <div className="editorial-tabs">
+        <button
+          type="button"
+          className={`editorial-tab ${tab === 'settings' ? 'active' : ''}`}
+          onClick={() => setTab('settings')}
+        >
+          界面与动效选项
+        </button>
+        <button
+          type="button"
+          className={`editorial-tab ${tab === 'lore' ? 'active' : ''}`}
+          onClick={() => setTab('lore')}
+        >
+          卡莱恩风物录
+        </button>
+        <button
+          type="button"
+          className={`editorial-tab ${tab === 'mechanics' ? 'active' : ''}`}
+          onClick={() => setTab('mechanics')}
+        >
+          战术与生态法则
+        </button>
+      </div>
+
+      {tab === 'settings' && (
+        <>
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>全局动效层级</strong>
+              <small>控制首页拆分图层呼吸、星环轨道与场景镜头微动</small>
+            </div>
+            <div className="option-segmented">
+              {motionOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`option-seg-btn ${motionLevel === opt.id ? 'active' : ''}`}
+                  onClick={() => setMotionLevel(opt.id)}
+                >
+                  <div>{opt.label}</div>
+                  <div style={{ fontSize: '0.68rem', opacity: 0.82, marginTop: 2 }}>{opt.sub}</div>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>2.5D 景深视差响应</strong>
+              <small>首页拆分图层随指针产生空间位移层次</small>
+            </div>
+            <div className="option-segmented">
+              <button
+                type="button"
+                className={`option-seg-btn ${parallaxEnabled ? 'active' : ''}`}
+                onClick={() => setParallaxEnabled(true)}
+              >
+                开启视差景深
+              </button>
+              <button
+                type="button"
+                className={`option-seg-btn ${!parallaxEnabled ? 'active' : ''}`}
+                onClick={() => setParallaxEnabled(false)}
+              >
+                锁定固定机位
+              </button>
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>环境晶片与花瓣粒子</strong>
+              <small>首页棱晶切面、城镇花瓣、林道星苔孢子与炉火火星</small>
+            </div>
+            <div className="option-segmented">
+              <button
+                type="button"
+                className={`option-seg-btn ${particlesEnabled ? 'active' : ''}`}
+                onClick={() => setParticlesEnabled(true)}
+              >
+                开启环境粒子
+              </button>
+              <button
+                type="button"
+                className={`option-seg-btn ${!particlesEnabled ? 'active' : ''}`}
+                onClick={() => setParticlesEnabled(false)}
+              >
+                关闭环境粒子
+              </button>
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>交锋受击震屏与刀痕演出</strong>
+              <small>命中、破甲碎晶与重击时的舞台震动反馈</small>
+            </div>
+            <div className="option-segmented">
+              <button
+                type="button"
+                className={`option-seg-btn ${combatShakeEnabled ? 'active' : ''}`}
+                onClick={() => setCombatShakeEnabled(true)}
+              >
+                开启战术震屏
+              </button>
+              <button
+                type="button"
+                className={`option-seg-btn ${!combatShakeEnabled ? 'active' : ''}`}
+                onClick={() => setCombatShakeEnabled(false)}
+              >
+                仅保留数值跳字
+              </button>
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>册页文字尺度</strong>
+              <small>调整长篇探索与数值对照时的全局字级</small>
+            </div>
+            <div className="option-segmented">
+              {scaleOptions.map((opt) => (
+                <button
+                  key={opt.id}
+                  type="button"
+                  className={`option-seg-btn ${readingScale === opt.id ? 'active' : ''}`}
+                  onClick={() => setReadingScale(opt.id)}
+                >
+                  {opt.label}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+            <button type="button" className="btn-ink-line" onClick={resetDefaults}>
+              恢复默认界面选项
+            </button>
+          </div>
+        </>
+      )}
+
+      {tab === 'lore' && (
+        <div className="ledger-list">
+          <article className="ledger-row">
+            <div className="ledger-row-head">
+              <span className="ledger-row-title">
+                <span className="ink-stamp-badge">纪元</span>
+                星落之夜与北境开拓边疆
+              </span>
+            </div>
+            <p className="ledger-row-desc">
+              三百年前，过度抽取地脉结晶引发高空星环共振崩解，炽白碎片坠穿旧王都，史称「星落之夜」。如今北境矿脉富饶却星素渗漏剧烈，灰棘堡扼守在青苔林道与赤铁矿谷交汇的玄武岩台地上，是开拓者唯一的秩序锚点。
+            </p>
+          </article>
+
+          <article className="ledger-row">
+            <div className="ledger-row-head">
+              <span className="ledger-row-title">
+                <span className="ink-stamp-badge">魔力</span>
+                地脉星素（Ley-Ether）与生物异化
+              </span>
+            </div>
+            <p className="ledger-row-desc">
+              星素沿深层地裂流动并在浅滩与矿坑渗出。荒野兽群长期吞食星矿，演化出岩甲、发光苔壳与腐蚀酸腺；而人类开拓者或以赤铁星钢导魔附魔，或借律令咏唱展开局部领域。
+            </p>
+          </article>
+
+          <article className="ledger-row">
+            <div className="ledger-row-head">
+              <span className="ledger-row-title">
+                <span className="ink-stamp-badge">势力</span>
+                灰棘堡四大行会契约
+              </span>
+            </div>
+            <p className="ledger-row-desc">
+              「星环公会」执掌生态巡查、紧急疏通与高阶二转考核；「铁砧与炉火行会」主理赤铁精炼与导魔锻造；「金色天平商联」随商路兴衰实时浮动行市价签；「翡翠守望修会」观测地脉潮汐与物种解剖图鉴。
+            </p>
+          </article>
+
+          <article className="ledger-row">
+            <div className="ledger-row-head">
+              <span className="ledger-row-title">
+                <span className="ink-stamp-badge">铁律</span>
+                星环救援队不扣兵甲规约
+              </span>
+            </div>
+            <p className="ledger-row-desc">
+              若开拓者在野外力竭倒下，驻堡救援队会循信号烟将人带回灰棘堡休整，仅收取随身铜币的 10%（向下取整）充作绷带与担架费，绝不遗失任何已穿戴装备与背包材料。
+            </p>
+          </article>
+        </div>
+      )}
+
+      {tab === 'mechanics' && (
+        <div className="ledger-list">
+          <article className="ledger-row">
+            <div className="ledger-row-title">一、纯回合制与敌方下回合意图预告</div>
+            <p className="ledger-row-desc">
+              每回合初清晰揭示敌方下一动向（普通攻击 / 蓄力准备 / 蓄力重击 / 凝结护甲 / 钻地规避 / 腐蚀攻击）。玩家从容选择技能或补给后，按双方速度（SPD）决定先后手结算。
+            </p>
+          </article>
+          <article className="ledger-row">
+            <div className="ledger-row-title">二、岩甲晶片、破防易伤与破防击杀</div>
+            <p className="ledger-row-desc">
+              披甲魔物（如 4 层岩甲的铁甲岩熊）在护甲未清零前拥有高额减伤；使用带 [破甲] 标签的技能削空岩甲后，目标陷入「破防」（承受伤害 +35% 且打断蓄力），破防状态下完成击杀还可移除 Slot B 掉落空槽！
+            </p>
+          </article>
+          <article className="ledger-row">
+            <div className="ledger-row-title">三、咏唱、附魔、反击与领域</div>
+            <p className="ledger-row-desc">
+              [咏唱] 跨回合聚能释放高倍破甲与法伤；[附魔] 可消耗矿酸腺体等生物试剂赋予普攻额外效果；[反击] 架势减伤并在受击时立即回敬；[领域] 改变数回合内的全场攻防规则。
+            </p>
+          </article>
+          <article className="ledger-row">
+            <div className="ledger-row-title">四、四层生态演进与动态行市联动</div>
+            <p className="ledger-row-desc">
+              过度猎杀底层猎物会导致中层掠食者饥饿外溢，使主干商路恶化为「警戒 HAZARD」乃至「封锁 BLOCKED」，直接引发灰棘堡对应产地材料断货涨价；讨伐区域领主则可带来 14 日丰饶期（采集产出 +25%）。
+            </p>
+          </article>
+        </div>
+      )}
+    </EditorialDrawer>
+  );
+}
+
+export function SaveArchiveDrawer({
+  onClose,
+  onStartNewFlow,
+}: {
+  readonly onClose: () => void;
+  readonly onStartNewFlow?: () => void;
+}) {
+  const gameState = useGameStore((s) => s.gameState);
+  const saveMeta = useGameStore((s) => s.saveMeta);
+  const exportSaveJson = useGameStore((s) => s.exportSaveJson);
+  const importSaveJson = useGameStore((s) => s.importSaveJson);
+  const resetSaveToNewGame = useGameStore((s) => s.resetSaveToNewGame);
+
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const fileRef = useRef<HTMLInputElement | null>(null);
+
+  const handleExport = async () => {
+    const json = await exportSaveJson();
+    if (!json || !gameState) return;
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `kalain-save-${gameState.player.name}-day${gameState.world.day}.json`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+  };
+
+  const handleImport = async (file: File | undefined) => {
+    if (!file) return;
+    setBusy(true);
+    try {
+      const raw = await file.text();
+      const ok = await importSaveJson(raw);
+      if (ok) {
+        onClose();
+      }
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const cls = gameState ? getClassById(gameState.player.classId) : null;
+  const node = gameState ? getNodeById(gameState.world.currentNodeId) : null;
+
+  return (
+    <EditorialDrawer
+      indexCode="DUAL-SLOT ARCHIVE // 03"
+      title="双槽卷宗与备份管理"
+      subtitle="采用 IndexedDB 双槽原子写入（backup_slot → SHA-256 核验 → active_slot），支持跨设备 JSON 迁移。"
+      onClose={onClose}
+    >
+      <input
+        ref={fileRef}
+        type="file"
+        accept=".json,application/json"
+        hidden
+        onChange={(e) => {
+          void handleImport(e.currentTarget.files?.[0]);
+          e.currentTarget.value = '';
+        }}
+      />
+
+      <div className="option-group">
+        <div className="option-group-head">
+          <strong>当前本地主槽快照</strong>
+          <span
+            className={`status-tag ${
+              saveMeta.status === 'ERROR'
+                ? 'wine'
+                : saveMeta.status === 'SAVED'
+                  ? 'moss'
+                  : ''
+            }`}
+          >
+            {saveMeta.status === 'SAVED'
+              ? 'SHA-256 校验通过'
+              : saveMeta.status === 'RECOVERED'
+                ? '已自备份槽恢复'
+                : saveMeta.status === 'SAVING'
+                  ? '正在写入…'
+                  : saveMeta.status === 'ERROR'
+                    ? '校验告警'
+                    : '空槽待建档'}
+          </span>
+        </div>
+
+        {gameState && cls && node ? (
+          <div
+            style={{
+              padding: '12px 14px',
+              background: 'var(--paper-soft)',
+              borderLeft: '3px solid var(--wine)',
+              display: 'grid',
+              gap: 4,
+            }}
+          >
+            <div style={{ fontWeight: 600, fontFamily: 'var(--font-serif)', fontSize: '0.96rem' }}>
+              {gameState.player.name} · {cls.name}（Lv.{gameState.player.level}）
+            </div>
+            <div style={{ fontSize: '0.8rem', color: 'var(--ink-mid)' }}>
+              驻留：{node.name} ｜ 第 {gameState.world.day} 日 {String(gameState.world.hour).padStart(2, '0')}:00 ｜ 铜币{' '}
+              {gameState.player.copper}
+            </div>
+            {saveMeta.checksum && (
+              <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-index)', color: 'var(--ink-muted)' }}>
+                CHECKSUM: {saveMeta.checksum.slice(0, 16)}…
+              </div>
+            )}
+          </div>
+        ) : (
+          <p className="ledger-row-desc">
+            当前浏览器尚无进行中的开拓者记录。你可以直接开启新篇，或导入此前导出的 JSON 存档卷宗。
+          </p>
+        )}
+      </div>
+
+      <div className="option-group">
+        <div className="option-group-head">
+          <strong>跨设备导入与导出</strong>
+          <small>导出文件内置完整状态快照与 SHA-256 签名</small>
+        </div>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 10 }}>
+          <button
+            type="button"
+            className="btn-wine"
+            disabled={!gameState}
+            onClick={() => void handleExport()}
+          >
+            导出 JSON 存档备份
+          </button>
+          <button
+            type="button"
+            className="btn-ink-line"
+            disabled={busy}
+            onClick={() => fileRef.current?.click()}
+          >
+            {busy ? '正在校验导入…' : '从本地导入 JSON 卷宗'}
+          </button>
+        </div>
+      </div>
+
+      {gameState && (
+        <div className="option-group" style={{ borderBottom: 0 }}>
+          <div className="option-group-head">
+            <strong>清空卷宗并重新建档</strong>
+            <small>不可撤销，建议先导出 JSON 留档</small>
+          </div>
+          {!confirmReset ? (
+            <div>
+              <button
+                type="button"
+                className="btn-ink-line"
+                onClick={() => setConfirmReset(true)}
+              >
+                清空当前双槽存档…
+              </button>
+            </div>
+          ) : (
+            <div style={{ display: 'flex', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+              <button
+                type="button"
+                className="btn-wine"
+                onClick={() => {
+                  setConfirmReset(false);
+                  void resetSaveToNewGame().then(() => {
+                    onClose();
+                    onStartNewFlow?.();
+                  });
+                }}
+              >
+                确认清空并前往新建角色
+              </button>
+              <button
+                type="button"
+                className="btn-ink-line"
+                onClick={() => setConfirmReset(false)}
+              >
+                取消
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+    </EditorialDrawer>
+  );
+}

@@ -314,8 +314,29 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     combatAction: (action) =>
       applyEngineAction((s) => dispatchCombatAction(s, action)),
 
-    dismissCombat: () =>
-      applyEngineAction((s) => dismissFinishedCombat(s)),
+    dismissCombat: () => {
+      const prev = get().gameState;
+      const prevCombat = prev?.activeCombat;
+      const prevLoot = prev?.lastCombatLoot;
+      let summaryText: string | null = null;
+      if (prevCombat?.status === 'VICTORY') {
+        const dropText =
+          prevLoot && prevLoot.drops.length > 0
+            ? ` · 战利品：${prevLoot.drops.map((d) => `${d.materialName}×${d.qty}`).join('、')}`
+            : '';
+        summaryText = prevLoot
+          ? `讨伐「${prevCombat.enemy.name}」凯旋：经验 +${prevLoot.expReward} · 铜币 +${prevLoot.copperReward}${dropText}`
+          : `已讨伐「${prevCombat.enemy.name}」，继续探索北境。`;
+      } else if (prevCombat?.status === 'DEFEAT' && prevCombat.defeatRescue) {
+        summaryText = `星环救援队已将你护送回灰棘堡（支付救援费 ${prevCombat.defeatRescue.copperLost} 铜，装备与材料零损失）。`;
+      } else if (prevCombat?.status === 'ENEMY_FLED') {
+        summaryText = `「${prevCombat.enemy.name}」遁入荒野，未结算掉落。`;
+      }
+      applyEngineAction(
+        (s) => dismissFinishedCombat(s),
+        () => summaryText,
+      );
+    },
 
     craft: (recipeId) =>
       applyEngineAction(

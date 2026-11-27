@@ -1,4 +1,6 @@
+import { useState } from 'react';
 import type { MaterialMarketQuote } from '../../engine/index.ts';
+import { getItemIconUrl } from '../components/ArtSlot.tsx';
 
 interface MarketBoardProps {
   readonly day: number;
@@ -6,114 +8,121 @@ interface MarketBoardProps {
   readonly ownedMaterials: Readonly<Record<string, number>>;
 }
 
-function formatSignedPct(pct: number): string {
-  if (pct > 0) return `+${pct}%`;
-  if (pct < 0) return `${pct}%`;
-  return '0%';
-}
+type BoardFilter = 'ALL' | 'region_moss_trail' | 'region_red_iron_gorge' | 'MOVERS';
 
-function renderTrendBadge(quote: MaterialMarketQuote) {
-  if (quote.trend === 'UP') {
-    return (
-      <span className="market-trend up" title={`较昨日 ${quote.previousPrice} 铜上涨`}>
-        ▲ {formatSignedPct(quote.changeFromYesterdayPct)}
-      </span>
-    );
-  }
-  if (quote.trend === 'DOWN') {
-    return (
-      <span className="market-trend down" title={`较昨日 ${quote.previousPrice} 铜回落`}>
-        ▼ {formatSignedPct(quote.changeFromYesterdayPct)}
-      </span>
-    );
-  }
-  return (
-    <span className="market-trend flat" title={`与昨日 ${quote.previousPrice} 铜持平`}>
-      ━ 0%
-    </span>
-  );
-}
+const fmtSigned = (n: number) => (n > 0 ? `▲ +${n}%` : n < 0 ? `▼ ${n}%` : '— 平盘');
 
 export default function MarketBoard({ day, quotes, ownedMaterials }: MarketBoardProps) {
-  const anyBlocked = quotes.some((q) => q.blockaded);
-  const anyHazard = quotes.some((q) => q.hazard);
+  const [filter, setFilter] = useState<BoardFilter>('ALL');
+
+  const visibleQuotes = quotes.filter((q) => {
+    if (filter === 'ALL') return true;
+    if (filter === 'MOVERS') return q.changeFromBasePct !== 0 || q.blockaded;
+    return q.originRegionId === filter;
+  });
+
+  const risingCount = quotes.filter((q) => q.changeFromBasePct > 0).length;
+  const fallingCount = quotes.filter((q) => q.changeFromBasePct < 0).length;
 
   return (
-    <div className="market-board-wrap">
-      <div className="market-board-summary">
-        <span className="muted" style={{ fontSize: 12 }}>
-          第 {day} 日挂牌行市（价格区间 0.65x ~ 2.10x · 单日波幅 ≤ ±15% · 商行固定 50% 收购）
-        </span>
-        <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-          {anyBlocked && <span className="pill danger">⛔ 存在产地封路稀缺</span>}
-          {!anyBlocked && anyHazard && <span className="pill warn">⚠️ 存在商路警戒溢价</span>}
-          {!anyBlocked && !anyHazard && <span className="pill safe">✓ 全线商路畅通</span>}
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+      <div className="v10-market-bar">
+        <div className="v10-market-filters" role="tablist" aria-label="行市筛选">
+          {(
+            [
+              ['ALL', `全品类 (${quotes.length})`],
+              ['region_moss_trail', '青苔林道产'],
+              ['region_red_iron_gorge', '赤铁矿谷产'],
+              ['MOVERS', `仅看波动 (${risingCount + fallingCount})`],
+            ] as const
+          ).map(([id, label]) => (
+            <button
+              key={id}
+              type="button"
+              role="tab"
+              aria-selected={filter === id}
+              className={`v10-filter-pill ${filter === id ? 'active' : ''}`}
+              onClick={() => setFilter(id)}
+            >
+              {label}
+            </button>
+          ))}
         </div>
+
+        <span style={{ fontSize: '0.78rem', color: 'var(--ink-dim)' }}>
+          第 <strong style={{ color: 'var(--gold-accent)' }}>{day}</strong> 日 · 收购价为实时买价 50%
+        </span>
       </div>
 
-      <div style={{ overflowX: 'auto' }}>
-        <table className="market-table">
-          <thead>
-            <tr>
-              <th>材料与产地</th>
-              <th>当前市价</th>
-              <th>较基准</th>
-              <th>1 日趋势</th>
-              <th>收购价(50%)</th>
-              <th>库存与商路</th>
-              <th>背包</th>
-            </tr>
-          </thead>
-          <tbody>
-            {quotes.map((q) => {
-              const basePctCls =
-                q.changeFromBasePct > 0 ? 'up' : q.changeFromBasePct < 0 ? 'down' : 'flat';
-              return (
-                <tr key={q.materialId} className={q.blockaded ? 'market-row-blockaded' : ''}>
-                  <td>
-                    <div className="market-name-cell">
-                      <strong>{q.name}</strong>
-                      <span className="muted" style={{ fontSize: 11 }}>
-                        {q.originRegionName} · {q.rarityLabel} · {q.cycle}
-                      </span>
-                    </div>
-                  </td>
-                  <td>
-                    <strong className="text-gold">{q.buyPrice} 铜</strong>
-                    <div className="muted" style={{ fontSize: 10.5 }}>
-                      基准 {q.basePrice} 铜
-                    </div>
-                  </td>
-                  <td>
-                    <span className={`market-delta ${basePctCls}`}>
-                      {formatSignedPct(q.changeFromBasePct)}
-                    </span>
-                  </td>
-                  <td>{renderTrendBadge(q)}</td>
-                  <td className="text-gold">{q.sellPrice} 铜</td>
-                  <td>
-                    <div className="market-status-cell">
-                      {q.blockaded && <span className="pill danger">封路稀缺</span>}
-                      {!q.blockaded && q.hazard && <span className="pill warn">警戒溢价</span>}
-                      <span
-                        className={`pill ${
-                          q.stockHaltedByBlockade
-                            ? 'danger'
-                            : q.shopBuyable && (q.remainingStock ?? 0) > 0
-                              ? 'safe'
-                              : ''
-                        }`}
-                      >
-                        {q.stockStatusLabel}
-                      </span>
-                    </div>
-                  </td>
-                  <td>{ownedMaterials[q.materialId] ?? 0}</td>
-                </tr>
-              );
-            })}
-          </tbody>
-        </table>
+      <div className="v10-market-ledger" role="table" aria-label="灰棘堡行市价目账簿">
+        <div className="v10-ledger-head" role="row">
+          <span role="columnheader">物产名录</span>
+          <span role="columnheader">产地与周期</span>
+          <span role="columnheader">供需库存</span>
+          <span role="columnheader" style={{ textAlign: 'center' }}>涨跌</span>
+          <span role="columnheader" style={{ textAlign: 'right' }}>挂牌买价</span>
+          <span role="columnheader" style={{ textAlign: 'right' }}>商行收购</span>
+          <span role="columnheader" style={{ textAlign: 'center' }}>持有</span>
+        </div>
+
+        {visibleQuotes.length === 0 ? (
+          <div style={{ padding: '22px 16px', textAlign: 'center', fontSize: '0.82rem', color: 'var(--ink-dim)' }}>
+            今日该分类下暂无涨跌波动，全线维持基准平盘报价。
+          </div>
+        ) : (
+          visibleQuotes.map((q) => {
+            const iconUrl = getItemIconUrl(q.materialId);
+            const owned = ownedMaterials[q.materialId] ?? 0;
+            const trendTone =
+              q.changeFromBasePct > 0 ? 'wine' : q.changeFromBasePct < 0 ? 'moss' : 'gold';
+
+            return (
+              <div key={q.materialId} className="v10-ledger-row" role="row">
+                <div className="v10-ledger-item" role="cell">
+                  <span className="v10-ledger-icon">
+                    {iconUrl ? (
+                      <img src={iconUrl} alt={q.name} />
+                    ) : (
+                      <span className="diamond-mark filled" />
+                    )}
+                  </span>
+                  <div style={{ minWidth: 0 }}>
+                    <strong>{q.name}</strong>
+                    <small>{q.rarityLabel} · 基准 {q.basePrice} 铜</small>
+                  </div>
+                </div>
+
+                <div role="cell" style={{ fontSize: '0.76rem', color: 'var(--ink-dim)' }}>
+                  {q.originRegionName} · {q.cycle}
+                </div>
+
+                <div role="cell" style={{ fontSize: '0.75rem' }}>
+                  {q.blockaded ? (
+                    <span style={{ color: '#9c1f30', fontWeight: 700 }}>封路断货</span>
+                  ) : (
+                    <span style={{ color: 'var(--emerald)', fontWeight: 600 }}>{q.stockStatusLabel}</span>
+                  )}
+                </div>
+
+                <div role="cell" style={{ textAlign: 'center' }}>
+                  <span className={`status-tag ${trendTone}`}>{fmtSigned(q.changeFromBasePct)}</span>
+                </div>
+
+                <div role="cell" className="v10-price-buy v10-num">
+                  {q.buyPrice} 铜
+                </div>
+
+                <div role="cell" className="v10-price-sell v10-num">
+                  {q.sellPrice} 铜
+                </div>
+
+                <div role="cell" className={`v10-owned-cell v10-num ${owned === 0 ? 'zero' : ''}`}>
+                  {owned > 0 ? `×${owned}` : '—'}
+                </div>
+              </div>
+            );
+          })
+        )}
       </div>
     </div>
   );

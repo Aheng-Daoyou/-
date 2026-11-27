@@ -420,11 +420,15 @@ export function applyMonsterKillToEcology(
     },
   };
 
-  // 击败区域领主后立刻刷新当日《每日生态简报》，使 14 日丰饶期即刻呈现在公会与酒馆简报中
+  // 击败区域领主后立刻刷新当日《每日生态简报》并清空旧酒馆传闻，使 14 日丰饶期即刻呈现在公会与酒馆中
   if (mon.niche === 'LORD') {
     nextState = {
       ...nextState,
       dailyBriefings: generateDailyEcologyBriefings(nextState),
+      narrative: {
+        ...nextState.narrative,
+        latestTavernGossip: null,
+      },
     };
   }
 

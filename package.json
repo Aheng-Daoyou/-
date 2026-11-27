@@ -9,7 +9,9 @@
     "preview": "vite preview",
     "test": "vitest run",
     "validate-data": "tsx scripts/validate-data.ts",
-    "build-index": "tsx scripts/build-index.ts"
+    "build-index": "tsx scripts/build-index.ts",
+    "build-manifest": "tsx scripts/build-asset-manifest.ts",
+    "gen-assets": "tsx scripts/generate-assets.ts"
   },
   "dependencies": {
     "dexie": "^4.0.11",
@@ -22,8 +24,10 @@
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
+    "@types/sharp": "^0.31.1",
     "@vitejs/plugin-react": "^4.3.4",
     "fake-indexeddb": "^6.2.8",
+    "sharp": "^0.35.5",
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",

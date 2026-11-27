@@ -40,6 +40,7 @@ import { resolveLoot } from '../loot/index.ts';
 import {
   createInitialNarrativeMemory,
   renderTemplateFromState,
+  selectTavernGossipSpec,
 } from '../narrative/index.ts';
 import { applyExpAndLevelUp, meetsFactionRank } from '../progression/index.ts';
 import {
@@ -1240,12 +1241,19 @@ export function listenTavernGossip(state: GameState): EngineActionOutcome<Tavern
   const hotMaterialName = hotQuote?.name ?? '精炼铁锭';
   const hotMaterialPrice = hotQuote?.buyPrice ?? 75;
 
-  const rendered = renderTemplateFromState(state, 'tavern_gossip', {
-    regionName,
-    hotMaterialName,
-    hotMaterialPrice,
-    playerName: state.player.name,
-  });
+  const gossipSpec = selectTavernGossipSpec(state);
+  const rendered = renderTemplateFromState(
+    state,
+    gossipSpec.category,
+    {
+      regionName,
+      hotMaterialName,
+      hotMaterialPrice,
+      playerName: state.player.name,
+      bountifulDaysLeft: gossipSpec.bountifulDaysLeft,
+    },
+    { filter: gossipSpec.filter },
+  );
 
   const gossipEvent: FactEvent = {
     turn: 0,

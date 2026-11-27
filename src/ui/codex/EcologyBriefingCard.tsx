@@ -6,18 +6,11 @@ interface EcologyBriefingCardProps {
   readonly compact?: boolean;
 }
 
-const SEVERITY_CLASS: Record<BriefingSeverity, string> = {
-  INFO: 'info',
-  WARN: 'warn',
-  DANGER: 'danger',
-  BOUNTY: 'safe',
-};
-
-const SEVERITY_ICON: Record<BriefingSeverity, string> = {
-  INFO: '📜',
-  WARN: '⚠️',
-  DANGER: '🚨',
-  BOUNTY: '🌿',
+const SEVERITY_TONE: Record<BriefingSeverity, string> = {
+  INFO: '',
+  WARN: 'ether',
+  DANGER: 'wine',
+  BOUNTY: 'moss',
 };
 
 export default function EcologyBriefingCard({
@@ -26,29 +19,33 @@ export default function EcologyBriefingCard({
   compact = false,
 }: EcologyBriefingCardProps) {
   return (
-    <div className={`briefing-scroll-card ${compact ? 'compact' : ''}`}>
-      <div className="briefing-scroll-head">
-        <span className="briefing-scroll-title">🗞️ 每日生态简报 · 第 {day} 日清晨</span>
-        <span className="muted" style={{ fontSize: 11 }}>
-          星环公会巡查实录 · 每日清晨更新
-        </span>
+    <div className="briefing-folio" style={compact ? { padding: '8px 10px' } : undefined}>
+      <div className="ledger-row-head" style={{ marginBottom: 6 }}>
+        <strong style={{ fontFamily: 'var(--font-serif)', fontSize: compact ? '0.84rem' : '0.92rem' }}>
+          《每日生态简报》· 第 {day} 日清晨
+        </strong>
+        {!compact && (
+          <span style={{ fontSize: '0.74rem', color: 'var(--ink-muted)' }}>
+            星环公会巡查实录
+          </span>
+        )}
       </div>
 
       {items.length === 0 ? (
-        <div className="muted" style={{ fontSize: 12 }}>
-          今日清晨暂无生态简报记录。
-        </div>
+        <p className="ledger-row-desc">今日清晨全境生态平稳，暂无特殊异动报告。</p>
       ) : (
-        <div className="briefing-list">
+        <div className="ledger-list">
           {items.map((item) => (
-            <div key={item.id} className={`briefing-row ${SEVERITY_CLASS[item.severity]}`}>
-              <div className="briefing-row-meta">
-                <span className={`pill ${SEVERITY_CLASS[item.severity]}`}>
-                  {SEVERITY_ICON[item.severity]} {item.tag}
+            <div key={item.id} className="ledger-row" style={{ paddingBlock: 7 }}>
+              <div className="ledger-row-head">
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.8rem' }}>
+                  <span className={`status-tag ${SEVERITY_TONE[item.severity]}`}>
+                    {item.tag}
+                  </span>
+                  <strong>{item.regionName}</strong>
                 </span>
-                <span className="briefing-region-name">{item.regionName}</span>
               </div>
-              <div className="briefing-row-text">{item.text}</div>
+              <p className="ledger-row-desc">{item.text}</p>
             </div>
           ))}
         </div>

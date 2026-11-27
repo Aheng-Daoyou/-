@@ -6,6 +6,9 @@ export default defineConfig({
   plugins: [react()],
   server: {
     port: 5173,
+    watch: {
+      ignored: ['**/assets_refs/**', '**/output/**'],
+    },
     /**
      * 【M6 DeepSeek 跨域转发预留配置】
      * 严禁前端代码直连 https://api.deepseek.com 触发浏览器 CORS 错误。

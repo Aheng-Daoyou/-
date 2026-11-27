@@ -23,6 +23,8 @@ import {
   getEquippedIdList,
   listenTavernGossip,
   promotePlayerClass,
+  renderFacilityNpcGreeting,
+  renderTavernGossipPreview,
   renderTemplateWithRng,
   resolveCombatTurn,
   travelShortestPathToTown,
@@ -464,5 +466,109 @@ describe('M5 终局 Boss 战、14 日丰饶期、声望阶梯、重装破阵骑�
     expect(bossStart.state.world.currentNodeId).toBe('gorge_shaft');
     expect(bossStart.state.activeCombat?.enemy.monsterId).toBe('mon_ironclad_bear');
     expect(bossStart.state.activeCombat?.enemy.armorStacks).toBe(4);
+  });
+
+  it('酒馆本地传闻按世界状态过滤：全线畅通不随封路抱怨，赤铁矿谷 14 日丰饶期改随丰饶专属传闻', () => {
+    // 1. 全线商路畅通（且未进入丰饶期）：连续打听 30 次绝不随出「商路再不疏通」
+    let openState = createNewGameState({
+      playerName: '商路旅人',
+      classId: 'class_squire',
+      seed: 'gossip-open-roads-filter',
+    });
+    for (let i = 0; i < 30; i += 1) {
+      const res = listenTavernGossip(openState);
+      expect(res.ok).toBe(true);
+      expect(res.meta?.text).not.toContain('商路再不疏通');
+      expect(res.meta?.text).not.toContain('{');
+      openState = res.state;
+    }
+
+    // 2. 存在商路封锁（未进入丰饶期）时，允许随出「商路再不疏通」文案
+    const firstEdgeId = Object.keys(openState.world.edgeStatuses)[0]!;
+    let blockedState: GameState = {
+      ...openState,
+      world: {
+        ...openState.world,
+        edgeStatuses: {
+          ...openState.world.edgeStatuses,
+          [firstEdgeId]: 'BLOCKED',
+        },
+      },
+    };
+    let sawBlockadeGossip = false;
+    for (let i = 0; i < 40; i += 1) {
+      const res = listenTavernGossip(blockedState);
+      expect(res.ok).toBe(true);
+      if (res.meta?.text.includes('商路再不疏通')) {
+        sawBlockadeGossip = true;
+      }
+      blockedState = res.state;
+    }
+    expect(sawBlockadeGossip).toBe(true);
+
+    // 3. 赤铁矿谷处于 14 日丰饶期（铁甲岩熊已击败）：不再随出「铁甲岩熊又翻身了」与封路抱怨，改随丰饶期专属传闻
+    let bountifulState: GameState = {
+      ...openState,
+      ecology: {
+        ...openState.ecology,
+        region_red_iron_gorge: {
+          ...openState.ecology['region_red_iron_gorge'],
+          density: {
+            ...openState.ecology['region_red_iron_gorge'].density,
+            lord: 0,
+          },
+          bountifulDaysLeft: ECOLOGY_LORD_BOUNTIFUL_DAYS,
+        },
+      },
+      narrative: {
+        ...openState.narrative,
+        latestTavernGossip:
+          '独眼老板指了指北门方向：「赤铁矿谷的崩塌竖井里那头铁甲岩熊又翻身了，昨天连霍尔格的铁砧都跟着震了一下。」',
+      },
+    };
+
+    // 即使缓存了旧传闻，展示预览也应自动切换为丰饶期专属传闻
+    const preview = renderTavernGossipPreview(bountifulState, {
+      regionName: '赤铁矿谷',
+      hotMaterialName: '精炼铁锭',
+      hotMaterialPrice: 75,
+      playerName: bountifulState.player.name,
+    });
+    expect(preview).not.toContain('铁甲岩熊又翻身了');
+    expect(preview).not.toContain('商路再不疏通');
+    expect(preview).toContain('丰饶');
+    expect(preview).not.toContain('{');
+
+    for (let i = 0; i < 30; i += 1) {
+      const res = listenTavernGossip(bountifulState);
+      expect(res.ok).toBe(true);
+      expect(res.meta?.text).not.toContain('铁甲岩熊又翻身了');
+      expect(res.meta?.text).not.toContain('商路再不疏通');
+      expect(res.meta?.text).toContain('丰饶');
+      expect(res.meta?.text).not.toContain('{');
+      bountifulState = res.state;
+    }
+  });
+
+  it('灰棘堡星环公会问候语按游戏时段动态切换（清晨/午后/傍晚/深夜），半夜 00:00 不再显示「早安」', () => {
+    const morning = renderFacilityNpcGreeting('guild', '亚伦', 2, 8);
+    const afternoon = renderFacilityNpcGreeting('guild', '亚伦', 2, 14);
+    const evening = renderFacilityNpcGreeting('guild', '亚伦', 2, 19);
+    const midnight = renderFacilityNpcGreeting('guild', '亚伦', 2, 0);
+    const lateNight = renderFacilityNpcGreeting('guild', '亚伦', 3, 23);
+
+    expect(morning).toContain('早安');
+    expect(morning).toContain('亚伦');
+
+    expect(afternoon).toContain('午安');
+    expect(afternoon).not.toContain('早安');
+
+    expect(evening).toContain('傍晚好');
+    expect(evening).not.toContain('早安');
+
+    expect(midnight).toContain('夜深了');
+    expect(midnight).not.toContain('早安');
+    expect(lateNight).toContain('夜深了');
+    expect(lateNight).not.toContain('早安');
   });
 });

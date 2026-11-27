@@ -183,8 +183,9 @@ export function ClassEmblemIcon({
           />
         </svg>
       );
+    case 'class_squire':
     default:
-      // class_squire: 盾剑纹章
+      // class_squire: 长剑纹章
       return (
         <svg
           viewBox="0 0 16 16"
@@ -195,11 +196,16 @@ export function ClassEmblemIcon({
           focusable="false"
         >
           <path
-            d="M3.2 12.8L12.6 3.4M10.2 3.2H12.8V5.8M4.6 9.4L6.6 11.4M2.4 11.6L4.4 13.6"
+            d="M8 1.6L9.9 4.5V10H6.1V4.5L8 1.6Z"
+            stroke="currentColor"
+            strokeWidth="1.35"
+            strokeLinejoin="round"
+          />
+          <path
+            d="M4.4 10H11.6M8 10V13.8M6.6 14H9.4"
             stroke="currentColor"
             strokeWidth="1.45"
             strokeLinecap="round"
-            strokeLinejoin="round"
           />
         </svg>
       );

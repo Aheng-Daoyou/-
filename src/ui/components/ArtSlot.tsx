@@ -21,7 +21,23 @@ export interface ArtSlotProps {
 /**
  * 后续往 public/assets/ 放入手绘插画后，在此登记 artworkKey -> '/assets/...' 即可自动替换为正式美术资源。
  */
-export const ART_ASSET_OVERRIDES: Readonly<Record<string, string>> = {};
+const plates = import.meta.glob<string>('../art/plates/*.webp', {
+  eager: true, import: 'default', query: '?url',
+});
+export const ART_ASSET_OVERRIDES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(plates).map(([path, url]) => [path.split('/').pop()!.replace(/\.webp$/, ''), url]),
+);
+
+const icons = import.meta.glob<string>('../art/icons/*.webp', {
+  eager: true, import: 'default', query: '?url',
+});
+export const ICON_ASSET_OVERRIDES: Readonly<Record<string, string>> = Object.fromEntries(
+  Object.entries(icons).map(([path, url]) => [path.split('/').pop()!.replace(/\.webp$/, ''), url]),
+);
+
+export function getItemIconUrl(itemId: string): string | undefined {
+  return ICON_ASSET_OVERRIDES[itemId];
+}
 
 function renderFallbackSvg(variant: ArtSlotVariant, artworkKey: string): ReactNode {
   // === 1. 城镇 4 设施横幅纹章 ===
@@ -216,16 +232,56 @@ function renderFallbackSvg(variant: ArtSlotVariant, artworkKey: string): ReactNo
             </g>
           </svg>
         );
+      case 'class_squire':
       default:
-        // class_squire
+        // class_squire: 剑盾纹章（独立长剑与盾牌，区分于林地游侠弓箭）
         return (
           <svg viewBox="0 0 64 64" className="art-svg" aria-hidden="true">
             <rect width="64" height="64" fill="#201812" />
             <circle cx="32" cy="32" r="24" fill="none" stroke="#8b6d3f" strokeOpacity="0.45" strokeWidth="1.2" />
-            <g stroke="#d8b673" fill="rgba(202,163,90,0.14)" strokeWidth="1.7" strokeLinecap="round" strokeLinejoin="round">
-              {/* 盾牌与长剑 */}
-              <path d="M22 18 H42 V33 C42 41 32 47 32 47 C32 47 22 41 22 33 Z" />
-              <path d="M16 48 L48 16 M42 16 H48 V22 M14 42 L22 50" fill="none" />
+            <g strokeLinecap="round" strokeLinejoin="round">
+              {/* 背后盾牌轮廓 */}
+              <path
+                d="M19 20 L32 16 L45 20 V33 C45 41.5 32 48 32 48 C32 48 19 41.5 19 33 Z"
+                fill="rgba(202,163,90,0.14)"
+                stroke="#b89252"
+                strokeWidth="1.5"
+              />
+              <path
+                d="M23 23 L32 20.2 L41 23 V32.5 C41 38.2 32 43.2 32 43.2 C32 43.2 23 38.2 23 32.5 Z"
+                fill="none"
+                stroke="#8b6d3f"
+                strokeOpacity="0.45"
+                strokeWidth="1"
+              />
+              {/* 竖直双刃长剑 */}
+              <path
+                d="M32 10 L35.5 16.5 L34.6 38.5 H29.4 L28.5 16.5 Z"
+                fill="rgba(232,199,123,0.28)"
+                stroke="#e8c77b"
+                strokeWidth="1.5"
+              />
+              <path d="M32 15 V37.5" stroke="#e8c77b" strokeOpacity="0.75" strokeWidth="1" />
+              {/* 护手、剑柄与配重球 */}
+              <rect
+                x="23"
+                y="38.5"
+                width="18"
+                height="3.2"
+                rx="1.4"
+                fill="rgba(232,199,123,0.34)"
+                stroke="#e8c77b"
+                strokeWidth="1.35"
+              />
+              <path d="M32 42 V49.5" stroke="#e8c77b" strokeWidth="2.4" />
+              <circle
+                cx="32"
+                cy="51.8"
+                r="2.4"
+                fill="rgba(232,199,123,0.45)"
+                stroke="#e8c77b"
+                strokeWidth="1.3"
+              />
             </g>
           </svg>
         );
@@ -361,7 +417,7 @@ export default function ArtSlot({
     <div
       className={`art-slot art-slot-${variant} ${className}`.trim()}
       data-asset-slot={assetPathHint}
-      title={`${alt}（插画槽位：${assetPathHint}）`}
+      title={alt}
     >
       {showImage ? (
         <img

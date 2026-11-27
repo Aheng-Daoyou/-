@@ -536,6 +536,7 @@ export interface ReverseIndexData {
 
 export interface FallbackTemplatesData {
   readonly tavern_gossip: readonly string[];
+  readonly tavern_gossip_bountiful: readonly string[];
   readonly quest_accept: readonly string[];
   readonly quest_complete: readonly string[];
   readonly blacksmith_craft: readonly string[];

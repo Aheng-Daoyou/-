@@ -5,6 +5,7 @@ node_modules/
 dist/
 dist-ssr/
 *.local
+.netlify/
 
 # Logs
 logs/
@@ -28,3 +29,7 @@ Thumbs.db
 # Test & coverage
 coverage/
 *.tsbuildinfo
+
+# Temp art generation caches
+output/
+scripts/_*_raw/

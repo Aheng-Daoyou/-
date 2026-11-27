@@ -448,6 +448,7 @@ export const QuestSchema = z.object({
 
 export const FallbackTemplatesSchema = z.object({
   tavern_gossip: z.array(z.string().min(1)).min(5),
+  tavern_gossip_bountiful: z.array(z.string().min(1)).min(5),
   quest_accept: z.array(z.string().min(1)).min(5),
   quest_complete: z.array(z.string().min(1)).min(5),
   blacksmith_craft: z.array(z.string().min(1)).min(5),
