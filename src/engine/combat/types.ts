@@ -71,6 +71,7 @@ export interface PlayerCombatState {
   readonly corrodedJustApplied: boolean;
   readonly acidResistCharges: number;
   readonly openingCritAvailable: boolean;
+  readonly rescueCostDiscountRatio?: number;
 }
 
 export interface EnemyCombatState {
@@ -158,6 +159,7 @@ export interface CreateCombatConfig {
   readonly initialShield?: number;
   readonly consumables?: Readonly<Record<string, number>>;
   readonly reagents?: Readonly<Record<string, number>>;
+  readonly rescueCostDiscountRatio?: number;
 }
 
 export interface CombatStepResult {

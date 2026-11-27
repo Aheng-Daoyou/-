@@ -273,12 +273,12 @@ export function SystemOptionsDrawer({
           <article className="ledger-row">
             <div className="ledger-row-head">
               <span className="ledger-row-title">
-                <span className="ink-stamp-badge">势力</span>
-                灰棘堡四大行会契约
+                <span className="ink-stamp-badge">势力与信仰</span>
+                四大行会与北境两大宗教
               </span>
             </div>
             <p className="ledger-row-desc">
-              「星环公会」执掌生态巡查、紧急疏通与高阶二转考核；「铁砧与炉火行会」主理赤铁精炼与导魔锻造；「金色天平商联」随商路兴衰实时浮动行市价签；「翡翠守望修会」观测地脉潮汐与物种解剖图鉴。
+              「星环公会」「铁砧与炉火行会」「金色天平商联」「翡翠守望修会」维系灰棘堡的悬赏、锻造、商贸与生态图鉴；东侧祈祷所的「晨星圣堂」主张净光封印地脉（白银声望享整休与救援费 -20%），而森林边缘的「苍根古教」信奉大地共生（白银声望享荒野采集收益 +15%）。
             </p>
           </article>
 

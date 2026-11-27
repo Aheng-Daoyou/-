@@ -39,8 +39,10 @@ describe('M1 数据真源完整性与护栏校验', () => {
       materials: 14,
       consumables: 2,
       recipes: 9,
-      factions: 4,
+      factions: 6,
       quests: 5,
+      npcs: 6,
+      storyChapters: 5,
     });
   });
 

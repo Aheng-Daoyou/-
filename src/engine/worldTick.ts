@@ -16,6 +16,7 @@ import {
 } from './ecology/index.ts';
 import { refreshDailyMarket } from './economy/index.ts';
 import { adjustRecordCount, appendFactLogs } from './logs.ts';
+import { syncStoryUnlocks } from './narrative/index.ts';
 import { addFactionReputation, applyExpAndLevelUp } from './progression/index.ts';
 import {
   recordQuestMonsterKill,
@@ -145,6 +146,10 @@ export function advanceWorldDay(
     briefingEvent,
   ];
   workingState = appendFactLogs(workingState, logsToAppend);
+
+  const storySynced = syncStoryUnlocks(workingState, { appendToLogs: true });
+  workingState = storySynced.state;
+  orderedEvents.push(...storySynced.events);
 
   return {
     ok: true,

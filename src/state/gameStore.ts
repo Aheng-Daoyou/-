@@ -34,6 +34,7 @@ import {
   getMonsterById,
   listenTavernGossip,
   promotePlayerClass,
+  resolveStoryChoice,
   restAtTavern,
   sellConsumableToShop,
   sellEquipmentToShop,
@@ -194,6 +195,7 @@ export interface GameStoreState {
   restAtTavern: () => void;
   listenGossip: () => void;
   promoteClass: (targetClassId: string) => void;
+  chooseStoryBranch: (chapterId: string, choiceId: string) => void;
 
   // M4/M5/M6 世界日推进与制作人验收调试指令（纯引擎驱动）
   advanceDay: () => void;
@@ -688,6 +690,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => promotePlayerClass(s, targetClassId),
         (out) => out.meta?.narrativeText ?? out.events[0]?.message ?? null,
+      ),
+
+    chooseStoryBranch: (chapterId, choiceId) =>
+      applyEngineAction(
+        (s) => resolveStoryChoice(s, chapterId, choiceId),
+        (out) => out.meta?.choice.outcomeText ?? out.events[0]?.message ?? null,
       ),
 
     advanceDay: () =>

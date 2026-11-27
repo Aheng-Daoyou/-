@@ -1,10 +1,12 @@
 import {
   buildRegionEcologySummaries,
+  buildStoryChapterViews,
   getClassById,
   getMaterialMarketQuotes,
   getMonsterById,
   getQuestById,
   getRoadStatusLabel,
+  NPCS_DATA,
   type FactEvent,
   type GameState,
 } from '../engine/index.ts';
@@ -55,6 +57,16 @@ function summarizeWorldContext(state: GameState): Record<string, unknown> {
     },
     ecology: ecoSummaries,
     hotMarket: topQuotes,
+    storyProgress: {
+      completedActs: state.story.completedChapterIds,
+      latestAvailableAct:
+        buildStoryChapterViews(state).find((v) => v.status === 'AVAILABLE')?.chapter.title ?? null,
+      faithChoices: state.story.choicesMade,
+    },
+    npcAffinities: NPCS_DATA.map((n) => ({
+      name: n.name,
+      affinity: state.npcBonds[n.id]?.affinity ?? 0,
+    })),
   };
 }
 

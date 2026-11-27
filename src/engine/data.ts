@@ -12,6 +12,8 @@ import nodesRaw from '../../data/map/nodes.json';
 import regionsRaw from '../../data/map/regions.json';
 import factionsRaw from '../../data/progression/factions.json';
 import questsRaw from '../../data/progression/quests.json';
+import npcsRaw from '../../data/narrative/npcs.json';
+import storyChaptersRaw from '../../data/narrative/story_chapters.json';
 import fallbackTemplatesRaw from '../../data/templates/fallback_templates.json';
 import type {
   CharacterClassData,
@@ -30,14 +32,16 @@ import type {
   MaterialData,
   MonsterData,
   NodeData,
+  NpcProfileData,
   QuestData,
   RecipeData,
   RegionData,
   ReverseIndexData,
   SkillData,
+  StoryChapterData,
 } from './types.ts';
 
-export const CURRENT_SCHEMA_VERSION = 3;
+export const CURRENT_SCHEMA_VERSION = 4;
 
 export const CLASSES_DATA: readonly CharacterClassData[] = classesRaw as CharacterClassData[];
 export const SKILLS_DATA: readonly SkillData[] = skillsRaw as SkillData[];
@@ -52,6 +56,8 @@ export const NODES_DATA: readonly NodeData[] = nodesRaw as NodeData[];
 export const EDGES_DATA: readonly EdgeData[] = edgesRaw as EdgeData[];
 export const FACTIONS_DATA: readonly FactionData[] = factionsRaw as unknown as FactionData[];
 export const QUESTS_DATA: readonly QuestData[] = questsRaw as QuestData[];
+export const NPCS_DATA: readonly NpcProfileData[] = npcsRaw as NpcProfileData[];
+export const STORY_CHAPTERS_DATA: readonly StoryChapterData[] = storyChaptersRaw as StoryChapterData[];
 export const REVERSE_INDEX_DATA: ReverseIndexData = reverseIndexRaw as unknown as ReverseIndexData;
 export const FALLBACK_TEMPLATES_DATA: FallbackTemplatesData =
   fallbackTemplatesRaw as FallbackTemplatesData;
@@ -85,6 +91,8 @@ const nodeById = new Map<string, NodeData>(NODES_DATA.map((n) => [n.id, n]));
 const edgeById = new Map<string, EdgeData>(EDGES_DATA.map((e) => [e.id, e]));
 const factionById = new Map<string, FactionData>(FACTIONS_DATA.map((f) => [f.id, f]));
 const questById = new Map<string, QuestData>(QUESTS_DATA.map((q) => [q.id, q]));
+const npcById = new Map<string, NpcProfileData>(NPCS_DATA.map((n) => [n.id, n]));
+const storyChapterById = new Map<string, StoryChapterData>(STORY_CHAPTERS_DATA.map((c) => [c.id, c]));
 
 export function getBaseClasses(): readonly CharacterClassData[] {
   return CLASSES_DATA.filter((c) => c.tier === 1);
@@ -190,6 +198,22 @@ export function getQuestById(questId: string): QuestData {
   const found = questById.get(questId);
   if (!found) {
     throw new Error(`Unknown questId: ${questId}`);
+  }
+  return found;
+}
+
+export function getNpcById(npcId: string): NpcProfileData {
+  const found = npcById.get(npcId);
+  if (!found) {
+    throw new Error(`Unknown npcId: ${npcId}`);
+  }
+  return found;
+}
+
+export function getStoryChapterById(chapterId: string): StoryChapterData {
+  const found = storyChapterById.get(chapterId);
+  if (!found) {
+    throw new Error(`Unknown chapterId: ${chapterId}`);
   }
   return found;
 }

@@ -460,6 +460,58 @@ export const FallbackTemplatesSchema = z.object({
   class_promotion: z.array(z.string().min(1)).min(5),
 });
 
+export const NpcRelationSchema = z.object({
+  targetNpcId: z.string().min(1),
+  relationLabel: z.string().min(1),
+  detail: z.string().min(1),
+});
+
+export const NpcBondTierSchema = z.object({
+  minAffinity: z.number().int().min(0),
+  title: z.string().min(1),
+  secretNote: z.string().min(1),
+});
+
+export const NpcProfileSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  title: z.string().min(1),
+  factionId: z.string().min(1),
+  location: z.string().min(1),
+  personality: z.string().min(1),
+  bio: z.string().min(1),
+  relations: z.array(NpcRelationSchema),
+  bondTiers: z.array(NpcBondTierSchema).min(1),
+});
+
+export const StoryChoiceSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  factionId: z.string().min(1),
+  reputationDelta: z.number().int().min(0),
+  npcId: z.string().min(1),
+  affinityDelta: z.number().int().min(0),
+  copperDelta: z.number().int().min(0),
+  outcomeText: z.string().min(1),
+});
+
+export const StoryChapterSchema = z.object({
+  id: z.string().min(1),
+  actNumber: z.number().int().min(1),
+  title: z.string().min(1),
+  subtitle: z.string().min(1),
+  summary: z.string().min(1),
+  prose: z.string().min(1),
+  unlockCondition: z.object({
+    minLevel: z.number().int().min(1),
+    minDay: z.number().int().min(1),
+    defeatedMonsterId: z.string().min(1).nullable(),
+    visitedNodeId: z.string().min(1).nullable(),
+    requiredCompletedChapterId: z.string().min(1).nullable(),
+  }),
+  choices: z.array(StoryChoiceSchema).min(1),
+});
+
 export type RegionData = z.infer<typeof RegionSchema>;
 export type NodeData = z.infer<typeof NodeSchema>;
 export type EdgeData = z.infer<typeof EdgeSchema>;
@@ -474,6 +526,8 @@ export type MarketRulesData = z.infer<typeof MarketRulesSchema>;
 export type FactionData = z.infer<typeof FactionSchema>;
 export type QuestData = z.infer<typeof QuestSchema>;
 export type FallbackTemplatesData = z.infer<typeof FallbackTemplatesSchema>;
+export type NpcProfileData = z.infer<typeof NpcProfileSchema>;
+export type StoryChapterData = z.infer<typeof StoryChapterSchema>;
 
 export interface RawDataBundle {
   regions: unknown;
@@ -490,6 +544,8 @@ export interface RawDataBundle {
   factions: unknown;
   quests: unknown;
   fallbackTemplates: unknown;
+  npcs: unknown;
+  storyChapters: unknown;
 }
 
 export interface ValidatedDataBundle {
@@ -507,4 +563,6 @@ export interface ValidatedDataBundle {
   factions: FactionData[];
   quests: QuestData[];
   fallbackTemplates: FallbackTemplatesData;
+  npcs: NpcProfileData[];
+  storyChapters: StoryChapterData[];
 }

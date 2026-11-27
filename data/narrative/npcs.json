@@ -1,0 +1,250 @@
+[
+  {
+    "id": "npc_erin",
+    "name": "艾琳 · 星徽",
+    "title": "星环公会首席接待执事",
+    "factionId": "faction_astral_ring",
+    "location": "灰棘堡 · 星环冒险者公会",
+    "personality": "清雅端庄、账目精密、关心旅人安危",
+    "bio": "双马尾浅蜜金发的高效率公会执事。接下北境前哨工作不仅因为能力出众，更是为了在历代档案中追寻五年前消失在极北裂谷的父亲线索。",
+    "relations": [
+      {
+        "targetNpcId": "npc_holger",
+        "relationLabel": "敬重如父执",
+        "detail": "霍尔格常悄悄替艾琳打磨公会仪仗短剑，并提醒她别熬夜看生态账本。"
+      },
+      {
+        "targetNpcId": "npc_mira",
+        "relationLabel": "夜间茶友",
+        "detail": "公会关门后艾琳常去酒馆喝温热苹果蜜茶，托米拉留心过往商人口中的北境遗迹消息。"
+      },
+      {
+        "targetNpcId": "npc_selina",
+        "relationLabel": "医疗协约",
+        "detail": "共同维持星环救援队的战地医务预算与二转宣誓仪式。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "新晋登记的开拓者",
+        "secretNote": "她总是耐心地把基础委托与止血草膏清单排在木牌最显眼的位置。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "信任的边疆战友",
+        "secretNote": "「实不相瞒，我父亲五年前就是沿着赤铁矿谷再往北走的……他留下的半枚星盘一直藏在我的抽屉里。」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "托付名册与背影的挚友",
+        "secretNote": "艾琳将父亲笔记里的「霜星圣殿坐标」抄录一份递给了你：唯有你让她相信北境深处还有生还的真相。"
+      }
+    ]
+  },
+  {
+    "id": "npc_holger",
+    "name": "霍尔格 · 赤锤",
+    "title": "铁砧行会驻堡大师",
+    "factionId": "faction_anvil_hearth",
+    "location": "灰棘堡 · 霍尔格铁匠铺",
+    "personality": "爽朗护短、执着工艺纯度、厌恶偷工减料",
+    "bio": "半矮人血统的锻造宗师，二十年前因坚持把星辉导魔锻造术分享给边城守军而与南部矮人长老会决裂，此后长期守在灰棘堡高炉前。",
+    "relations": [
+      {
+        "targetNpcId": "npc_erin",
+        "relationLabel": "看护后辈",
+        "detail": "嘴上嫌艾琳老是把新兵塞过来买急件，手头却永远把她的委托优先级放在第一。"
+      },
+      {
+        "targetNpcId": "npc_liana",
+        "relationLabel": "原料供应链",
+        "detail": "两人每天清晨靠几声口哨就完成赤铁粗矿与精炼铁锭的配额对账。"
+      },
+      {
+        "targetNpcId": "npc_aldor",
+        "relationLabel": "跨界辩友",
+        "detail": "虽然理念看似对立，但霍尔格非常听信奥尔德关于地脉矿震前兆的警示。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "炉边挑矿的新手",
+        "secretNote": "老铁匠只认矿石成色和手里锤子的实感，空口吹嘘会立刻被他赶出门。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "受认可的用剑好汉",
+        "secretNote": "「当年长老会骂我把矮人秘术喂给了短命人类——可若连灰棘堡城墙都守不住，秘术留在石头坟里又有何用？」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "共传星钢火种的炉火知己",
+        "secretNote": "霍尔格从炉灰箱底翻出半块星辉铭文钢模，誓言要亲手为你重铸传世级双槽兵装。"
+      }
+    ]
+  },
+  {
+    "id": "npc_liana",
+    "name": "莉亚娜 · 银秤",
+    "title": "金色天平灰棘分号掌柜",
+    "factionId": "faction_golden_scales",
+    "location": "灰棘堡 · 金色天平商行",
+    "personality": "优雅沉着、精明守诺、外冷内热",
+    "bio": "商联派驻最险恶前哨的年轻女掌柜，只凭马车轮印泥色便能估算商路通断，极度痛恨囤积居奇破坏边城生存底线的投机客。",
+    "relations": [
+      {
+        "targetNpcId": "npc_mira",
+        "relationLabel": "生死之交",
+        "detail": "十年前商队遇袭差点全军覆没时被米拉救下；如今商行最好的陈年蜜酒全优先供应「断剑与麦酒」。"
+      },
+      {
+        "targetNpcId": "npc_holger",
+        "relationLabel": "契约老搭档",
+        "detail": "铁匠铺高炉停火前，莉亚娜总会提前按基准平价预留三块精炼铁锭。"
+      },
+      {
+        "targetNpcId": "npc_selina",
+        "relationLabel": "救济账目合伙人",
+        "detail": "暗中资助晨星祈祷所向重伤返城的见习开拓者免费发放绷带。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "守规矩的交易客商",
+        "secretNote": "金色天平永远执行五成回收铁律，无论谁来求情都不动分毫。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "可享秘密账目情报的盟友",
+        "secretNote": "「你以为我压低止血草膏售价是傻吗？冒险者活下来，明年的赤铁矿车才运得回来啊。」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "天平徽章真正托付的伙伴",
+        "secretNote": "莉亚娜私下向你透露商联密信：中部商邦正有大人物暗中收购北境星铁砂，疑与霜星深处的古代构装复苏有关。"
+      }
+    ]
+  },
+  {
+    "id": "npc_mira",
+    "name": "米拉 · 琥珀杯",
+    "title": "「断剑与麦酒」酒馆老板娘",
+    "factionId": "faction_emerald_vigil",
+    "location": "灰棘堡 · 断剑与麦酒酒馆",
+    "personality": "温婉明朗、洞察世情、外柔内刚",
+    "bio": "昔日晨星圣堂的唱诗骑士，目睹教团过度肃清无辜边村后毅然挂剑退隐，在灰棘堡守着一盏永不熄灭的暖炉和半城秘密。",
+    "relations": [
+      {
+        "targetNpcId": "npc_liana",
+        "relationLabel": "过命挚友",
+        "detail": "莉亚娜少有几个会在深夜卸下掌柜面具、坐到吧台前坦诚心事的人。"
+      },
+      {
+        "targetNpcId": "npc_selina",
+        "relationLabel": "旧日唱诗同袍",
+        "detail": "因教条分歧分道扬镳，但每次赛琳娜在寒夜值守，吧台总留着一碗刚出锅的热炖肉。"
+      },
+      {
+        "targetNpcId": "npc_erin",
+        "relationLabel": "守护如妹",
+        "detail": "细心记下每个可能与艾琳父亲有关的过路佣兵酒话。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "爱喝麦酒的常客",
+        "secretNote": "壁炉上挂着那柄断剑，但客人问起时她总是笑着扯开话题。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "能听见真风声的心腹",
+        "secretNote": "「那把断剑不是在魔物手里断的，是我在烧毁林边小屋的圣焰令前自己折断的。人命比教条金贵。」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "炉火尽头的同行归人",
+        "secretNote": "米拉悄悄为你留着当年圣堂秘库的旧钥匙，并恳请你在必须面对晨星圣堂与苍根古教抉择时，护住真正无辜的人。"
+      }
+    ]
+  },
+  {
+    "id": "npc_selina",
+    "name": "赛琳娜 · 星烛",
+    "title": "晨星圣堂驻堡司铎",
+    "factionId": "faction_astral_dawn",
+    "location": "灰棘堡 · 东侧晨星祈祷所",
+    "personality": "端肃自律、内心挣扎、恪守悲悯",
+    "bio": "来自南部领主名门的年轻司铎。被枢机团派往北境评估地脉污染度，在直面残酷真实的边疆后开始反思教廷的铁腕净化律令。",
+    "relations": [
+      {
+        "targetNpcId": "npc_mira",
+        "relationLabel": "难言旧友",
+        "detail": "曾同在唱诗席前立誓，如今虽立于不同路口，却依然默默敬重米拉的仁心。"
+      },
+      {
+        "targetNpcId": "npc_aldor",
+        "relationLabel": "教义宿敌与敬重者",
+        "detail": "公开场合激烈争论净化与共存，私下却从不敢忽略奥尔德的生态预警。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "接受星辉祝福的旅人",
+        "secretNote": "每晚都会为滞留野外的冒险者点亮三盏银灯祈福。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "共同审视北境秩序的同伴",
+        "secretNote": "「枢机团只看到赤铁矿谷的兽潮报告，却看不到铁匠铺和商队全靠这座矿谷才喂得饱全堡老小。」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "超越教条的星火盟友",
+        "secretNote": "赛琳娜下定决心向总廷呈递“局部控压而非彻底封死地脉”的修正奏疏。"
+      }
+    ]
+  },
+  {
+    "id": "npc_aldor",
+    "name": "奥尔德 · 苔语",
+    "title": "苍根古教林道祭司",
+    "factionId": "faction_verdant_root",
+    "location": "青苔林道 · 翡翠与苍根观测亭",
+    "personality": "沉静古雅、洞悉自然节律、痛恨贪婪破坏",
+    "bio": "头发与长须皆被星苔微光染出淡青色泽的林地祭司。行走林谷三十载，能通过岩兔数量和树皮星素结晶厚度预知半月后的兽潮。",
+    "relations": [
+      {
+        "targetNpcId": "npc_selina",
+        "relationLabel": "十载论道对手",
+        "detail": "常嘲笑赛琳娜的银灯挡不住地脉深层的喘息，却也会提醒她寒潮将至。"
+      },
+      {
+        "targetNpcId": "npc_holger",
+        "relationLabel": "互敬的老顽固",
+        "detail": "霍尔格不买圣堂的账，却尊重奥尔德“绝不滥挖未熟矿脉”的行规。"
+      }
+    ],
+    "bondTiers": [
+      {
+        "minAffinity": 0,
+        "title": "林间偶遇的采苔人",
+        "secretNote": "只要不乱杀幼兽、懂得留一线生机，老祭司便会默默点亮林间路标。"
+      },
+      {
+        "minAffinity": 30,
+        "title": "聆听大地脉动的友伴",
+        "secretNote": "「枯树洞穴里的棘角古鹿并非狂暴恶魔，它只是被渗漏的星素撑痛了犄角而已。」"
+      },
+      {
+        "minAffinity": 70,
+        "title": "苍根铭刻的林海使者",
+        "secretNote": "奥尔德向你展示枯树洞穴最深处的古龙鳞片拓印：北方的霜星古卫，正守护着另一把沉睡的地脉之锁。"
+      }
+    ]
+  }
+]

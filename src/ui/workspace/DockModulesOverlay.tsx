@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
 import {
+  buildAllFactionStandings,
   buildAllMonsterCodexEntries,
+  buildNpcBondViews,
+  buildStoryChapterViews,
   computePlayerStats,
   CONSUMABLES_DATA,
   getClassById,
@@ -9,7 +12,10 @@ import {
   getMaterialById,
   getMaterialMarketQuotes,
   getMaterialReverseInfo,
+  getMonsterById,
+  getNodeById,
   isEquipmentAllowedForClass,
+  NPCS_DATA,
   type EquipmentData,
   type EquipmentSlot,
   type GameLogEntry,
@@ -60,6 +66,9 @@ function classifyLog(entry: GameLogEntry): string {
       return 'victory';
     case 'BOSS_DEFEATED':
       return 'boss';
+    case 'STORY_CHAPTER_UNLOCKED':
+    case 'STORY_CHOICE_MADE':
+    case 'NPC_BOND_UP':
     case 'CLASS_PROMOTED':
     case 'FACTION_RANK_UP':
       return 'promotion';
@@ -89,11 +98,13 @@ export default function DockModulesOverlay({
   const useConsumable = useGameStore((s) => s.useConsumable);
   const equip = useGameStore((s) => s.equip);
   const unequip = useGameStore((s) => s.unequip);
+  const chooseStoryBranch = useGameStore((s) => s.chooseStoryBranch);
 
   const [bagSub, setBagSub] = useState<'all' | 'gear' | 'materials'>('all');
   const [selectedMatId, setSelectedMatId] = useState<string | null>(null);
   const [codexIdx, setCodexIdx] = useState(0);
   const [marketSub, setMarketSub] = useState<'board' | 'briefing'>('board');
+  const [logSub, setLogSub] = useState<'story' | 'factions' | 'bonds' | 'events'>('story');
 
   useEffect(() => {
     if (moduleId !== 'map') return;
@@ -170,28 +181,302 @@ export default function DockModulesOverlay({
   }
 
   if (moduleId === 'log') {
+    const storyViews = buildStoryChapterViews(gameState);
+    const factionStandings = buildAllFactionStandings(gameState);
+    const bondViews = buildNpcBondViews(gameState);
+    const availableCount = storyViews.filter((v) => v.status === 'AVAILABLE').length;
+    const completedCount = storyViews.filter((v) => v.status === 'COMPLETED').length;
+
     return (
       <EditorialDrawer
-        indexCode="卡莱恩编年史"
-        title="边疆开拓 · 事实日志卷宗"
-        subtitle={`已记录 ${logs.length} 条确定性事件（探索、战利、锻造、生态与委托）`}
+        indexCode={`卡莱恩编年史 · 主线 ${completedCount}/${storyViews.length} 幕`}
+        title="卡莱恩编年史 · 宗教势力与人物志"
+        subtitle="查阅五幕主线进程与宗教抉择、六大势力声望权益、灰棘堡人物羁绊与确定性事件日志。"
         wide
         onClose={onClose}
       >
-        <div className="chronicle-log-stream" style={{ maxHeight: '60vh' }}>
-          {logs.length === 0 ? (
-            <div style={{ color: 'var(--ink-dim)', fontSize: '0.84rem' }}>尚无记录，启程探索北境荒野吧。</div>
-          ) : (
-            logs.map((entry) => (
-              <div key={entry.id} className={`chronicle-log-entry ${classifyLog(entry)}`}>
-                <time>
-                  第{entry.day}日 {String(entry.hour).padStart(2, '0')}:00
-                </time>
-                <span>{entry.message}</span>
-              </div>
-            ))
-          )}
+        <div className="editorial-tabs" style={{ marginBottom: 12 }}>
+          <button
+            type="button"
+            className={`editorial-tab ${logSub === 'story' ? 'active' : ''}`}
+            onClick={() => setLogSub('story')}
+          >
+            五幕主线编年史 {availableCount > 0 ? `(${availableCount} 待抉择)` : ''}
+          </button>
+          <button
+            type="button"
+            className={`editorial-tab ${logSub === 'factions' ? 'active' : ''}`}
+            onClick={() => setLogSub('factions')}
+          >
+            宗教与六大势力 ({factionStandings.length})
+          </button>
+          <button
+            type="button"
+            className={`editorial-tab ${logSub === 'bonds' ? 'active' : ''}`}
+            onClick={() => setLogSub('bonds')}
+          >
+            人物志与羁绊网 ({bondViews.length})
+          </button>
+          <button
+            type="button"
+            className={`editorial-tab ${logSub === 'events' ? 'active' : ''}`}
+            onClick={() => setLogSub('events')}
+          >
+            事实日志 ({logs.length})
+          </button>
         </div>
+
+        {logSub === 'story' && (
+          <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
+            {storyViews.map(({ chapter, status, chosenId, chosenOutcomeText }) => {
+              const cond = chapter.unlockCondition;
+              const reqParts: string[] = [`Lv.${cond.minLevel}`];
+              if (cond.minDay > 1) reqParts.push(`第 ${cond.minDay} 日后`);
+              if (cond.visitedNodeId) reqParts.push(`抵达「${getNodeById(cond.visitedNodeId).name}」`);
+              if (cond.defeatedMonsterId) reqParts.push(`讨伐「${getMonsterById(cond.defeatedMonsterId).name}」`);
+
+              return (
+                <article
+                  key={chapter.id}
+                  className="ledger-row"
+                  style={{
+                    borderColor:
+                      status === 'AVAILABLE'
+                        ? 'rgba(229, 184, 102, 0.52)'
+                        : status === 'COMPLETED'
+                          ? 'rgba(72, 168, 120, 0.35)'
+                          : 'rgba(130, 145, 175, 0.16)',
+                    opacity: status === 'LOCKED' ? 0.68 : 1,
+                  }}
+                >
+                  <div className="ledger-row-head">
+                    <span className="ledger-row-title">
+                      <span className="ink-stamp-badge">第 {chapter.actNumber} 幕</span>
+                      {chapter.title}
+                    </span>
+                    <span
+                      style={{
+                        fontSize: '0.74rem',
+                        fontWeight: 600,
+                        color:
+                          status === 'AVAILABLE'
+                            ? 'var(--gold-accent)'
+                            : status === 'COMPLETED'
+                              ? 'var(--emerald)'
+                              : 'var(--ink-dim)',
+                      }}
+                    >
+                      {status === 'AVAILABLE'
+                        ? '★ 待作出抉择'
+                        : status === 'COMPLETED'
+                          ? '✓ 已载入编年史'
+                          : `未解锁 · 需 ${reqParts.join(' · ')}`}
+                    </span>
+                  </div>
+                  <div style={{ fontSize: '0.78rem', color: 'var(--ink-dim)', marginBottom: 6 }}>
+                    {chapter.subtitle} —— {chapter.summary}
+                  </div>
+
+                  {status !== 'LOCKED' && (
+                    <p className="ledger-row-desc" style={{ lineHeight: 1.7, marginBottom: 10 }}>
+                      {chapter.prose}
+                    </p>
+                  )}
+
+                  {status === 'AVAILABLE' && (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                      {chapter.choices.map((choice) => (
+                        <button
+                          key={choice.id}
+                          type="button"
+                          className="v8-mini-btn"
+                          style={{
+                            textAlign: 'left',
+                            padding: '10px 14px',
+                            borderColor: 'rgba(229, 184, 102, 0.42)',
+                            background: 'rgba(25, 34, 54, 0.72)',
+                          }}
+                          onClick={() => chooseStoryBranch(chapter.id, choice.id)}
+                        >
+                          <div style={{ fontWeight: 600, color: 'var(--ink-strong)' }}>
+                            ◆ {choice.label}
+                          </div>
+                          <div style={{ fontSize: '0.74rem', color: 'var(--gold-accent)', marginTop: 3 }}>
+                            声望 +{choice.reputationDelta} · 好感 +{choice.affinityDelta}
+                            {choice.copperDelta > 0 ? ` · 赏金 +${choice.copperDelta} 铜` : ''}
+                          </div>
+                        </button>
+                      ))}
+                    </div>
+                  )}
+
+                  {status === 'COMPLETED' && chosenOutcomeText && (
+                    <div
+                      style={{
+                        padding: '8px 12px',
+                        borderRadius: 8,
+                        background: 'rgba(30, 56, 48, 0.32)',
+                        border: '1px solid rgba(82, 184, 134, 0.3)',
+                        fontSize: '0.8rem',
+                        color: 'var(--ink-strong)',
+                      }}
+                    >
+                      <strong style={{ color: 'var(--emerald)' }}>
+                        已定立场（
+                        {chapter.choices.find((c) => c.id === chosenId)?.label ?? '已记录'}）：
+                      </strong>
+                      {chosenOutcomeText}
+                    </div>
+                  )}
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        {logSub === 'factions' && (
+          <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
+            {factionStandings.map((f) => (
+              <article key={f.factionId} className="ledger-row">
+                <div className="ledger-row-head">
+                  <span className="ledger-row-title">
+                    <span className="ink-stamp-badge">{f.currentRank.label}</span>
+                    {f.name}
+                    <small style={{ color: 'var(--ink-dim)', fontWeight: 400, marginLeft: 6 }}>
+                      {f.englishName}
+                    </small>
+                  </span>
+                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 600 }}>
+                    {f.points} 声望
+                    {f.nextRank ? ` / ${f.nextRank.minPoints} (${f.nextRank.label})` : ' (已达当前上限)'}
+                  </span>
+                </div>
+                <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
+                  {f.description}
+                </p>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                  {f.perks.map((perk) => (
+                    <div
+                      key={perk.id}
+                      style={{
+                        fontSize: '0.78rem',
+                        padding: '6px 10px',
+                        borderRadius: 6,
+                        background: perk.unlocked
+                          ? 'rgba(42, 74, 58, 0.35)'
+                          : 'rgba(18, 24, 38, 0.55)',
+                        border: perk.unlocked
+                          ? '1px solid rgba(90, 196, 136, 0.36)'
+                          : '1px solid rgba(130, 145, 175, 0.16)',
+                        color: perk.unlocked ? 'var(--ink-strong)' : 'var(--ink-dim)',
+                      }}
+                    >
+                      <strong>
+                        [{perk.unlocked ? '已生效' : `需${perk.requiredRankLabel}`}] {perk.label}
+                      </strong>
+                      <span style={{ marginLeft: 8, opacity: 0.85 }}>{perk.description}</span>
+                    </div>
+                  ))}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {logSub === 'bonds' && (
+          <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
+            {bondViews.map(({ npc, factionName, affinity, maxAffinity, currentTier, progressPct, unlockedSecretIndices }) => (
+              <article key={npc.id} className="ledger-row">
+                <div className="ledger-row-head">
+                  <span className="ledger-row-title">
+                    <span className="ink-stamp-badge">{npc.title}</span>
+                    {npc.name}
+                    <small style={{ color: 'var(--ink-dim)', fontWeight: 400, marginLeft: 6 }}>
+                      {factionName} · {npc.location}
+                    </small>
+                  </span>
+                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 600 }}>
+                    {currentTier ? `「${currentTier.title}」` : '初识'} · 好感 {affinity}/{maxAffinity} ({progressPct}%)
+                  </span>
+                </div>
+                <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', marginBottom: 4 }}>
+                  性格特质：{npc.personality}
+                </div>
+                <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
+                  {npc.bio}
+                </p>
+
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                  {npc.relations.map((rel) => {
+                    const targetName =
+                      NPCS_DATA.find((n) => n.id === rel.targetNpcId)?.name ?? rel.targetNpcId;
+                    return (
+                      <span
+                        key={`${npc.id}-${rel.targetNpcId}`}
+                        title={rel.detail}
+                        style={{
+                          fontSize: '0.73rem',
+                          padding: '3px 8px',
+                          borderRadius: 999,
+                          background: 'rgba(26, 36, 58, 0.75)',
+                          border: '1px solid rgba(196, 174, 128, 0.28)',
+                          color: 'var(--ink-base)',
+                        }}
+                      >
+                        与 {targetName}：<b>{rel.relationLabel}</b> — {rel.detail}
+                      </span>
+                    );
+                  })}
+                </div>
+
+                <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
+                  {npc.bondTiers.map((tier, idx) => {
+                    const unlocked = unlockedSecretIndices.includes(idx) || affinity >= tier.minAffinity;
+                    return (
+                      <div
+                        key={`${npc.id}-tier-${tier.minAffinity}`}
+                        style={{
+                          fontSize: '0.77rem',
+                          padding: '6px 10px',
+                          borderRadius: 6,
+                          background: unlocked
+                            ? 'rgba(54, 42, 22, 0.42)'
+                            : 'rgba(14, 20, 32, 0.5)',
+                          border: unlocked
+                            ? '1px solid rgba(229, 184, 102, 0.4)'
+                            : '1px solid rgba(120, 136, 168, 0.14)',
+                          color: unlocked ? 'var(--ink-strong)' : 'var(--ink-dim)',
+                        }}
+                      >
+                        <strong>
+                          [{unlocked ? `已解锁 · 好感 ${tier.minAffinity}` : `未解锁 · 需好感 ${tier.minAffinity}`}] {tier.title}：
+                        </strong>
+                        {unlocked ? tier.secretNote : '继续完成其所属势力委托、主线抉择或日常交互即可揭开这段往事。'}
+                      </div>
+                    );
+                  })}
+                </div>
+              </article>
+            ))}
+          </div>
+        )}
+
+        {logSub === 'events' && (
+          <div className="chronicle-log-stream" style={{ maxHeight: '60vh' }}>
+            {logs.length === 0 ? (
+              <div style={{ color: 'var(--ink-dim)', fontSize: '0.84rem' }}>尚无记录，启程探索北境荒野吧。</div>
+            ) : (
+              logs.map((entry) => (
+                <div key={entry.id} className={`chronicle-log-entry ${classifyLog(entry)}`}>
+                  <time>
+                    第{entry.day}日 {String(entry.hour).padStart(2, '0')}:00
+                  </time>
+                  <span>{entry.message}</span>
+                </div>
+              ))
+            )}
+          </div>
+        )}
       </EditorialDrawer>
     );
   }

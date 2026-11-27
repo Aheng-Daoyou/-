@@ -315,7 +315,7 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     };
 
     const migrated = migrateAndValidateGameState(rawV2);
-    expect(migrated.schemaVersion).toBe(3);
+    expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(migrated.player.promotedFromClassId).toBeNull();
     expect(migrated.player.promotedOnDay).toBeNull();
     expect(migrated.narrative).toEqual({
@@ -325,6 +325,8 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     });
     expect(migrated.reputation['faction_astral_ring']).toBe(140);
     expect(migrated.ecology['region_red_iron_gorge'].bountifulDaysLeft).toBe(14);
+    expect(migrated.story.unlockedChapterIds).toContain('ch1_greythorn_arrival');
+    expect(Object.keys(migrated.npcBonds)).toHaveLength(6);
 
     // 通过 JSON 导入验证双槽落盘升级
     const v2Payload = JSON.stringify(rawV2);
@@ -339,8 +341,18 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     const imported = await importSaveFromJson(db, v2Envelope);
     expect(imported.ok).toBe(true);
     if (imported.ok) {
-      expect(imported.state.schemaVersion).toBe(3);
+      expect(imported.state.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
       expect(imported.state.ecology['region_red_iron_gorge'].bountifulDaysLeft).toBe(14);
     }
+
+    // 额外验证 v3 -> v4 直接无损迁移
+    const baseV4 = createNewGameState({ playerName: '艾琳', classId: 'class_squire', seed: 'v3-mig' });
+    const { npcBonds: _b, story: _s, activeCompanion: _c, pendingWildEvent: _p, visitedNodeIds: _v, ...restV3 } =
+      baseV4;
+    const rawV3 = { ...restV3, schemaVersion: 3 as const };
+    const migratedV3 = migrateAndValidateGameState(rawV3);
+    expect(migratedV3.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migratedV3.story.unlockedChapterIds).toContain('ch1_greythorn_arrival');
+    expect(migratedV3.npcBonds['npc_erin'].affinity).toBe(0);
   });
 });

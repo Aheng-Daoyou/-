@@ -16,6 +16,7 @@ import {
   getConsumableById,
   getEdgeById,
   getEquippedIdList,
+  getFactionById,
   getMaterialById,
   getMonsterById,
   getNodeById,
@@ -38,9 +39,13 @@ import { createInitialMarketState, getMaterialMarketQuotes } from '../economy/in
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { resolveLoot } from '../loot/index.ts';
 import {
+  addNpcAffinity,
   createInitialNarrativeMemory,
+  createInitialNpcBonds,
+  createInitialStoryState,
   renderTemplateFromState,
   selectTavernGossipSpec,
+  syncStoryUnlocks,
 } from '../narrative/index.ts';
 import { applyExpAndLevelUp, meetsFactionRank } from '../progression/index.ts';
 import {
@@ -217,11 +222,25 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     rng: createRngState(options.seed ?? `kalain-${trimmedName}-${cls.id}`),
     activeCombat: null,
     lastCombatLoot: null,
+    npcBonds: createInitialNpcBonds(),
+    story: createInitialStoryState(),
+    activeCompanion: null,
+    pendingWildEvent: null,
+    visitedNodeIds: [STARTING_NODE_ID],
     nextLogId: 1,
     logs: [],
   };
 
-  return appendFactLogs(initialState, [startEvent]);
+  const loggedState = appendFactLogs(initialState, [startEvent]);
+  return syncStoryUnlocks(loggedState, { appendToLogs: true }).state;
+}
+
+function getRescueDiscountRatio(state: GameState): number {
+  if (!meetsFactionRank('faction_astral_dawn', state.reputation['faction_astral_dawn'] ?? 0, 'SILVER')) {
+    return 0;
+  }
+  const faction = getFactionById('faction_astral_dawn');
+  return faction.perks['rescueAndRestDiscountRatio'] ?? 0.2;
 }
 
 /**
@@ -259,8 +278,12 @@ export function travelToNode(
   const fromNode = getNodeById(state.world.currentNodeId);
   const toNode = getNodeById(targetNodeId);
   const clockRes = advanceStateByHours(state, edge.travelHours);
+  const visitedNodeIds = clockRes.state.visitedNodeIds.includes(toNode.id)
+    ? clockRes.state.visitedNodeIds
+    : [...clockRes.state.visitedNodeIds, toNode.id];
   let workingState: GameState = {
     ...clockRes.state,
+    visitedNodeIds,
     world: {
       ...clockRes.state.world,
       currentNodeId: toNode.id,
@@ -286,6 +309,9 @@ export function travelToNode(
 
   const collectedEvents: FactEvent[] = [...clockRes.events, event];
   workingState = appendFactLogs(workingState, [event]);
+  const storySynced = syncStoryUnlocks(workingState, { appendToLogs: true });
+  workingState = storySynced.state;
+  collectedEvents.push(...storySynced.events);
 
   // HAZARD 路段进入野外节点时，35% 概率遭遇该区域掠食者路途伏击
   if (edgeStatus === 'HAZARD' && toNode.type !== 'TOWN') {
@@ -305,6 +331,7 @@ export function travelToNode(
           initialEther: Math.max(0, workingState.player.ether),
           consumables: workingState.player.inventory.consumables,
           reagents: workingState.player.inventory.materials,
+          rescueCostDiscountRatio: getRescueDiscountRatio(workingState),
         });
         const ambushEvent: FactEvent = {
           turn: 0,
@@ -397,6 +424,7 @@ export function engageRoadBlockade(
     initialEther: Math.max(0, clockRes.state.player.ether),
     consumables: clockRes.state.player.inventory.consumables,
     reagents: clockRes.state.player.inventory.materials,
+    rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
   });
 
   const encounterEvent: FactEvent = {
@@ -613,7 +641,15 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
 
   const regionEco = state.ecology[node.regionId];
   const bountifulActive = (regionEco?.bountifulDaysLeft ?? 0) > 0;
-  const bountifulBonus = bountifulActive ? 1.25 : 1.0;
+  const verdantSilver = meetsFactionRank(
+    'faction_verdant_root',
+    state.reputation['faction_verdant_root'] ?? 0,
+    'SILVER',
+  );
+  const gatherYieldBonus = verdantSilver
+    ? (getFactionById('faction_verdant_root').perks['gatherYieldBonusRatio'] ?? 0.15)
+    : 0;
+  const bountifulBonus = (bountifulActive ? 1.25 : 1.0) * (1 + gatherYieldBonus);
 
   let currentRng = state.rng;
   let nextMaterials = state.player.inventory.materials;
@@ -636,6 +672,15 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
       currentRng = rngAfterExtra;
       if (extraHit) {
         const bonus = Math.max(1, Math.round(baseQty * 0.25));
+        qty += bonus;
+        bountifulBonusQty += bonus;
+      }
+    }
+    if (verdantSilver) {
+      const [rootHit, rngAfterRoot] = rollChance(currentRng, gatherYieldBonus);
+      currentRng = rngAfterRoot;
+      if (rootHit) {
+        const bonus = Math.max(1, Math.round(baseQty * gatherYieldBonus));
         qty += bonus;
         bountifulBonusQty += bonus;
       }
@@ -782,6 +827,7 @@ export function exploreEncounter(state: GameState): EngineActionOutcome<{ readon
     initialEther: Math.max(0, clockRes.state.player.ether),
     consumables: clockRes.state.player.inventory.consumables,
     reagents: clockRes.state.player.inventory.materials,
+    rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
   });
 
   const encounterEvent: FactEvent = {
@@ -1023,6 +1069,25 @@ export function dispatchCombatAction(
     const questUpdated = recordQuestMonsterKill(nextState, combatAfter.enemy.monsterId);
     nextState = questUpdated.state;
     collectedEvents.push(...questUpdated.events);
+
+    const erinBond = addNpcAffinity(nextState, 'npc_erin', 3);
+    nextState = erinBond.state;
+    collectedEvents.push(...erinBond.events);
+
+    const defeatedMon = getMonsterById(combatAfter.enemy.monsterId);
+    if (defeatedMon.niche === 'APEX' || defeatedMon.niche === 'LORD') {
+      const selinaBond = addNpcAffinity(nextState, 'npc_selina', 8);
+      nextState = selinaBond.state;
+      collectedEvents.push(...selinaBond.events);
+
+      const aldorBond = addNpcAffinity(nextState, 'npc_aldor', 8);
+      nextState = aldorBond.state;
+      collectedEvents.push(...aldorBond.events);
+    }
+
+    const storySynced = syncStoryUnlocks(nextState, { appendToLogs: true });
+    nextState = storySynced.state;
+    collectedEvents.push(...storySynced.events);
   } else {
     const synced = syncQuestReadiness(nextState);
     nextState = synced.state;
@@ -1159,7 +1224,11 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     return { ok: false, reason: '只有在灰棘堡「断剑与麦酒」酒馆才能休整过夜。', state, events: [] };
   }
 
-  const cost = MARKET_RULES_DATA.tavernRestCopperCost;
+  const discountRatio = getRescueDiscountRatio(state);
+  const cost = Math.max(
+    1,
+    Math.floor(MARKET_RULES_DATA.tavernRestCopperCost * (1 - discountRatio)),
+  );
   if (state.player.copper < cost) {
     return {
       ok: false,
@@ -1203,13 +1272,15 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     [restEvent],
   );
 
+  const miraBond = addNpcAffinity(stateAfterRest, 'npc_mira', 3);
+
   // 通过唯一跨日总入口 worldTick 推进至次日清晨 08:00（生态 -> 道路 -> 物价库存 -> 委托与简报）
-  const ticked = advanceWorldDay(stateAfterRest, { targetHour: STARTING_HOUR });
+  const ticked = advanceWorldDay(miraBond.state, { targetHour: STARTING_HOUR });
 
   return {
     ok: true,
     state: ticked.state,
-    events: [restEvent, ...ticked.events],
+    events: [restEvent, ...miraBond.events, ...ticked.events],
   };
 }
 
@@ -1268,7 +1339,7 @@ export function listenTavernGossip(state: GameState): EngineActionOutcome<Tavern
     },
   };
 
-  const nextState = appendFactLogs(
+  let nextState = appendFactLogs(
     {
       ...state,
       rng: rendered.rng,
@@ -1279,11 +1350,13 @@ export function listenTavernGossip(state: GameState): EngineActionOutcome<Tavern
     },
     [gossipEvent],
   );
+  const miraBond = addNpcAffinity(nextState, 'npc_mira', 4);
+  nextState = miraBond.state;
 
   return {
     ok: true,
     state: nextState,
-    events: [gossipEvent],
+    events: [gossipEvent, ...miraBond.events],
     meta: {
       text: rendered.text,
       templateIndex: rendered.templateIndex,

@@ -13,10 +13,12 @@ import {
   MaterialSchema,
   MonsterSchema,
   NodeSchema,
+  NpcProfileSchema,
   QuestSchema,
   RecipeSchema,
   RegionSchema,
   SkillSchema,
+  StoryChapterSchema,
   type RawDataBundle,
   type ValidatedDataBundle,
 } from './schemas.ts';
@@ -54,6 +56,8 @@ export interface ValidationResult {
     recipes: number;
     factions: number;
     quests: number;
+    npcs: number;
+    storyChapters: number;
   };
 }
 
@@ -72,6 +76,8 @@ export const DATA_FILE_MAP = {
   factions: 'progression/factions.json',
   quests: 'progression/quests.json',
   fallbackTemplates: 'templates/fallback_templates.json',
+  npcs: 'narrative/npcs.json',
+  storyChapters: 'narrative/story_chapters.json',
 } as const;
 
 type DataKey = keyof typeof DATA_FILE_MAP;
@@ -289,6 +295,20 @@ export function validateDataBundle(
     rawTexts.fallbackTemplates,
     issues,
   );
+  const npcs = parseWithSchema(
+    z.array(NpcProfileSchema).min(1),
+    rawBundle.npcs,
+    `data/${DATA_FILE_MAP.npcs}`,
+    rawTexts.npcs,
+    issues,
+  );
+  const storyChapters = parseWithSchema(
+    z.array(StoryChapterSchema).min(1),
+    rawBundle.storyChapters,
+    `data/${DATA_FILE_MAP.storyChapters}`,
+    rawTexts.storyChapters,
+    issues,
+  );
 
   if (
     !regions ||
@@ -304,7 +324,9 @@ export function validateDataBundle(
     !marketRules ||
     !factions ||
     !quests ||
-    !fallbackTemplates
+    !fallbackTemplates ||
+    !npcs ||
+    !storyChapters
   ) {
     return {
       ok: false,
@@ -321,6 +343,8 @@ export function validateDataBundle(
         recipes: recipes?.length ?? 0,
         factions: factions?.length ?? 0,
         quests: quests?.length ?? 0,
+        npcs: npcs?.length ?? 0,
+        storyChapters: storyChapters?.length ?? 0,
       },
     };
   }
@@ -342,6 +366,13 @@ export function validateDataBundle(
   checkUniqueIds(recipes, `data/${DATA_FILE_MAP.recipes}`, rawTexts.recipes, issues);
   const factionMap = checkUniqueIds(factions, `data/${DATA_FILE_MAP.factions}`, rawTexts.factions, issues);
   checkUniqueIds(quests, `data/${DATA_FILE_MAP.quests}`, rawTexts.quests, issues);
+  const npcMap = checkUniqueIds(npcs, `data/${DATA_FILE_MAP.npcs}`, rawTexts.npcs, issues);
+  const storyMap = checkUniqueIds(
+    storyChapters,
+    `data/${DATA_FILE_MAP.storyChapters}`,
+    rawTexts.storyChapters,
+    issues,
+  );
 
   // Track material sources & usages for Checks #2 and #3
   const materialSources = new Map<string, string[]>();
@@ -1077,6 +1108,81 @@ export function validateDataBundle(
     }
   }
 
+  // 1l. NPCs & Story Chapters -> Factions, NPCs, Monsters, Nodes, Chapters
+  for (const npc of npcs) {
+    if (!factionMap.has(npc.factionId)) {
+      issues.push({
+        category: 'DEAD_LINK',
+        file: `data/${DATA_FILE_MAP.npcs}`,
+        entityId: npc.id,
+        line: findLineNumber(rawTexts.npcs, npc.factionId, npc.id),
+        message: `NPC「${npc.name}」(${npc.id}) 引用了不存在的势力 ID "${npc.factionId}"`,
+      });
+    }
+    for (const rel of npc.relations) {
+      if (!npcMap.has(rel.targetNpcId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.npcs}`,
+          entityId: npc.id,
+          line: findLineNumber(rawTexts.npcs, rel.targetNpcId, npc.id),
+          message: `NPC「${npc.name}」关系网引用了不存在的目标 NPC "${rel.targetNpcId}"`,
+        });
+      }
+    }
+  }
+
+  for (const ch of storyChapters) {
+    const cond = ch.unlockCondition;
+    if (cond.defeatedMonsterId && !monsterMap.has(cond.defeatedMonsterId)) {
+      issues.push({
+        category: 'DEAD_LINK',
+        file: `data/${DATA_FILE_MAP.storyChapters}`,
+        entityId: ch.id,
+        line: findLineNumber(rawTexts.storyChapters, cond.defeatedMonsterId, ch.id),
+        message: `主线章节「${ch.title}」解锁条件引用了不存在的魔物 "${cond.defeatedMonsterId}"`,
+      });
+    }
+    if (cond.visitedNodeId && !nodeMap.has(cond.visitedNodeId)) {
+      issues.push({
+        category: 'DEAD_LINK',
+        file: `data/${DATA_FILE_MAP.storyChapters}`,
+        entityId: ch.id,
+        line: findLineNumber(rawTexts.storyChapters, cond.visitedNodeId, ch.id),
+        message: `主线章节「${ch.title}」解锁条件引用了不存在的节点 "${cond.visitedNodeId}"`,
+      });
+    }
+    if (cond.requiredCompletedChapterId && !storyMap.has(cond.requiredCompletedChapterId)) {
+      issues.push({
+        category: 'DEAD_LINK',
+        file: `data/${DATA_FILE_MAP.storyChapters}`,
+        entityId: ch.id,
+        line: findLineNumber(rawTexts.storyChapters, cond.requiredCompletedChapterId, ch.id),
+        message: `主线章节「${ch.title}」前置章节 "${cond.requiredCompletedChapterId}" 不存在`,
+      });
+    }
+    for (const choice of ch.choices) {
+      if (!factionMap.has(choice.factionId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.storyChapters}`,
+          entityId: ch.id,
+          line: findLineNumber(rawTexts.storyChapters, choice.factionId, choice.id),
+          message: `主线选项「${choice.label}」引用了不存在的势力 "${choice.factionId}"`,
+        });
+      }
+      if (!npcMap.has(choice.npcId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.storyChapters}`,
+          entityId: ch.id,
+          line: findLineNumber(rawTexts.storyChapters, choice.npcId, choice.id),
+          message: `主线选项「${choice.label}」引用了不存在的 NPC "${choice.npcId}"`,
+        });
+      }
+    }
+  }
+
   const bundle: ValidatedDataBundle = {
     regions,
     nodes,
@@ -1092,6 +1198,8 @@ export function validateDataBundle(
     factions,
     quests,
     fallbackTemplates,
+    npcs,
+    storyChapters,
   };
 
   return {
@@ -1110,6 +1218,8 @@ export function validateDataBundle(
       recipes: recipes.length,
       factions: factions.length,
       quests: quests.length,
+      npcs: npcs.length,
+      storyChapters: storyChapters.length,
     },
   };
 }
@@ -1132,6 +1242,8 @@ export function validateDataDirectory(dataDir: string): ValidationResult {
         recipes: 0,
         factions: 0,
         quests: 0,
+        npcs: 0,
+        storyChapters: 0,
       },
     };
   }
@@ -1144,7 +1256,7 @@ export function formatValidationReport(result: ValidationResult): string {
     const s = result.summary;
     lines.push('✅ [Kalain Data Validator] 全部数据真源校验通过！（零报错）');
     lines.push(
-      `   统计：${s.regions} 个区域 | ${s.nodes} 个节点 | ${s.edges} 条道路 | ${s.monsters} 种魔物 | ${s.materials} 种材料 | ${s.consumables} 种消耗品 | ${s.recipes} 条配方 | ${s.classes} 个职业 | ${s.skills} 个技能 | ${s.factions} 个势力 | ${s.quests} 条委托`,
+      `   统计：${s.regions} 个区域 | ${s.nodes} 个节点 | ${s.edges} 条道路 | ${s.monsters} 种魔物 | ${s.materials} 种材料 | ${s.consumables} 种消耗品 | ${s.recipes} 条配方 | ${s.classes} 个职业 | ${s.skills} 个技能 | ${s.factions} 个势力 | ${s.quests} 条委托 | ${s.npcs} 名NPC | ${s.storyChapters} 幕主线`,
     );
     lines.push('   已通过检查：Zod Schema 强校验 / 零死链 / 零无源材料 / 零孤儿材料 / 基准+极端市价(0.65x vs 2.10x*0.50)防套利 / 生态闭环与连通性 / 补丁专项约束');
   } else {

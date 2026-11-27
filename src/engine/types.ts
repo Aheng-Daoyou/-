@@ -556,6 +556,81 @@ export interface NarrativeMemoryState {
   readonly latestVictoryNarrative: string | null;
 }
 
+export interface NpcRelationEntry {
+  readonly targetNpcId: string;
+  readonly relationLabel: string;
+  readonly detail: string;
+}
+
+export interface NpcBondTier {
+  readonly minAffinity: number;
+  readonly title: string;
+  readonly secretNote: string;
+}
+
+export interface NpcProfileData {
+  readonly id: string;
+  readonly name: string;
+  readonly title: string;
+  readonly factionId: string;
+  readonly location: string;
+  readonly personality: string;
+  readonly bio: string;
+  readonly relations: readonly NpcRelationEntry[];
+  readonly bondTiers: readonly NpcBondTier[];
+}
+
+export interface StoryChoiceData {
+  readonly id: string;
+  readonly label: string;
+  readonly factionId: string;
+  readonly reputationDelta: number;
+  readonly npcId: string;
+  readonly affinityDelta: number;
+  readonly copperDelta: number;
+  readonly outcomeText: string;
+}
+
+export interface StoryChapterData {
+  readonly id: string;
+  readonly actNumber: number;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly summary: string;
+  readonly prose: string;
+  readonly unlockCondition: {
+    readonly minLevel: number;
+    readonly minDay: number;
+    readonly defeatedMonsterId: string | null;
+    readonly visitedNodeId: string | null;
+    readonly requiredCompletedChapterId: string | null;
+  };
+  readonly choices: readonly StoryChoiceData[];
+}
+
+export interface NpcBondProgress {
+  readonly affinity: number;
+  readonly unlockedSecretIndices: readonly number[];
+}
+
+export interface StoryProgressState {
+  readonly unlockedChapterIds: readonly string[];
+  readonly completedChapterIds: readonly string[];
+  readonly choicesMade: Readonly<Record<string, string>>;
+}
+
+export interface ActiveCompanionState {
+  readonly companionId: string;
+  readonly remainingDays: number;
+  readonly hiredOnDay: number;
+}
+
+export interface PendingWildEventState {
+  readonly eventId: string;
+  readonly nodeId: string;
+  readonly triggeredDay: number;
+}
+
 export interface ComputedPlayerStats {
   readonly maxHp: number;
   readonly maxEther: number;
@@ -648,6 +723,11 @@ export interface GameState {
   readonly rng: RngState;
   readonly activeCombat: CombatState | null;
   readonly lastCombatLoot: LootResult | null;
+  readonly npcBonds: Readonly<Record<string, NpcBondProgress>>;
+  readonly story: StoryProgressState;
+  readonly activeCompanion: ActiveCompanionState | null;
+  readonly pendingWildEvent: PendingWildEventState | null;
+  readonly visitedNodeIds: readonly string[];
   readonly nextLogId: number;
   readonly logs: readonly GameLogEntry[];
 }
@@ -724,7 +804,10 @@ export type FactEventType =
   | 'FACTION_RANK_UP'
   | 'CLASS_PROMOTED'
   | 'TAVERN_GOSSIP_HEARD'
-  | 'BOSS_DEFEATED';
+  | 'BOSS_DEFEATED'
+  | 'STORY_CHAPTER_UNLOCKED'
+  | 'STORY_CHOICE_MADE'
+  | 'NPC_BOND_UP';
 
 export interface FactEvent {
   readonly turn: number;

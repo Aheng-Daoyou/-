@@ -8,7 +8,7 @@ import {
 } from '../data.ts';
 import { resolveRegionRoadDisruption } from '../ecology/engine.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
-import { renderTemplateFromState } from '../narrative/index.ts';
+import { addNpcAffinity, renderTemplateFromState, syncStoryUnlocks } from '../narrative/index.ts';
 import { addFactionReputation, applyExpAndLevelUp } from '../progression/index.ts';
 import type {
   EngineActionOutcome,
@@ -371,6 +371,21 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
   nextState = repResult.state;
 
   const allEvents: FactEvent[] = [completeEvent, ...levelResult.events, ...repResult.events];
+  const FACTION_LEAD_NPC: Readonly<Record<string, string>> = {
+    faction_astral_ring: 'npc_erin',
+    faction_anvil_hearth: 'npc_holger',
+    faction_golden_scales: 'npc_liana',
+    faction_emerald_vigil: 'npc_aldor',
+    faction_astral_dawn: 'npc_selina',
+    faction_verdant_root: 'npc_aldor',
+  };
+  const leadNpcId = FACTION_LEAD_NPC[quest.factionId];
+  if (leadNpcId) {
+    const bondRes = addNpcAffinity(nextState, leadNpcId, 10, { appendToLogs: false });
+    nextState = bondRes.state;
+    allEvents.push(...bondRes.events);
+  }
+
   nextState = appendFactLogs(nextState, allEvents);
 
   // 若为疏通商路紧急委托，交付完成后立刻解除区域封锁/外溢并恢复道路为 OPEN（3 游戏日物价回落）
@@ -386,10 +401,11 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
 
   // 交付材料可能影响其它待提交的交付型委托
   const synced = syncQuestReadiness(nextState);
+  const storySynced = syncStoryUnlocks(synced.state, { appendToLogs: true });
   return {
     ok: true,
-    state: synced.state,
-    events: [...allEvents, ...synced.events],
+    state: storySynced.state,
+    events: [...allEvents, ...synced.events, ...storySynced.events],
   };
 }
 

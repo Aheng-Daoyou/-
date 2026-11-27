@@ -59,5 +59,35 @@
     "perks": {
       "codexProgressMultiplier": 2.0
     }
+  },
+  {
+    "id": "faction_astral_dawn",
+    "name": "晨星圣堂",
+    "englishName": "Cathedral of the Astral Dawn",
+    "tone": "庄重秩序、悲悯净世",
+    "description": "供奉高空残环秩序星辉的北境圣堂教派，主张净化狂暴异化体并重新封印古代星素裂隙。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "观礼信徒", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "持灯协理", "minPoints": 100, "title": "晨星护卫" },
+      { "rank": "SILVER", "label": "敬信司礼", "minPoints": 300, "title": "白银净光使" }
+    ],
+    "perks": {
+      "rescueAndRestDiscountRatio": 0.2
+    }
+  },
+  {
+    "id": "faction_verdant_root",
+    "name": "苍根古教",
+    "englishName": "Order of the Verdant Root",
+    "tone": "古老温和、顺应地脉",
+    "description": "信奉大地血脉与古龙共生节律的林地古教，反对粗暴封死地脉矿口，倡导克制采集与生态共存。",
+    "ranks": [
+      { "rank": "INITIATE", "label": "林间行者", "minPoints": 0, "title": null },
+      { "rank": "BRONZE", "label": "苔语同行", "minPoints": 100, "title": "林脉守望者" },
+      { "rank": "SILVER", "label": "古树盟友", "minPoints": 300, "title": "星苔贤友" }
+    ],
+    "perks": {
+      "gatherYieldBonusRatio": 0.15
+    }
   }
 ]

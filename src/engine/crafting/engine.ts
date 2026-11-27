@@ -10,7 +10,7 @@ import {
   isEquipmentAllowedForClass,
 } from '../data.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
-import { renderTemplateFromState } from '../narrative/index.ts';
+import { addNpcAffinity, renderTemplateFromState } from '../narrative/index.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
 import type {
   EngineActionOutcome,
@@ -199,12 +199,14 @@ export function craftRecipe(
     },
   };
   nextState = appendFactLogs(nextState, [craftEvent]);
+  const holgerBond = addNpcAffinity(nextState, 'npc_holger', 4);
+  nextState = holgerBond.state;
 
   const synced = syncQuestReadiness(nextState);
   return {
     ok: true,
     state: synced.state,
-    events: [craftEvent, ...synced.events],
+    events: [craftEvent, ...holgerBond.events, ...synced.events],
     meta: {
       recipeId: recipe.id,
       recipeName: recipe.name,

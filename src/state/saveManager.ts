@@ -3,10 +3,13 @@ import {
   createInitialEcologyState,
   createInitialMarketState,
   createInitialNarrativeMemory,
+  createInitialNpcBonds,
+  createInitialStoryState,
   CURRENT_SCHEMA_VERSION,
   generateDailyEcologyBriefings,
   getClassById,
   MARKET_RULES_DATA,
+  syncStoryUnlocks,
   type FactEvent,
   type GameState,
 } from '../engine/index.ts';
@@ -207,8 +210,41 @@ export const GameStateV3Schema = z.object({
   logs: z.array(GameLogEntrySchema),
 });
 
+export const NpcBondProgressSchema = z.object({
+  affinity: NonNegInt,
+  unlockedSecretIndices: z.array(NonNegInt),
+});
+
+export const StoryProgressStateSchema = z.object({
+  unlockedChapterIds: z.array(z.string().min(1)),
+  completedChapterIds: z.array(z.string().min(1)),
+  choicesMade: z.record(z.string(), z.string().min(1)),
+});
+
+export const ActiveCompanionStateSchema = z.object({
+  companionId: z.string().min(1),
+  remainingDays: NonNegInt,
+  hiredOnDay: z.number().int().min(1),
+});
+
+export const PendingWildEventStateSchema = z.object({
+  eventId: z.string().min(1),
+  nodeId: z.string().min(1),
+  triggeredDay: z.number().int().min(1),
+});
+
+export const GameStateV4Schema = GameStateV3Schema.extend({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  npcBonds: z.record(z.string(), NpcBondProgressSchema),
+  story: StoryProgressStateSchema,
+  activeCompanion: ActiveCompanionStateSchema.nullable(),
+  pendingWildEvent: PendingWildEventStateSchema.nullable(),
+  visitedNodeIds: z.array(z.string().min(1)),
+});
+
 type GameStateV1 = z.infer<typeof GameStateV1Schema>;
 type GameStateV2 = z.infer<typeof GameStateV2Schema>;
+type GameStateV3 = z.infer<typeof GameStateV3Schema>;
 
 /**
  * 将 M3 旧存档（v1）安全迁移至 M4（v2）：
@@ -264,7 +300,7 @@ export function migrateV1toV2(v1: GameStateV1): GameStateV2 {
  * - 补齐本地模板防重复记忆与酒馆/胜利叙事缓存（narrative）
  * - 完整保留既有生态丰饶期、商路、行市、声望、图鉴与委托进度
  */
-export function migrateV2toV3(v2: GameStateV2): GameState {
+export function migrateV2toV3(v2: GameStateV2): GameStateV3 {
   let inferredParent: string | null = null;
   try {
     const cls = getClassById(v2.player.classId);
@@ -276,8 +312,8 @@ export function migrateV2toV3(v2: GameStateV2): GameState {
   }
 
   return {
-    ...(v2 as unknown as Omit<GameState, 'schemaVersion' | 'player' | 'narrative'>),
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    ...(v2 as unknown as Omit<GameStateV3, 'schemaVersion' | 'player' | 'narrative'>),
+    schemaVersion: 3,
     player: {
       ...v2.player,
       promotedFromClassId: inferredParent,
@@ -285,6 +321,34 @@ export function migrateV2toV3(v2: GameStateV2): GameState {
     },
     narrative: createInitialNarrativeMemory(),
   };
+}
+
+/**
+ * 将 M6 旧存档（v3）无损迁移至 Froststar E1（v4）：
+ * - 补齐 6 位核心 NPC 羁绊进度（npcBonds）
+ * - 补齐 5 幕主线编年史进度（story）及已造访节点记录（visitedNodeIds）
+ * - 补齐酒馆同行佣兵与野外事件挂起字段（activeCompanion / pendingWildEvent）
+ */
+export function migrateV3toV4(v3: GameStateV3): GameState {
+  const visitedNodeIds = Array.from(new Set(['town_greythorn', v3.world.currentNodeId]));
+  const baseV4: GameState = {
+    ...(v3 as unknown as Omit<
+      GameState,
+      | 'schemaVersion'
+      | 'npcBonds'
+      | 'story'
+      | 'activeCompanion'
+      | 'pendingWildEvent'
+      | 'visitedNodeIds'
+    >),
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    npcBonds: createInitialNpcBonds(),
+    story: createInitialStoryState(),
+    activeCompanion: null,
+    pendingWildEvent: null,
+    visitedNodeIds,
+  };
+  return syncStoryUnlocks(baseV4, { appendToLogs: false }).state;
 }
 
 export const SaveExportEnvelopeSchema = z.object({
@@ -309,7 +373,7 @@ export async function computeSha256Hex(input: string): Promise<string> {
 
 /**
  * 存档版本迁移器入口：
- * 支持 v1 -> v2 -> v3 链式安全无损迁移，并通过 v3 Zod Schema 强校验。
+ * 支持 v1 -> v2 -> v3 -> v4 链式安全无损迁移，并通过 v4 Zod Schema 强校验。
  */
 export function migrateAndValidateGameState(raw: unknown): GameState {
   if (!raw || typeof raw !== 'object') {
@@ -326,7 +390,7 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v1 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV2toV3(migrateV1toV2(parsedV1.data));
+    candidate = migrateV3toV4(migrateV2toV3(migrateV1toV2(parsedV1.data)));
   } else if (version === 2) {
     const parsedV2 = GameStateV2Schema.safeParse(raw);
     if (!parsedV2.success) {
@@ -335,21 +399,30 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v2 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV2toV3(parsedV2.data);
+    candidate = migrateV3toV4(migrateV2toV3(parsedV2.data));
+  } else if (version === 3) {
+    const parsedV3 = GameStateV3Schema.safeParse(raw);
+    if (!parsedV3.success) {
+      const firstIssue = parsedV3.error.issues[0];
+      throw new Error(
+        `旧存档 v3 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
+      );
+    }
+    candidate = migrateV3toV4(parsedV3.data);
   } else if (version !== CURRENT_SCHEMA_VERSION) {
     throw new Error(
-      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1/v2 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
+      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1/v2/v3 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
     );
   }
 
-  const parsedV3 = GameStateV3Schema.safeParse(candidate);
-  if (!parsedV3.success) {
-    const firstIssue = parsedV3.error.issues[0];
+  const parsedV4 = GameStateV4Schema.safeParse(candidate);
+  if (!parsedV4.success) {
+    const firstIssue = parsedV4.error.issues[0];
     throw new Error(
       `存档 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
     );
   }
-  return parsedV3.data as unknown as GameState;
+  return parsedV4.data as unknown as GameState;
 }
 
 export interface DualSlotSaveResult {

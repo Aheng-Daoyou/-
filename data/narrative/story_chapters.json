@@ -1,0 +1,187 @@
+[
+  {
+    "id": "ch1_greythorn_arrival",
+    "actNumber": 1,
+    "title": "第一幕 · 灰棘堡的晨钟",
+    "subtitle": "秩序锚点与荒野守则",
+    "summary": "踏入北境最后的补给石堡，领会公会生态简报、行市波动与「救人不扣甲」铁律。",
+    "prose": "三百年前「星落之夜」震碎了星辉王朝的高空星环，北境从此沦为星素渗漏与异化兽群盘踞的边疆。清晨的灰棘堡迎着松木与高炉烟火苏醒：星环公会的艾琳在悬赏木牌前核对昨晚的巡查简报，霍尔格的铁锤敲响第一阵火星，莉亚娜的黄金天平正在校准新一日的货价。记住边境铁律：先看懂魔物起手意图，再决定出剑、破甲还是退回壁炉边整休。",
+    "unlockCondition": {
+      "minLevel": 1,
+      "minDay": 1,
+      "defeatedMonsterId": null,
+      "visitedNodeId": null,
+      "requiredCompletedChapterId": null
+    },
+    "choices": [
+      {
+        "id": "ch1_promise_guild",
+        "label": "向艾琳立誓：守望北境商路与生态平衡",
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 25,
+        "npcId": "npc_erin",
+        "affinityDelta": 15,
+        "copperDelta": 20,
+        "outcomeText": "艾琳微笑着在名册上为你盖下星环徽记，并将 20 铜应急巡查津贴添入行囊。"
+      },
+      {
+        "id": "ch1_promise_forge",
+        "label": "先去霍尔格铁匠铺旁观淬火，致敬边城匠魂",
+        "factionId": "faction_anvil_hearth",
+        "reputationDelta": 25,
+        "npcId": "npc_holger",
+        "affinityDelta": 15,
+        "copperDelta": 20,
+        "outcomeText": "霍尔格哈哈大笑，往你手里塞了 20 铜试锤彩头，嘱咐攒够矿石再来打造趁手兵刃。"
+      }
+    ]
+  },
+  {
+    "id": "ch2_starmoss_omen",
+    "actNumber": 2,
+    "title": "第二幕 · 青苔林道的星素前兆",
+    "subtitle": "棘角古鹿与苍根的叹息",
+    "summary": "深入青苔林道直至碎石浅滩与枯树洞穴，直面星素溢流催生的林海异化。",
+    "prose": "越过伐木营地往东行进，溪水里闪烁的淡紫色荧光越来越浓——发光星苔正在疯长，而底层岩兔与苔背甲虫的数量波动，正悄悄把饥饿的灰鬃豺狼逼向商路。在更深处的枯树洞穴，巡行祭司奥尔德指着缠满荆棘的星素泉眼低语：就连本该温和食草的「棘角古鹿」，也因为长期饮用过载地脉而陷入狂躁。",
+    "unlockCondition": {
+      "minLevel": 2,
+      "minDay": 1,
+      "defeatedMonsterId": null,
+      "visitedNodeId": "moss_ford",
+      "requiredCompletedChapterId": "ch1_greythorn_arrival"
+    },
+    "choices": [
+      {
+        "id": "ch2_respect_root",
+        "label": "听从奥尔德建言：只清剿狂暴精英，绝不竭泽而渔",
+        "factionId": "faction_verdant_root",
+        "reputationDelta": 40,
+        "npcId": "npc_aldor",
+        "affinityDelta": 20,
+        "copperDelta": 0,
+        "outcomeText": "奥尔德点头致意，教你辨识星苔潮汐的微光，苍根古教与林道祭司对你的信任大幅加深。"
+      },
+      {
+        "id": "ch2_report_vigil",
+        "label": "绘制详尽生态样本坐标，优先呈交翡翠守望与商联",
+        "factionId": "faction_emerald_vigil",
+        "reputationDelta": 40,
+        "npcId": "npc_liana",
+        "affinityDelta": 20,
+        "copperDelta": 35,
+        "outcomeText": "观测记录帮助灰棘商行精准预判浅滩行情，莉亚娜欣然支付了 35 铜情报酬金。"
+      }
+    ]
+  },
+  {
+    "id": "ch3_iron_gorge_tremor",
+    "actNumber": 3,
+    "title": "第三幕 · 赤铁深井的炉火震颤",
+    "subtitle": "古代锻炉与岩甲巨兽的咆哮",
+    "summary": "踏入赤铁矿谷的硫磺裂隙，揭开星辉王朝残存锻炉与铁甲岩熊苏醒之谜。",
+    "prose": "北门外百步之遥便能感受到赭红岩壁升腾的灼热蒸汽。在旧矿道口与硫磺蒸汽裂隙深处，星辉王朝三百年前崩塌的古代竖井正持续传出沉闷撞击声——盘踞深处的区域领主「铁甲岩熊」吞食了过多星铁晶核，四层赤铁岩甲如古代堡垒般坚不可摧。霍尔格告诉你，只要找回崩塌竖井中掩埋的「古代锻炉残片」，人类就能重现双槽导魔熔炼，乃至开启二转骑士的破阵之路。",
+    "unlockCondition": {
+      "minLevel": 3,
+      "minDay": 1,
+      "defeatedMonsterId": null,
+      "visitedNodeId": "gorge_entrance",
+      "requiredCompletedChapterId": "ch2_starmoss_omen"
+    },
+    "choices": [
+      {
+        "id": "ch3_recover_forge",
+        "label": "立誓找回古代锻炉残片，重燃星辉炉火工艺",
+        "factionId": "faction_anvil_hearth",
+        "reputationDelta": 50,
+        "npcId": "npc_holger",
+        "affinityDelta": 25,
+        "copperDelta": 30,
+        "outcomeText": "霍尔格热血沸腾地拍响铁砧，先拨给你 30 铜买药膏的军费：‘活着把碎片背回来！’"
+      },
+      {
+        "id": "ch3_stabilize_trade",
+        "label": "优先清剿噬矿地鼠与岩蜥，确保赤铁商路不停供",
+        "factionId": "faction_golden_scales",
+        "reputationDelta": 50,
+        "npcId": "npc_liana",
+        "affinityDelta": 25,
+        "copperDelta": 50,
+        "outcomeText": "莉亚娜立刻预付 50 铜保路赏金，并保证商行仓库每天都会为你留出精炼铁锭额度。"
+      }
+    ]
+  },
+  {
+    "id": "ch4_faith_crossroads",
+    "actNumber": 4,
+    "title": "第四幕 · 圣烛与苍根的十字路口",
+    "subtitle": "晨星封印抑或大地共生",
+    "summary": "讨伐铁甲岩熊前后，晨星圣堂与苍根古教就地脉处置方案爆发正面交锋。",
+    "prose": "随着探索深入，隐藏在灰棘堡表象下的信仰暗流终于浮出水面。东侧祈祷所的司铎赛琳娜带来南方枢机团的指令：主张重启星环净光阵列，彻底封印北境异常渗漏口；而林道祭司奥尔德与酒馆老板娘米拉则警告，强行封堵地脉犹如窒息巨兽的咽喉，极可能直接引发最北端「霜星裂谷」地下古龙阀门的反扑。你是灰棘堡真正的执剑者——你的立场将决定北境下一纪的命运。",
+    "unlockCondition": {
+      "minLevel": 4,
+      "minDay": 2,
+      "defeatedMonsterId": "mon_thorn_stag",
+      "visitedNodeId": null,
+      "requiredCompletedChapterId": "ch3_iron_gorge_tremor"
+    },
+    "choices": [
+      {
+        "id": "ch4_side_dawn",
+        "label": "支持【晨星圣堂】净光封印案：以绝对秩序护卫灰棘堡民",
+        "factionId": "faction_astral_dawn",
+        "reputationDelta": 90,
+        "npcId": "npc_selina",
+        "affinityDelta": 35,
+        "copperDelta": 60,
+        "outcomeText": "赛琳娜深深鞠躬致谢，将晨星圣堂的银灯护佑名额记入你的名字；米拉闻讯叹了口气，却仍温和地为你留了一杯麦酒。"
+      },
+      {
+        "id": "ch4_side_root",
+        "label": "支持【苍根古教】地脉共生案：以生态疏导替代强行封死",
+        "factionId": "faction_verdant_root",
+        "reputationDelta": 90,
+        "npcId": "npc_aldor",
+        "affinityDelta": 35,
+        "copperDelta": 40,
+        "outcomeText": "奥尔德含笑将一枚发光星苔结印系于你的行囊之上，米拉眼中闪过释然的光亮。"
+      },
+      {
+        "id": "ch4_keep_astral_neutral",
+        "label": "坚守【星环公会】中立准则：先彻底平定铁甲岩熊再做定夺",
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 75,
+        "npcId": "npc_erin",
+        "affinityDelta": 30,
+        "copperDelta": 50,
+        "outcomeText": "艾琳与米拉齐齐露出了会心的微笑：‘真正的边疆开拓者，从来只相信自己的刀剑与实绩。’"
+      }
+    ]
+  },
+  {
+    "id": "ch5_froststar_echo",
+    "actNumber": 5,
+    "title": "第五幕 · 极北霜星的远古回响",
+    "subtitle": "岩熊陨落之后，更北方的冰蓝脉冲",
+    "summary": "击败铁甲岩熊、令赤铁矿谷重归十四日丰饶后，艾琳父亲遗留线索指向霜星裂谷。",
+    "prose": "伴随崩塌竖井里震耳欲聋的最后一击，「铁甲岩熊」的四层重甲碎作漫天红尘，整个赤铁矿谷的星素终于温顺回流，迎来连续十四日的丰饶之季。然而庆功酒未凉，艾琳却在公会秘档与莉亚娜的密信之间拼出同一组令人心惊的事实：当矿谷地脉压力骤降的瞬间，更北方极寒地带的「霜星裂谷」深处竟自发亮起了三百年未见的冰蓝星环脉冲——那里不仅沉睡着古代王朝的星环圣殿残骸，也隐藏着古龙阀门与艾琳父亲下落的最终答案。",
+    "unlockCondition": {
+      "minLevel": 5,
+      "minDay": 1,
+      "defeatedMonsterId": "mon_ironclad_bear",
+      "visitedNodeId": null,
+      "requiredCompletedChapterId": "ch4_faith_crossroads"
+    },
+    "choices": [
+      {
+        "id": "ch5_prepare_expedition",
+        "label": "正式受命整备进阶兵装，筹备北征「霜星裂谷」",
+        "factionId": "faction_astral_ring",
+        "reputationDelta": 100,
+        "npcId": "npc_mira",
+        "affinityDelta": 35,
+        "copperDelta": 150,
+        "outcomeText": "全灰棘堡四大行会与两座圣堂共同为你点亮北门火炬！艾琳红着眼眶将半枚星盘交予你保管，150 铜终章远征赏金入账。"
+      }
+    ]
+  }
+]

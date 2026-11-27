@@ -124,10 +124,12 @@ export function resolveDefeatRescue(
   maxHp: number,
   maxEther: number,
   rules: CombatRulesData = COMBAT_RULES_DATA,
+  rescueCostDiscountRatio = 0,
 ): DefeatRescueOutcome {
   const penalty = rules.defeatPenalty;
   const safeCopper = Math.max(0, Math.floor(playerCopper));
-  const rawLoss = safeCopper * penalty.copperLossRatio;
+  const discount = Math.max(0, Math.min(0.8, rescueCostDiscountRatio));
+  const rawLoss = safeCopper * penalty.copperLossRatio * (1 - discount);
   const copperLost =
     penalty.copperLossRounding === 'FLOOR' ? Math.floor(rawLoss) : Math.round(rawLoss);
 
@@ -205,6 +207,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     corrodedJustApplied: false,
     acidResistCharges: computed.affixIds.includes('affix_acid_resist_once') ? 1 : 0,
     openingCritAvailable: computed.affixIds.includes('affix_opening_crit'),
+    rescueCostDiscountRatio: config.rescueCostDiscountRatio ?? 0,
   };
 
   const enemy: EnemyCombatState = {
@@ -1283,7 +1286,13 @@ export function resolveCombatTurn(
         // 玩家战败判定 -> 星环公会救援结算
         if (player.hp <= 0 && status === 'ONGOING') {
           status = 'DEFEAT';
-          defeatRescue = resolveDefeatRescue(player.copper, player.maxHp, player.maxEther, rules);
+          defeatRescue = resolveDefeatRescue(
+            player.copper,
+            player.maxHp,
+            player.maxEther,
+            rules,
+            player.rescueCostDiscountRatio ?? 0,
+          );
           pushEvent({
             type: 'COMBAT_DEFEAT_RESCUE',
             actor: 'SYSTEM',

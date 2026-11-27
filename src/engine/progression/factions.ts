@@ -156,6 +156,48 @@ function buildFactionPerks(
         },
       ];
     }
+    case 'faction_astral_dawn': {
+      const discountPct = Math.round((faction.perks['rescueAndRestDiscountRatio'] ?? 0.2) * 100);
+      return [
+        {
+          id: 'dawn_bronze_vigil',
+          label: '圣堂守夜契约',
+          description: '获准进入东侧星光礼拜堂祈祷，并查阅星环古教历法与地脉封印记录。',
+          requiredRank: 'BRONZE',
+          requiredRankLabel: bronzeLabel,
+          unlocked: hasBronze,
+        },
+        {
+          id: 'dawn_silver_warden',
+          label: `称号「晨星守夜人」· 整休与战败救援费 -${discountPct}%`,
+          description: '圣堂祈福使酒馆壁炉整休费用与星环战败救援损耗均降低 20%。',
+          requiredRank: 'SILVER',
+          requiredRankLabel: silverLabel,
+          unlocked: hasSilver,
+        },
+      ];
+    }
+    case 'faction_verdant_root': {
+      const gatherPct = Math.round((faction.perks['gatherYieldBonusRatio'] ?? 0.15) * 100);
+      return [
+        {
+          id: 'root_bronze_listener',
+          label: '星苔潮汐秘语',
+          description: '承接林道祭司奥尔德的生态祷祝，获知荒野采集脉动的微光指引。',
+          requiredRank: 'BRONZE',
+          requiredRankLabel: bronzeLabel,
+          unlocked: hasBronze,
+        },
+        {
+          id: 'root_silver_symbiote',
+          label: `称号「苍根行者」· 荒野采集收益 +${gatherPct}%`,
+          description: '荒野采集成功概率与额外收获率提升 15%，与丰饶期可叠加生效。',
+          requiredRank: 'SILVER',
+          requiredRankLabel: silverLabel,
+          unlocked: hasSilver,
+        },
+      ];
+    }
     default:
       return [];
   }

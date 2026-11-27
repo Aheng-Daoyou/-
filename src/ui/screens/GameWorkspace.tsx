@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   buildAllFactionStandings,
+  buildStoryChapterViews,
   computePlayerStats,
   CONSUMABLES_DATA,
   formatWorldClock,
@@ -310,7 +311,13 @@ export default function GameWorkspace({
                     <span className="v8-round-rim">
                       <MedievalGlyph kind={id} size={18} />
                     </span>
-                    <em>{label}</em>
+                    <em>
+                      {label}
+                      {id === 'log' &&
+                      buildStoryChapterViews(gameState).some((v) => v.status === 'AVAILABLE')
+                        ? ' •'
+                        : ''}
+                    </em>
                   </button>
                 ))}
 
