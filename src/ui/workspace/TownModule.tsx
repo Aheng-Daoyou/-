@@ -256,6 +256,7 @@ export default function TownModule({
   onOpenMap,
 }: TownModuleProps) {
   const gameState = useGameStore((s) => s.gameState);
+  const aiNarrative = useGameStore((s) => s.aiNarrative);
   const setActiveFacility = useGameStore((s) => s.setActiveFacility);
   const acceptQuest = useGameStore((s) => s.acceptQuest);
   const completeQuest = useGameStore((s) => s.completeQuest);
@@ -554,6 +555,24 @@ export default function TownModule({
                     势力声望与二转考核
                   </button>
                 </div>
+
+                {aiNarrative.questHandin && (
+                  <div className="v4-module-card tone-gold" style={{ padding: '9px 13px' }} aria-live="polite">
+                    <div className="ledger-row-head">
+                      <span className="kicker-tag">公会交接纪要 · {aiNarrative.questHandin.speaker}</span>
+                      <span className={`status-tag ${aiNarrative.questHandin.source === 'DEEPSEEK' ? 'ether' : 'gold'}`}>
+                        {aiNarrative.questHandin.source === 'PENDING'
+                          ? '✦ 星环传讯演绎中…'
+                          : aiNarrative.questHandin.source === 'DEEPSEEK'
+                            ? '✦ DeepSeek 演绎'
+                            : '本地编年史模板'}
+                      </span>
+                    </div>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-light)', lineHeight: 1.58 }}>
+                      {aiNarrative.questHandin.narrative}
+                    </p>
+                  </div>
+                )}
 
                 {guildSub === 'quests' ? (
                   <div className="v4-card-grid">
@@ -1248,15 +1267,34 @@ export default function TownModule({
                     </button>
                   </div>
                 </div>
-                {gameState.narrative.latestTavernGossip && (
-                  <div className="v4-module-card tone-gold">
-                    <span className="kicker-tag">最新酒馆风声</span>
+                {(aiNarrative.tavernGossip || gameState.narrative.latestTavernGossip) && (
+                  <div className="v4-module-card tone-gold" aria-live="polite">
+                    <div className="ledger-row-head">
+                      <span className="kicker-tag">最新酒馆风声</span>
+                      {aiNarrative.tavernGossip && (
+                        <span
+                          className={`status-tag ${
+                            aiNarrative.tavernGossip.source === 'DEEPSEEK' ? 'ether' : 'gold'
+                          }`}
+                        >
+                          {aiNarrative.tavernGossip.source === 'PENDING'
+                            ? '✦ 星环传讯演绎中…'
+                            : aiNarrative.tavernGossip.source === 'DEEPSEEK'
+                              ? '✦ DeepSeek 现场演绎'
+                              : '本地编年史模板'}
+                        </span>
+                      )}
+                    </div>
                     <p style={{ margin: 0, fontSize: '0.86rem', color: 'var(--ink-light)', lineHeight: 1.68 }}>
-                      {gameState.narrative.latestTavernGossip}
+                      {aiNarrative.tavernGossip?.narrative ?? gameState.narrative.latestTavernGossip}
                     </p>
                   </div>
                 )}
-                <EcologyBriefingCard day={world.day} items={gameState.dailyBriefings} />
+                <EcologyBriefingCard
+                  day={world.day}
+                  items={gameState.dailyBriefings}
+                  aiDispatch={aiNarrative.ecologyEvent}
+                />
               </>
             )}
           </section>

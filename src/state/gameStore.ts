@@ -1,5 +1,17 @@
 import { create } from 'zustand';
 import {
+  aiNarrator,
+  buildEliteOrBossVictoryRequest,
+  buildKeyQuestHandinRequest,
+  buildMajorEcologyEventRequest,
+  buildTavernGossipRequest,
+  type AiBreakerSnapshot,
+  type AiFaultSimulationMode,
+  type AiKeyNodeIntent,
+  type AiNarrationMood,
+  type AiNarrationRequest,
+} from '../ai/index.ts';
+import {
   acceptQuest,
   advanceWorldDay,
   advanceWorldDays,
@@ -19,6 +31,7 @@ import {
   equipItem,
   exploreEncounter,
   gatherAtCurrentNode,
+  getMonsterById,
   listenTavernGossip,
   promotePlayerClass,
   restAtTavern,
@@ -57,6 +70,85 @@ export interface SaveMetaState {
   readonly message: string | null;
 }
 
+export interface AiNarrativeSlot {
+  readonly intent: AiKeyNodeIntent;
+  readonly source: 'DEEPSEEK' | 'LOCAL_FALLBACK' | 'PENDING';
+  readonly speaker: string;
+  readonly narrative: string;
+  readonly mood: AiNarrationMood;
+  readonly latencyMs: number;
+  readonly fallbackReason?: string;
+  readonly day: number;
+}
+
+export interface AiRuntimeSettings {
+  readonly enabled: boolean;
+  readonly apiKey: string;
+  readonly simulateFault: AiFaultSimulationMode;
+}
+
+export interface AiNarrativeFeedState {
+  readonly pendingIntent: AiKeyNodeIntent | null;
+  readonly tavernGossip: AiNarrativeSlot | null;
+  readonly questHandin: AiNarrativeSlot | null;
+  readonly victoryNarrative: AiNarrativeSlot | null;
+  readonly ecologyEvent: AiNarrativeSlot | null;
+  readonly breaker: AiBreakerSnapshot;
+}
+
+const AI_CONFIG_STORAGE_KEY = 'kalain_m6_ai_config_v1';
+
+function getSafeLocalStorage(): { getItem(k: string): string | null; setItem(k: string, v: string): void } | null {
+  const g = globalThis as { localStorage?: { getItem(k: string): string | null; setItem(k: string, v: string): void } };
+  return g.localStorage ?? null;
+}
+
+function readInitialAiSettings(): AiRuntimeSettings {
+  const fallback: AiRuntimeSettings = {
+    enabled: true,
+    apiKey: '',
+    simulateFault: 'NONE',
+  };
+  const storage = getSafeLocalStorage();
+  if (!storage) return fallback;
+  try {
+    const raw = storage.getItem(AI_CONFIG_STORAGE_KEY);
+    if (!raw) return fallback;
+    const parsed = JSON.parse(raw) as Partial<AiRuntimeSettings>;
+    return {
+      enabled: typeof parsed.enabled === 'boolean' ? parsed.enabled : true,
+      apiKey: typeof parsed.apiKey === 'string' ? parsed.apiKey : '',
+      simulateFault: 'NONE',
+    };
+  } catch {
+    return fallback;
+  }
+}
+
+function persistAiSettings(cfg: AiRuntimeSettings): void {
+  const storage = getSafeLocalStorage();
+  if (!storage) return;
+  try {
+    storage.setItem(
+      AI_CONFIG_STORAGE_KEY,
+      JSON.stringify({ enabled: cfg.enabled, apiKey: cfg.apiKey }),
+    );
+  } catch {
+    // Ignore storage quota errors
+  }
+}
+
+function createInitialAiFeed(): AiNarrativeFeedState {
+  return {
+    pendingIntent: null,
+    tavernGossip: null,
+    questHandin: null,
+    victoryNarrative: null,
+    ecologyEvent: null,
+    breaker: aiNarrator.breaker.getSnapshot(),
+  };
+}
+
 export interface GameStoreState {
   readonly hydrated: boolean;
   readonly gameState: GameState | null;
@@ -65,6 +157,8 @@ export interface GameStoreState {
   readonly showDebugDrawer: boolean;
   readonly notice: UiNotice | null;
   readonly saveMeta: SaveMetaState;
+  readonly aiSettings: AiRuntimeSettings;
+  readonly aiNarrative: AiNarrativeFeedState;
 
   hydrateFromStorage: () => Promise<void>;
   startNewGame: (playerName: string, classId: string, seed?: string) => Promise<void>;
@@ -72,6 +166,12 @@ export interface GameStoreState {
   setShowTrialArena: (show: boolean) => void;
   setShowDebugDrawer: (show: boolean) => void;
   clearNotice: () => void;
+
+  // M6 DeepSeek 关键节点控制与熔断管理（绝不修改任何游戏数值）
+  setAiEnabled: (enabled: boolean) => void;
+  setDeepseekApiKey: (apiKey: string) => void;
+  setAiSimulateFault: (mode: AiFaultSimulationMode) => void;
+  resetAiBreaker: () => void;
 
   travel: (targetNodeId: string) => void;
   returnToTown: () => void;
@@ -95,7 +195,7 @@ export interface GameStoreState {
   listenGossip: () => void;
   promoteClass: (targetClassId: string) => void;
 
-  // M4/M5 世界日推进与制作人验收调试指令（纯引擎驱动）
+  // M4/M5/M6 世界日推进与制作人验收调试指令（纯引擎驱动）
   advanceDay: () => void;
   advanceDays: (days: number) => void;
   debugCullPrey: (regionId: string, kills?: number) => void;
@@ -111,6 +211,8 @@ export interface GameStoreState {
 
 // 串行化持久化队列，避免高频连续点击时双槽写入竞态
 let persistQueue: Promise<void> = Promise.resolve();
+// 递增序列号防止乱序响应覆盖最新叙事
+let aiRequestSeq = 0;
 
 function enqueuePersist(
   nextState: GameState,
@@ -155,10 +257,89 @@ function enqueuePersist(
   return task;
 }
 
+type AiSlotKey = 'tavernGossip' | 'questHandin' | 'victoryNarrative' | 'ecologyEvent';
+
 export const useGameStore = create<GameStoreState>((set, get) => {
+  const triggerKeyNodeNarration = (
+    slotKey: AiSlotKey,
+    req: AiNarrationRequest,
+    day: number,
+  ) => {
+    const seq = ++aiRequestSeq;
+    const settings = get().aiSettings;
+
+    // 事实先行：先立即展示本地模板占位，保持 UI 零阻塞
+    const pendingSlot: AiNarrativeSlot = {
+      intent: req.intent,
+      source: settings.enabled ? 'PENDING' : 'LOCAL_FALLBACK',
+      speaker: req.fallbackSpeaker,
+      narrative: req.fallbackText,
+      mood: 'CALM',
+      latencyMs: 0,
+      day,
+    };
+
+    set((prev) => ({
+      aiNarrative: {
+        ...prev.aiNarrative,
+        pendingIntent: settings.enabled ? req.intent : null,
+        [slotKey]: pendingSlot,
+        breaker: aiNarrator.breaker.getSnapshot(),
+      },
+    }));
+
+    void aiNarrator
+      .narrate(req, {
+        enabled: settings.enabled,
+        apiKey: settings.apiKey,
+        simulateFault: settings.simulateFault,
+      })
+      .then((res) => {
+        if (seq !== aiRequestSeq && get().aiNarrative[slotKey]?.intent !== req.intent) {
+          return;
+        }
+        const settledSlot: AiNarrativeSlot = {
+          intent: res.intent,
+          source: res.source,
+          speaker: res.speaker,
+          narrative: res.narrative,
+          mood: res.mood,
+          latencyMs: res.latencyMs,
+          fallbackReason: res.fallbackReason,
+          day,
+        };
+        set((prev) => ({
+          aiNarrative: {
+            ...prev.aiNarrative,
+            pendingIntent: prev.aiNarrative.pendingIntent === req.intent ? null : prev.aiNarrative.pendingIntent,
+            [slotKey]: settledSlot,
+            breaker: res.breaker,
+          },
+        }));
+      });
+  };
+
+  const maybeTriggerEcologyNarration = (state: GameState, events: readonly FactEvent[]) => {
+    const major = events.find(
+      (e) =>
+        e.type === 'ECOLOGY_EVENT_TRIGGERED' ||
+        e.type === 'EMERGENCY_QUEST_UNLOCKED' ||
+        (e.type === 'ROAD_STATUS_CHANGED' &&
+          (e.payload.to === 'HAZARD' || e.payload.to === 'BLOCKED')),
+    );
+    if (!major) return;
+    const fallbackText = state.dailyBriefings[0]?.text ?? major.message;
+    triggerKeyNodeNarration(
+      'ecologyEvent',
+      buildMajorEcologyEventRequest(state, events, fallbackText),
+      state.world.day,
+    );
+  };
+
   const applyEngineAction = <TMeta,>(
     runner: (state: GameState) => EngineActionOutcome<TMeta>,
     successNotice?: (outcome: EngineActionOutcome<TMeta>) => string | null,
+    onCommitted?: (outcome: EngineActionOutcome<TMeta>, prev: GameState) => void,
   ) => {
     const current = get().gameState;
     if (!current) {
@@ -181,6 +362,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       notice: noticeText ? { type: 'success', text: noticeText } : null,
     });
     void enqueuePersist(outcome.state, outcome.events, set);
+    if (onCommitted) {
+      onCommitted(outcome, current);
+    }
   };
 
   return {
@@ -196,6 +380,8 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       checksum: null,
       message: null,
     },
+    aiSettings: readInitialAiSettings(),
+    aiNarrative: createInitialAiFeed(),
 
     hydrateFromStorage: async () => {
       try {
@@ -268,6 +454,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({
         gameState: nextState,
         activeFacility: 'guild',
+        aiNarrative: createInitialAiFeed(),
         notice: {
           type: 'success',
           text: `冒险启程！已创建角色「${nextState.player.name}」并写入本地双槽存档。`,
@@ -280,6 +467,29 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     setShowTrialArena: (show) => set({ showTrialArena: show }),
     setShowDebugDrawer: (show) => set({ showDebugDrawer: show }),
     clearNotice: () => set({ notice: null }),
+
+    setAiEnabled: (enabled) => {
+      const next = { ...get().aiSettings, enabled };
+      persistAiSettings(next);
+      set({ aiSettings: next });
+    },
+    setDeepseekApiKey: (apiKey) => {
+      const next = { ...get().aiSettings, apiKey };
+      persistAiSettings(next);
+      set({ aiSettings: next });
+    },
+    setAiSimulateFault: (simulateFault) => {
+      set({ aiSettings: { ...get().aiSettings, simulateFault } });
+    },
+    resetAiBreaker: () => {
+      aiNarrator.breaker.reset();
+      set((prev) => ({
+        aiNarrative: {
+          ...prev.aiNarrative,
+          breaker: aiNarrator.breaker.getSnapshot(),
+        },
+      }));
+    },
 
     travel: (targetNodeId) =>
       applyEngineAction(
@@ -312,7 +522,29 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       ),
 
     combatAction: (action) =>
-      applyEngineAction((s) => dispatchCombatAction(s, action)),
+      applyEngineAction(
+        (s) => dispatchCombatAction(s, action),
+        undefined,
+        (out, prev) => {
+          // 节点 3：仅在击败精英(APEX)或区域领主(LORD)时触发 DeepSeek 战记演绎
+          const prevStatus = prev.activeCombat?.status;
+          const nextCombat = out.state.activeCombat;
+          if (prevStatus === 'ONGOING' && nextCombat?.status === 'VICTORY') {
+            const mon = getMonsterById(nextCombat.enemy.monsterId);
+            if (mon.niche === 'APEX' || mon.niche === 'LORD') {
+              const fallbackText =
+                out.state.narrative.latestVictoryNarrative ??
+                out.events[out.events.length - 1]?.message ??
+                `讨伐「${mon.name}」凯旋。`;
+              triggerKeyNodeNarration(
+                'victoryNarrative',
+                buildEliteOrBossVictoryRequest(out.state, mon.id, fallbackText),
+                out.state.world.day,
+              );
+            }
+          }
+        },
+      ),
 
     dismissCombat: () => {
       const prev = get().gameState;
@@ -335,6 +567,11 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => dismissFinishedCombat(s),
         () => summaryText,
+        () => {
+          set((p) => ({
+            aiNarrative: { ...p.aiNarrative, victoryNarrative: null },
+          }));
+        },
       );
     },
 
@@ -390,12 +627,30 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => acceptQuest(s, questId),
         (out) => out.events[0]?.message ?? null,
+        (out) => {
+          // 节点 2：重要委托交接（接取）
+          const fallbackText = out.events[0]?.message ?? '委托已正式立档。';
+          triggerKeyNodeNarration(
+            'questHandin',
+            buildKeyQuestHandinRequest(out.state, questId, 'ACCEPT', fallbackText),
+            out.state.world.day,
+          );
+        },
       ),
 
     completeQuest: (questId) =>
       applyEngineAction(
         (s) => completeQuest(s, questId),
         (out) => out.events[0]?.message ?? null,
+        (out) => {
+          // 节点 2：重要委托交接（结算交付）
+          const fallbackText = out.events[0]?.message ?? '委托已结算交付。';
+          triggerKeyNodeNarration(
+            'questHandin',
+            buildKeyQuestHandinRequest(out.state, questId, 'COMPLETE', fallbackText),
+            out.state.world.day,
+          );
+        },
       ),
 
     useConsumable: (consumableId) =>
@@ -408,12 +663,25 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => restAtTavern(s),
         (out) => out.events[0]?.message ?? null,
+        (out) => maybeTriggerEcologyNarration(out.state, out.events),
       ),
 
     listenGossip: () =>
       applyEngineAction(
         (s) => listenTavernGossip(s),
         (out) => out.events[0]?.message ?? null,
+        (out) => {
+          // 节点 1：酒馆闲聊（米拉）
+          const fallbackText =
+            out.state.narrative.latestTavernGossip ??
+            out.events[0]?.message ??
+            '米拉擦着酒杯聊起了灰棘堡外头的最新风声。';
+          triggerKeyNodeNarration(
+            'tavernGossip',
+            buildTavernGossipRequest(out.state, fallbackText),
+            out.state.world.day,
+          );
+        },
       ),
 
     promoteClass: (targetClassId) =>
@@ -434,12 +702,17 @@ export const useGameStore = create<GameStoreState>((set, get) => {
           );
           return notable?.message ?? out.events[0]?.message ?? null;
         },
+        (out) => {
+          // 节点 4：区域重大生态事件爆发
+          maybeTriggerEcologyNarration(out.state, out.events);
+        },
       ),
 
     advanceDays: (days) =>
       applyEngineAction(
         (s) => advanceWorldDays(s, days),
         (out) => `已连续推进 ${out.meta?.daysAdvanced ?? days} 个游戏日，当前为第 ${out.state.world.day} 日 08:00。`,
+        (out) => maybeTriggerEcologyNarration(out.state, out.events),
       ),
 
     debugCullPrey: (regionId, kills = 5) =>
@@ -452,6 +725,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       applyEngineAction(
         (s) => debugSimulatePredatorSurge(s, regionId),
         (out) => out.events[out.events.length - 1]?.message ?? null,
+        (out) => maybeTriggerEcologyNarration(out.state, out.events),
       ),
 
     debugClearPredators: (regionId, kills = 4) =>
@@ -500,6 +774,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       }
       set({
         gameState: res.state,
+        aiNarrative: createInitialAiFeed(),
         notice: {
           type: 'success',
           text: `导入存档成功！欢迎回来，${res.state.player.name}（Lv.${res.state.player.level}）。`,
@@ -520,6 +795,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       set({
         gameState: null,
         activeFacility: 'guild',
+        aiNarrative: createInitialAiFeed(),
         notice: {
           type: 'info',
           text: '已清空本地存档，请创建新的开拓者开启冒险。',

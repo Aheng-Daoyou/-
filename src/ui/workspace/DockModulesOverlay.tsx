@@ -85,6 +85,7 @@ export default function DockModulesOverlay({
   readonly onClose: () => void;
 }) {
   const gameState = useGameStore((s) => s.gameState);
+  const aiNarrative = useGameStore((s) => s.aiNarrative);
   const useConsumable = useGameStore((s) => s.useConsumable);
   const equip = useGameStore((s) => s.equip);
   const unequip = useGameStore((s) => s.unequip);
@@ -161,6 +162,7 @@ export default function DockModulesOverlay({
           <EcologyBriefingCard
             day={gameState.world.day}
             items={gameState.dailyBriefings}
+            aiDispatch={aiNarrative.ecologyEvent}
           />
         )}
       </EditorialDrawer>

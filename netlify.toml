@@ -5,6 +5,12 @@
   publish = "dist"
 
 [[redirects]]
+  from = "/api/deepseek/*"
+  to = "https://api.deepseek.com/:splat"
+  status = 200
+  force = true
+
+[[redirects]]
   from = "/*"
   to = "/index.html"
   status = 200

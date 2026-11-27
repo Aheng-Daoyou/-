@@ -1,9 +1,11 @@
 import type { BriefingSeverity, EcologyBriefingItem } from '../../engine/index.ts';
+import type { AiNarrativeSlot } from '../../state/index.ts';
 
 interface EcologyBriefingCardProps {
   readonly day: number;
   readonly items: readonly EcologyBriefingItem[];
   readonly compact?: boolean;
+  readonly aiDispatch?: AiNarrativeSlot | null;
 }
 
 const SEVERITY_TONE: Record<BriefingSeverity, string> = {
@@ -17,6 +19,7 @@ export default function EcologyBriefingCard({
   day,
   items,
   compact = false,
+  aiDispatch = null,
 }: EcologyBriefingCardProps) {
   return (
     <div className="briefing-folio" style={compact ? { padding: '8px 10px' } : undefined}>
@@ -30,6 +33,30 @@ export default function EcologyBriefingCard({
           </span>
         )}
       </div>
+
+      {aiDispatch && aiDispatch.day === day && (
+        <div
+          className="ledger-row urgent"
+          style={{ marginBottom: 8, paddingBlock: 8 }}
+          aria-live="polite"
+        >
+          <div className="ledger-row-head">
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: '0.78rem' }}>
+              <span className={`status-tag ${aiDispatch.source === 'DEEPSEEK' ? 'ether' : 'gold'}`}>
+                {aiDispatch.source === 'PENDING'
+                  ? '✦ 星环传讯演绎中…'
+                  : aiDispatch.source === 'DEEPSEEK'
+                    ? '✦ DeepSeek 生态急报'
+                    : '本地编年史模板'}
+              </span>
+              <strong>{aiDispatch.speaker}</strong>
+            </span>
+          </div>
+          <p className="ledger-row-desc" style={{ color: 'var(--ink-light)' }}>
+            {aiDispatch.narrative}
+          </p>
+        </div>
+      )}
 
       {items.length === 0 ? (
         <p className="ledger-row-desc">今日清晨全境生态平稳，暂无特殊异动报告。</p>

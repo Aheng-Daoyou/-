@@ -29,6 +29,12 @@ export function SystemOptionsDrawer({
   const setReadingScale = useUiSettingsStore((s) => s.setReadingScale);
   const resetDefaults = useUiSettingsStore((s) => s.resetDefaults);
 
+  const aiSettings = useGameStore((s) => s.aiSettings);
+  const aiNarrative = useGameStore((s) => s.aiNarrative);
+  const setAiEnabled = useGameStore((s) => s.setAiEnabled);
+  const setDeepseekApiKey = useGameStore((s) => s.setDeepseekApiKey);
+  const resetAiBreaker = useGameStore((s) => s.resetAiBreaker);
+
   const motionOptions: ReadonlyArray<{ id: MotionLevel; label: string; sub: string }> = [
     { id: 'full', label: 'L2 标准灵动', sub: '星轨微旋 · 图层呼吸 · 全动效' },
     { id: 'subtle', label: 'L1 静谧微动', sub: '轻粒子 · 温和过渡' },
@@ -179,6 +185,54 @@ export function SystemOptionsDrawer({
                   {opt.label}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>DeepSeek 关键节点 AI 叙事（M6）</strong>
+              <small>
+                仅在酒馆闲聊、委托交接、击败精英/领主与重大生态爆发 4 类节点触发，绝不修改金币/掉落数值；4 秒超时或连错 3 次自动熔断 5 分钟并无缝降级本地模板。
+              </small>
+            </div>
+            <div className="option-segmented">
+              <button
+                type="button"
+                className={`option-seg-btn ${aiSettings.enabled ? 'active' : ''}`}
+                onClick={() => setAiEnabled(true)}
+              >
+                开启关键节点演绎
+              </button>
+              <button
+                type="button"
+                className={`option-seg-btn ${!aiSettings.enabled ? 'active' : ''}`}
+                onClick={() => setAiEnabled(false)}
+              >
+                纯本地编年史模板
+              </button>
+            </div>
+            <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.74rem', color: 'var(--ink-dim)' }}>
+              <span>DeepSeek API Key（可选；留空时自动使用服务端 .env 中的 DEEPSEEK_API_KEY）</span>
+              <input
+                type="password"
+                className="v4-input"
+                value={aiSettings.apiKey}
+                onChange={(e) => setDeepseekApiKey(e.target.value)}
+                placeholder="sk-...（仅经本地 /api/deepseek 代理转发，严禁浏览器直连）"
+                autoComplete="off"
+              />
+            </label>
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap', fontSize: '0.74rem' }}>
+              <span style={{ color: aiNarrative.breaker.state === 'OPEN' ? '#ff9eaa' : 'var(--ink-dim)' }}>
+                熔断器状态：{aiNarrative.breaker.state === 'OPEN' ? '已熔断（自动走本地模板）' : '闭合正常'} · 连续失败{' '}
+                {aiNarrative.breaker.consecutiveFailures}/{aiNarrative.breaker.failureThreshold} · 成功 {aiNarrative.breaker.totalSuccess} / 降级{' '}
+                {aiNarrative.breaker.totalFallback}
+              </span>
+              {aiNarrative.breaker.consecutiveFailures > 0 && (
+                <button type="button" className="btn-ink-line sm" onClick={resetAiBreaker}>
+                  重置熔断器
+                </button>
+              )}
             </div>
           </div>
 

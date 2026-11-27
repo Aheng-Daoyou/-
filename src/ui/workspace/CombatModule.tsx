@@ -150,6 +150,7 @@ function HeroAuraVfx({ kind, tookHit }: { readonly kind: StrikeVfxKind; readonly
 
 export default function CombatModule() {
   const gameState = useGameStore((s) => s.gameState);
+  const aiNarrative = useGameStore((s) => s.aiNarrative);
   const combatAction = useGameStore((s) => s.combatAction);
   const dismissCombat = useGameStore((s) => s.dismissCombat);
   const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
@@ -760,8 +761,27 @@ export default function CombatModule() {
 
               {combat.status === 'VICTORY' && (
                 <>
-                  {gameState.narrative.latestVictoryNarrative && (
-                    <p className="v10-settlement-narrative">{gameState.narrative.latestVictoryNarrative}</p>
+                  {(aiNarrative.victoryNarrative?.narrative || gameState.narrative.latestVictoryNarrative) && (
+                    <div className="v10-settlement-narrative">
+                      {aiNarrative.victoryNarrative && (
+                        <div style={{ marginBottom: 6 }}>
+                          <span
+                            className={`status-tag ${
+                              aiNarrative.victoryNarrative.source === 'DEEPSEEK' ? 'ether' : 'gold'
+                            }`}
+                          >
+                            {aiNarrative.victoryNarrative.source === 'PENDING'
+                              ? '✦ 星环战记演绎中…'
+                              : aiNarrative.victoryNarrative.source === 'DEEPSEEK'
+                                ? '✦ DeepSeek 现场战记'
+                                : '本地编年史模板'}
+                          </span>
+                        </div>
+                      )}
+                      <p style={{ margin: 0 }}>
+                        {aiNarrative.victoryNarrative?.narrative ?? gameState.narrative.latestVictoryNarrative}
+                      </p>
+                    </div>
                   )}
 
                   {lastLoot && (

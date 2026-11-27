@@ -18,6 +18,11 @@ export default function ProducerDebugDrawer() {
   const debugClearPredators = useGameStore((s) => s.debugClearPredators);
   const debugPreparePromotion = useGameStore((s) => s.debugPreparePromotion);
   const debugStartBoss = useGameStore((s) => s.debugStartBoss);
+  const listenGossip = useGameStore((s) => s.listenGossip);
+  const aiSettings = useGameStore((s) => s.aiSettings);
+  const aiNarrative = useGameStore((s) => s.aiNarrative);
+  const setAiSimulateFault = useGameStore((s) => s.setAiSimulateFault);
+  const resetAiBreaker = useGameStore((s) => s.resetAiBreaker);
 
   if (!showDebugDrawer || !gameState) {
     return null;
@@ -41,7 +46,7 @@ export default function ProducerDebugDrawer() {
       <aside className="debug-drawer">
         <div className="debug-drawer-head">
           <div>
-            <div className="debug-drawer-title">🛠️ 制作人验收调试抽屉（M5）</div>
+            <div className="debug-drawer-title">🛠️ 制作人验收调试抽屉（M6）</div>
             <div className="muted" style={{ fontSize: 11 }}>
               当前时钟：{formatWorldClock(gameState.world.day, gameState.world.hour)} · 全操作均走纯引擎
             </div>
@@ -82,6 +87,47 @@ export default function ProducerDebugDrawer() {
               战斗进行中，请先结束当前战斗再推进世界日。
             </div>
           )}
+        </section>
+
+        {/* 1.2 M6 DeepSeek 降级与熔断压测 */}
+        <section className="debug-section">
+          <div className="debug-section-title">🤖 M6 DeepSeek 关键节点降级与熔断压测</div>
+          <div className="muted" style={{ fontSize: 11, lineHeight: 1.45 }}>
+            当前注入模式：<strong>{aiSettings.simulateFault}</strong> ｜ 熔断器：
+            <strong>{aiNarrative.breaker.state === 'OPEN' ? 'OPEN（5分钟保护）' : 'CLOSED'}</strong>（连续失败{' '}
+            {aiNarrative.breaker.consecutiveFailures}/{aiNarrative.breaker.failureThreshold}，成功{' '}
+            {aiNarrative.breaker.totalSuccess} / 降级 {aiNarrative.breaker.totalFallback}）
+          </div>
+          {aiNarrative.breaker.lastFailureReason && (
+            <div className="muted" style={{ fontSize: 11, color: '#f0b89a' }}>
+              最近降级原因：{aiNarrative.breaker.lastFailureReason}
+            </div>
+          )}
+          <div className="debug-btn-grid">
+            {(
+              [
+                ['NONE', '✅ 正常代理模式'],
+                ['TIMEOUT', '⏱️ 模拟 4s 超时'],
+                ['HTTP_500', '🌐 模拟断网 / 500'],
+                ['UNAUTHORIZED_MUTATION', '🛡️ 模拟越权改金币 JSON'],
+              ] as const
+            ).map(([mode, label]) => (
+              <button
+                key={mode}
+                type="button"
+                className={`mini-btn ${aiSettings.simulateFault === mode ? 'primary' : ''}`}
+                onClick={() => setAiSimulateFault(mode)}
+              >
+                {label}
+              </button>
+            ))}
+            <button type="button" className="mini-btn" disabled={inCombat} onClick={listenGossip}>
+              🍺 触发酒馆闲聊实测
+            </button>
+            <button type="button" className="mini-btn success" onClick={resetAiBreaker}>
+              🔄 重置 5 分钟熔断器
+            </button>
+          </div>
         </section>
 
         {/* 1.5 M5 终局 Boss 与二转快捷验收 */}
