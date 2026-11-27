@@ -166,5 +166,65 @@
     "tradeGood": false,
     "enchantReagent": false,
     "description": "星辉王朝遗留的铭文锻炉构件，铁砧行会重金收购，也是重装破阵骑士考核的必备信物。"
+  },
+  {
+    "id": "mat_frost_silk",
+    "name": "霜鳞丝",
+    "rarity": "COMMON",
+    "rarityLabel": "凡品",
+    "cycle": "日产",
+    "basePrice": 28,
+    "originRegionId": "region_froststar_rift",
+    "tradeGood": false,
+    "enchantReagent": false,
+    "description": "霜鳞夜蛾吐出的耐寒星素冰丝，轻盈柔韧且能抵御矿谷与裂谷寒气。"
+  },
+  {
+    "id": "mat_rime_fang",
+    "name": "霜狼冰牙",
+    "rarity": "COMMON",
+    "rarityLabel": "凡品",
+    "cycle": "日产",
+    "basePrice": 36,
+    "originRegionId": "region_froststar_rift",
+    "tradeGood": false,
+    "enchantReagent": false,
+    "description": "霜刃苍狼的半透明寒晶犬牙，淬火后可嵌于长戟锋刃与猎弓弓梢。"
+  },
+  {
+    "id": "mat_froststar_shard",
+    "name": "霜星碎晶",
+    "rarity": "UNCOMMON",
+    "rarityLabel": "精良",
+    "cycle": "隔日产",
+    "basePrice": 85,
+    "originRegionId": "region_froststar_rift",
+    "tradeGood": true,
+    "enchantReagent": true,
+    "description": "晶瀑冰廊析出的高纯冰蓝星素碎晶，既是北部贸易贵重品，也是高阶附魔与锻造的核心辅材。"
+  },
+  {
+    "id": "mat_glacier_core",
+    "name": "冰川晶芯",
+    "rarity": "RARE",
+    "rarityLabel": "稀世",
+    "cycle": "隔日/精英",
+    "basePrice": 240,
+    "originRegionId": "region_froststar_rift",
+    "tradeGood": false,
+    "enchantReagent": false,
+    "description": "冰晶构装体胸腔内不熄的极寒地脉晶核，蕴含极强导魔共鸣。"
+  },
+  {
+    "id": "mat_warden_astrolabe",
+    "name": "守卫者星盘残核",
+    "rarity": "RARE",
+    "rarityLabel": "稀世",
+    "cycle": "领主产",
+    "basePrice": 380,
+    "originRegionId": "region_froststar_rift",
+    "tradeGood": false,
+    "enchantReagent": false,
+    "description": "击败霜星古殿守卫后剥离出的古代星环星盘核心，是锻造极北终极神兵的至宝。"
   }
 ]

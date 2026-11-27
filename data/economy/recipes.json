@@ -289,5 +289,129 @@
         "description": "使用 [破甲] 技能时额外削减 1 层护甲并立刻凝聚 10 点铁壁护盾。"
       }
     }
+  },
+  {
+    "id": "recipe_frost_silk_cloak",
+    "name": "锻造：霜鳞斗篷",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 110,
+    "ingredients": [
+      { "materialId": "mat_frost_silk", "qty": 3 },
+      { "materialId": "mat_rime_fang", "qty": 2 },
+      { "materialId": "mat_froststar_shard", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_frost_silk_cloak",
+      "name": "霜鳞斗篷",
+      "qty": 1,
+      "slot": "ARMOR",
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_star_stalker",
+        "class_leyline_artificer"
+      ],
+      "basePrice": 240,
+      "sellPrice": 120,
+      "stats": { "def": 16, "spd": 4, "maxHp": 45 },
+      "affix": {
+        "id": "affix_acid_resist_once",
+        "description": "织入极北冰丝的护甲，提升防速与生命，并在每场战斗抵御 1 次减益腐蚀。"
+      }
+    }
+  },
+  {
+    "id": "recipe_rime_edge_halberd",
+    "name": "锻造：霜牙破冰戟",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 260,
+    "ingredients": [
+      { "materialId": "mat_rime_fang", "qty": 3 },
+      { "materialId": "mat_froststar_shard", "qty": 2 },
+      { "materialId": "mat_glacier_core", "qty": 1 },
+      { "materialId": "mat_refined_iron_ingot", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_rime_edge_halberd",
+      "name": "霜牙破冰戟",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "basePrice": 620,
+      "sellPrice": 310,
+      "stats": { "atk": 32, "def": 8 },
+      "affix": {
+        "id": "affix_starsteel_bastion",
+        "description": "极寒星铁长戟：使用 [破甲] 技能时额外削减 1 层护甲并凝聚 10 点铁壁护盾。"
+      }
+    }
+  },
+  {
+    "id": "recipe_glacier_star_bow",
+    "name": "锻造：极霜星弓",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 300,
+    "ingredients": [
+      { "materialId": "mat_frost_silk", "qty": 2 },
+      { "materialId": "mat_froststar_shard", "qty": 2 },
+      { "materialId": "mat_glacier_core", "qty": 1 },
+      { "materialId": "mat_warden_astrolabe", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_glacier_star_bow",
+      "name": "极霜星弓",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_ranger", "class_star_stalker"],
+      "basePrice": 760,
+      "sellPrice": 380,
+      "stats": { "atk": 30, "spd": 10 },
+      "affix": {
+        "id": "affix_starfall_pierce",
+        "description": "使用 [破甲] 技能额外无视 25% 防御，且首回合先攻暴击率 +25%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_froststar_astrolabe_amulet",
+    "name": "锻造：霜星星盘圣徽",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 280,
+    "ingredients": [
+      { "materialId": "mat_froststar_shard", "qty": 2 },
+      { "materialId": "mat_glacier_core", "qty": 1 },
+      { "materialId": "mat_warden_astrolabe", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_froststar_astrolabe_amulet",
+      "name": "霜星星盘圣徽",
+      "qty": 1,
+      "slot": "ACCESSORY",
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_star_stalker",
+        "class_leyline_artificer"
+      ],
+      "basePrice": 720,
+      "sellPrice": 360,
+      "stats": { "matk": 12, "def": 6, "etherRegenPerTurn": 3 },
+      "affix": {
+        "id": "affix_enchant_extend",
+        "description": "每回合星素回复 +3，且所有 [附魔] 持续时间延长 1 回合。"
+      }
+    }
   }
 ]

@@ -98,7 +98,7 @@ describe('M4 动态物价引擎 100 游戏日模拟与防套利硬校验（src/e
 
       // 1. 校验全部 14 种材料价格边界、单日波幅 <= 15% 与 50% 收购价
       const quotes = getMaterialMarketQuotes(state);
-      expect(quotes).toHaveLength(14);
+      expect(quotes).toHaveLength(19);
 
       for (const q of quotes) {
         const prev = prevPrices.get(q.materialId)!;

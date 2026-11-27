@@ -24,22 +24,28 @@ import { CloseIcon } from '../components/Icons.tsx';
  * 精准对齐 3K 古典手绘羊皮卷舆图 (world_map.webp 2688×1512) 真实地形与古道坐标
  */
 const PARCHMENT_COORDS: Readonly<Record<string, { x: number; y: number }>> = {
-  town_greythorn: { x: 32.8, y: 40.5 },
-  moss_camp: { x: 46.8, y: 45.2 },
-  moss_ford: { x: 55.6, y: 42.0 },
-  moss_hollow: { x: 67.8, y: 36.4 },
-  gorge_entrance: { x: 57.5, y: 63.6 },
-  gorge_vent: { x: 74.2, y: 69.8 },
-  gorge_shaft: { x: 88.8, y: 72.5 },
+  town_greythorn: { x: 34.5, y: 36.5 },
+  moss_camp: { x: 46.0, y: 44.5 },
+  moss_ford: { x: 54.5, y: 40.5 },
+  moss_hollow: { x: 64.5, y: 34.5 },
+  gorge_entrance: { x: 52.0, y: 63.0 },
+  gorge_vent: { x: 67.5, y: 68.5 },
+  gorge_shaft: { x: 83.0, y: 74.5 },
+  frost_ridge: { x: 68.5, y: 24.5 },
+  frost_glacier: { x: 76.5, y: 18.5 },
+  frost_sanctum: { x: 84.5, y: 16.5 },
 };
 
 const CURVED_ROUTES: Readonly<Record<string, { cx: number; cy: number }>> = {
-  'town_greythorn->moss_camp': { cx: 40.2, cy: 46.5 },
-  'moss_camp->moss_ford': { cx: 51.6, cy: 44.5 },
-  'moss_ford->moss_hollow': { cx: 61.5, cy: 44.2 },
-  'town_greythorn->gorge_entrance': { cx: 42.8, cy: 61.8 },
-  'gorge_entrance->gorge_vent': { cx: 66.2, cy: 64.5 },
-  'gorge_vent->gorge_shaft': { cx: 81.2, cy: 76.4 },
+  'town_greythorn->moss_camp': { cx: 40.5, cy: 42.8 },
+  'moss_camp->moss_ford': { cx: 50.2, cy: 43.0 },
+  'moss_ford->moss_hollow': { cx: 59.5, cy: 39.2 },
+  'town_greythorn->gorge_entrance': { cx: 41.0, cy: 56.5 },
+  'gorge_entrance->gorge_vent': { cx: 59.5, cy: 65.5 },
+  'gorge_vent->gorge_shaft': { cx: 75.5, cy: 73.5 },
+  'gorge_vent->frost_ridge': { cx: 68.2, cy: 46.5 },
+  'frost_ridge->frost_glacier': { cx: 72.5, cy: 22.0 },
+  'frost_glacier->frost_sanctum': { cx: 80.5, cy: 17.5 },
 };
 
 const NODE_KIND_SHORT: Readonly<Record<string, string>> = {
@@ -51,7 +57,7 @@ const NODE_KIND_SHORT: Readonly<Record<string, string>> = {
 
 function getTokenSprite(nodeId: string): string {
   if (nodeId === 'town_greythorn') return tokenCastleUrl;
-  if (nodeId === 'gorge_shaft') return tokenBossUrl;
+  if (nodeId === 'gorge_shaft' || nodeId === 'frost_sanctum') return tokenBossUrl;
   if (nodeId.startsWith('gorge')) return tokenGorgeUrl;
   return tokenForestUrl;
 }

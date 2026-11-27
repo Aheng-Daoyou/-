@@ -153,5 +153,92 @@
         "cycle": "领主产"
       }
     ]
+  },
+  {
+    "id": "frost_ridge",
+    "name": "寒脊哨坡",
+    "regionId": "region_froststar_rift",
+    "type": "TRAIL",
+    "dangerLevel": 6,
+    "leyDensity": 78,
+    "description": "从赤铁矿谷北出后气温骤降的冰封山脊，冻土草丛间飞舞着微光霜鳞蛾，霜刃苍狼沿着残破星环石碑巡弋。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_frost_moth", "weight": 60 },
+      { "monsterId": "mon_rime_wolf", "weight": 40 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_frost_silk",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.85,
+        "cycle": "日产"
+      },
+      {
+        "materialId": "mat_froststar_shard",
+        "minQty": 1,
+        "maxQty": 1,
+        "baseChance": 0.45,
+        "cycle": "隔日产"
+      }
+    ]
+  },
+  {
+    "id": "frost_glacier",
+    "name": "晶瀑冰廊",
+    "regionId": "region_froststar_rift",
+    "type": "GATHER",
+    "dangerLevel": 8,
+    "leyDensity": 86,
+    "description": "凝固星素如巨大蓝晶瀑布垂落冰谷，是极北高阶锻材「霜星碎晶」与「冰川晶芯」的天然母矿廊道。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_frost_moth", "weight": 25 },
+      { "monsterId": "mon_rime_wolf", "weight": 45 },
+      { "monsterId": "mon_crystal_golem", "weight": 30 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_froststar_shard",
+        "minQty": 1,
+        "maxQty": 2,
+        "baseChance": 0.8,
+        "cycle": "日产"
+      },
+      {
+        "materialId": "mat_glacier_core",
+        "minQty": 1,
+        "maxQty": 1,
+        "baseChance": 0.35,
+        "cycle": "隔日产"
+      }
+    ]
+  },
+  {
+    "id": "frost_sanctum",
+    "name": "霜星古殿",
+    "regionId": "region_froststar_rift",
+    "type": "LAIR",
+    "dangerLevel": 10,
+    "leyDensity": 96,
+    "description": "星落之夜坠落的星环圣殿主殿遗迹，冰蓝古龙地脉阀门正处于此，终极守卫「霜星古殿守卫」长眠未醒。",
+    "unlockedBy": null,
+    "facilities": [],
+    "encounterPool": [
+      { "monsterId": "mon_crystal_golem", "weight": 35 },
+      { "monsterId": "mon_froststar_warden", "weight": 65 }
+    ],
+    "gatherSources": [
+      {
+        "materialId": "mat_glacier_core",
+        "minQty": 1,
+        "maxQty": 1,
+        "baseChance": 0.4,
+        "cycle": "领主产"
+      }
+    ]
   }
 ]

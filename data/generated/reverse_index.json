@@ -3,10 +3,10 @@
   "generatedBy": "scripts/build-index.ts",
   "warning": "自动生成文件，请勿手动修改；请运行 npm run build-index 重新生成。",
   "counts": {
-    "materials": 14,
+    "materials": 19,
     "consumables": 2,
-    "recipes": 12,
-    "monsters": 7
+    "recipes": 16,
+    "monsters": 11
   },
   "materials": {
     "mat_tough_moss_shell": {
@@ -508,6 +508,13 @@
             "category": "EQUIPMENT",
             "outputName": "星钢破阵大剑",
             "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_rime_edge_halberd",
+            "recipeName": "锻造：霜牙破冰戟",
+            "category": "EQUIPMENT",
+            "outputName": "霜牙破冰戟",
+            "qtyRequired": 2
           }
         ],
         "quests": [],
@@ -872,6 +879,21 @@
             "maxQty": 1,
             "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
             "respawnCooldownDays": 14
+          },
+          {
+            "monsterId": "mon_froststar_warden",
+            "monsterName": "霜星古殿守卫",
+            "niche": "区域领主/终极古械",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_sanctum"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 40%（破防击杀移除空槽）",
+            "respawnCooldownDays": 14
           }
         ],
         "gatherNodes": [
@@ -1077,6 +1099,496 @@
             "qtyRequired": 1
           }
         ],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_frost_silk": {
+      "id": "mat_frost_silk",
+      "name": "霜鳞丝",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 28,
+      "originRegionId": "region_froststar_rift",
+      "originRegionName": "霜星裂谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_frost_moth",
+            "monsterName": "霜鳞夜蛾",
+            "niche": "底层/星素食客",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_ridge",
+              "frost_glacier"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_rime_wolf",
+            "monsterName": "霜刃苍狼",
+            "niche": "中层/掠食者",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_ridge",
+              "frost_glacier"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 33%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "frost_ridge",
+            "nodeName": "寒脊哨坡",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.85,
+            "cycle": "日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_frost_silk_cloak",
+            "recipeName": "锻造：霜鳞斗篷",
+            "category": "EQUIPMENT",
+            "outputName": "霜鳞斗篷",
+            "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_glacier_star_bow",
+            "recipeName": "锻造：极霜星弓",
+            "category": "EQUIPMENT",
+            "outputName": "极霜星弓",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_rime_fang": {
+      "id": "mat_rime_fang",
+      "name": "霜狼冰牙",
+      "rarity": "COMMON",
+      "rarityLabel": "凡品",
+      "cycle": "日产",
+      "basePrice": 36,
+      "originRegionId": "region_froststar_rift",
+      "originRegionName": "霜星裂谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_rime_wolf",
+            "monsterName": "霜刃苍狼",
+            "niche": "中层/掠食者",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_ridge",
+              "frost_glacier"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_crystal_golem",
+            "monsterName": "冰晶构装体",
+            "niche": "中上层/精英",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_glacier",
+              "frost_sanctum"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "权重池约 45%（破防击杀移除空槽）",
+            "respawnCooldownDays": 5
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_frost_silk_cloak",
+            "recipeName": "锻造：霜鳞斗篷",
+            "category": "EQUIPMENT",
+            "outputName": "霜鳞斗篷",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_rime_edge_halberd",
+            "recipeName": "锻造：霜牙破冰戟",
+            "category": "EQUIPMENT",
+            "outputName": "霜牙破冰戟",
+            "qtyRequired": 3
+          }
+        ],
+        "quests": [
+          {
+            "questId": "quest_rime_wolf_cull",
+            "questName": "霜星边防：猎杀霜刃苍狼",
+            "factionId": "faction_astral_ring",
+            "qtyRequired": 3
+          }
+        ],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_froststar_shard": {
+      "id": "mat_froststar_shard",
+      "name": "霜星碎晶",
+      "rarity": "UNCOMMON",
+      "rarityLabel": "精良",
+      "cycle": "隔日产",
+      "basePrice": 85,
+      "originRegionId": "region_froststar_rift",
+      "originRegionName": "霜星裂谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_frost_moth",
+            "monsterName": "霜鳞夜蛾",
+            "niche": "底层/星素食客",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_ridge",
+              "frost_glacier"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 75%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_rime_wolf",
+            "monsterName": "霜刃苍狼",
+            "niche": "中层/掠食者",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_ridge",
+              "frost_glacier"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 50%（破防击杀移除空槽）",
+            "respawnCooldownDays": 0
+          },
+          {
+            "monsterId": "mon_crystal_golem",
+            "monsterName": "冰晶构装体",
+            "niche": "中上层/精英",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_glacier",
+              "frost_sanctum"
+            ],
+            "slot": "A",
+            "minQty": 2,
+            "maxQty": 3,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 5
+          },
+          {
+            "monsterId": "mon_froststar_warden",
+            "monsterName": "霜星古殿守卫",
+            "niche": "区域领主/终极古械",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_sanctum"
+            ],
+            "slot": "B",
+            "minQty": 2,
+            "maxQty": 3,
+            "dropRateDetail": "权重池约 60%（破防击杀移除空槽）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "frost_ridge",
+            "nodeName": "寒脊哨坡",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "minQty": 1,
+            "maxQty": 1,
+            "baseChance": 0.45,
+            "cycle": "隔日产"
+          },
+          {
+            "nodeId": "frost_glacier",
+            "nodeName": "晶瀑冰廊",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "minQty": 1,
+            "maxQty": 2,
+            "baseChance": 0.8,
+            "cycle": "日产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_frost_silk_cloak",
+            "recipeName": "锻造：霜鳞斗篷",
+            "category": "EQUIPMENT",
+            "outputName": "霜鳞斗篷",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_rime_edge_halberd",
+            "recipeName": "锻造：霜牙破冰戟",
+            "category": "EQUIPMENT",
+            "outputName": "霜牙破冰戟",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_glacier_star_bow",
+            "recipeName": "锻造：极霜星弓",
+            "category": "EQUIPMENT",
+            "outputName": "极霜星弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_froststar_astrolabe_amulet",
+            "recipeName": "锻造：霜星星盘圣徽",
+            "category": "EQUIPMENT",
+            "outputName": "霜星星盘圣徽",
+            "qtyRequired": 2
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": [
+          "商行刚需特产贸易品",
+          "武器/技能附魔介质"
+        ]
+      }
+    },
+    "mat_glacier_core": {
+      "id": "mat_glacier_core",
+      "name": "冰川晶芯",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "隔日/精英",
+      "basePrice": 240,
+      "originRegionId": "region_froststar_rift",
+      "originRegionName": "霜星裂谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_crystal_golem",
+            "monsterName": "冰晶构装体",
+            "niche": "中上层/精英",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_glacier",
+              "frost_sanctum"
+            ],
+            "slot": "B",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "权重池约 45%（破防击杀移除空槽）",
+            "respawnCooldownDays": 5
+          },
+          {
+            "monsterId": "mon_crystal_golem",
+            "monsterName": "冰晶构装体",
+            "niche": "中上层/精英",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_glacier",
+              "frost_sanctum"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 45%（保底 3 次必出）",
+            "respawnCooldownDays": 5
+          },
+          {
+            "monsterId": "mon_froststar_warden",
+            "monsterName": "霜星古殿守卫",
+            "niche": "区域领主/终极古械",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_sanctum"
+            ],
+            "slot": "A",
+            "minQty": 1,
+            "maxQty": 2,
+            "dropRateDetail": "100% 必掉（Slot A）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [
+          {
+            "nodeId": "frost_glacier",
+            "nodeName": "晶瀑冰廊",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "minQty": 1,
+            "maxQty": 1,
+            "baseChance": 0.35,
+            "cycle": "隔日产"
+          },
+          {
+            "nodeId": "frost_sanctum",
+            "nodeName": "霜星古殿",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "minQty": 1,
+            "maxQty": 1,
+            "baseChance": 0.4,
+            "cycle": "领主产"
+          }
+        ],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_rime_edge_halberd",
+            "recipeName": "锻造：霜牙破冰戟",
+            "category": "EQUIPMENT",
+            "outputName": "霜牙破冰戟",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_glacier_star_bow",
+            "recipeName": "锻造：极霜星弓",
+            "category": "EQUIPMENT",
+            "outputName": "极霜星弓",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_froststar_astrolabe_amulet",
+            "recipeName": "锻造：霜星星盘圣徽",
+            "category": "EQUIPMENT",
+            "outputName": "霜星星盘圣徽",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [],
+        "promotions": [],
+        "skills": [],
+        "tags": []
+      }
+    },
+    "mat_warden_astrolabe": {
+      "id": "mat_warden_astrolabe",
+      "name": "守卫者星盘残核",
+      "rarity": "RARE",
+      "rarityLabel": "稀世",
+      "cycle": "领主产",
+      "basePrice": 380,
+      "originRegionId": "region_froststar_rift",
+      "originRegionName": "霜星裂谷",
+      "sources": {
+        "monsters": [
+          {
+            "monsterId": "mon_froststar_warden",
+            "monsterName": "霜星古殿守卫",
+            "niche": "区域领主/终极古械",
+            "regionId": "region_froststar_rift",
+            "regionName": "霜星裂谷",
+            "habitatNodeIds": [
+              "frost_sanctum"
+            ],
+            "slot": "C",
+            "minQty": 1,
+            "maxQty": 1,
+            "dropRateDetail": "独立 45%（保底 3 次必出）",
+            "respawnCooldownDays": 14
+          }
+        ],
+        "gatherNodes": [],
+        "shop": {
+          "available": false,
+          "dailyLimit": null
+        },
+        "recipes": []
+      },
+      "usages": {
+        "recipes": [
+          {
+            "recipeId": "recipe_glacier_star_bow",
+            "recipeName": "锻造：极霜星弓",
+            "category": "EQUIPMENT",
+            "outputName": "极霜星弓",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_froststar_astrolabe_amulet",
+            "recipeName": "锻造：霜星星盘圣徽",
+            "category": "EQUIPMENT",
+            "outputName": "霜星星盘圣徽",
+            "qtyRequired": 1
+          }
+        ],
+        "quests": [
+          {
+            "questId": "quest_froststar_warden_bounty",
+            "questName": "终极讨伐：霜星古殿守卫",
+            "factionId": "faction_astral_ring",
+            "qtyRequired": 1
+          }
+        ],
+        "promotions": [],
         "skills": [],
         "tags": []
       }

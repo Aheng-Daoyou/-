@@ -41,12 +41,16 @@ function clampDensity(value: number): number {
  * 获取指定野外区域连通灰棘堡的主干商路边 ID（若为城镇或无直连边则返回 null）。
  */
 export function getRegionPrimaryTradeEdgeId(regionId: string): string | null {
-  const edge = EDGES_DATA.find(
+  const directEdge = EDGES_DATA.find(
     (e) =>
       e.regionId === regionId &&
       (e.fromNodeId === 'town_greythorn' || e.toNodeId === 'town_greythorn'),
   );
-  return edge ? edge.id : null;
+  if (directEdge) {
+    return directEdge.id;
+  }
+  const fallbackEdge = EDGES_DATA.find((e) => e.regionId === regionId);
+  return fallbackEdge ? fallbackEdge.id : null;
 }
 
 /**

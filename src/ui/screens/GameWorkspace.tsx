@@ -53,6 +53,10 @@ function resolveNodeSceneUrl(nodeId: string, regionId: string): string {
   if (nodeId === 'gorge_entrance') return ironGorgeUrl;
   if (nodeId === 'gorge_vent') return byFile('gorge_vent') ?? ironGorgeUrl;
   if (nodeId === 'gorge_shaft') return bossLairUrl;
+  if (nodeId === 'frost_ridge') return byFile('frost_ridge') ?? bossLairUrl;
+  if (nodeId === 'frost_glacier') return byFile('frost_glacier') ?? bossLairUrl;
+  if (nodeId === 'frost_sanctum') return byFile('frost_sanctum') ?? bossLairUrl;
+  if (regionId === 'region_froststar_rift') return byFile('frost_ridge') ?? bossLairUrl;
   return regionId === 'region_moss_trail' ? mossTrailUrl : ironGorgeUrl;
 }
 
@@ -202,11 +206,13 @@ export default function GameWorkspace({
   const anyHazard = Object.values(world.edgeStatuses).some((s) => s === 'HAZARD');
 
   const stageBgUrl = inCombat && activeCombat
-    ? getMonsterById(activeCombat.enemy.monsterId).niche === 'LORD'
-      ? (ARENA_URL_MAP['../art/arenas/arena_boss.webp'] ?? bossLairUrl)
-      : currentNode.regionId === 'region_red_iron_gorge'
-        ? (ARENA_URL_MAP['../art/arenas/arena_gorge.webp'] ?? resolveNodeSceneUrl(currentNode.id, currentNode.regionId))
-        : (ARENA_URL_MAP['../art/arenas/arena_moss.webp'] ?? resolveNodeSceneUrl(currentNode.id, currentNode.regionId))
+    ? currentNode.regionId === 'region_froststar_rift'
+      ? (ARENA_URL_MAP['../art/arenas/arena_frost.webp'] ?? resolveNodeSceneUrl(currentNode.id, currentNode.regionId))
+      : getMonsterById(activeCombat.enemy.monsterId).niche === 'LORD'
+        ? (ARENA_URL_MAP['../art/arenas/arena_boss.webp'] ?? bossLairUrl)
+        : currentNode.regionId === 'region_red_iron_gorge'
+          ? (ARENA_URL_MAP['../art/arenas/arena_gorge.webp'] ?? resolveNodeSceneUrl(currentNode.id, currentNode.regionId))
+          : (ARENA_URL_MAP['../art/arenas/arena_moss.webp'] ?? resolveNodeSceneUrl(currentNode.id, currentNode.regionId))
     : resolveNodeSceneUrl(currentNode.id, currentNode.regionId);
 
   const todBand = getTimeOfDayBand(world.hour);

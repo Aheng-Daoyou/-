@@ -37,7 +37,7 @@ export const NodeSchema = z.object({
   name: z.string().min(1),
   regionId: z.string().min(1),
   type: z.enum(['TOWN', 'TRAIL', 'GATHER', 'LAIR']),
-  dangerLevel: z.number().int().min(0).max(5),
+  dangerLevel: z.number().int().min(0).max(10),
   leyDensity: z.number().min(0).max(100),
   description: z.string().min(1),
   unlockedBy: z.string().min(1).nullable(),

@@ -302,5 +302,176 @@
         }
       ]
     }
+  },
+  {
+    "id": "mon_frost_moth",
+    "name": "霜鳞夜蛾",
+    "niche": "PREY",
+    "nicheLabel": "底层/星素食客",
+    "regionId": "region_froststar_rift",
+    "habitatNodeIds": ["frost_ridge", "frost_glacier"],
+    "description": "振翼撒落冰晶磷粉的高原夜蛾，身姿轻捷却以游离星素为食，是霜刃苍狼的主要猎物。",
+    "stats": {
+      "hp": 108,
+      "atk": 18,
+      "def": 6,
+      "spd": 22
+    },
+    "initialArmorStacks": 0,
+    "traits": ["HIGH_SPEED"],
+    "mechanicSummary": "高闪避极寒底层飞虫，建议用必中多段、法术或先攻控制击落。",
+    "respawnCooldownDays": 0,
+    "expReward": 42,
+    "copperReward": { "min": 24, "max": 36 },
+    "intentPattern": [
+      { "id": "moth_powder", "type": "DEBUFF_ATTACK", "label": "寒霜磷粉", "damageMultiplier": 0.9, "debuff": "CORRODED" },
+      { "id": "moth_gust", "type": "ATTACK", "label": "冰翼掠击", "damageMultiplier": 1.05 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_frost_silk", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 25,
+        "entries": [
+          { "materialId": "mat_froststar_shard", "minQty": 1, "maxQty": 1, "weight": 75 }
+        ]
+      },
+      "slotC": []
+    }
+  },
+  {
+    "id": "mon_rime_wolf",
+    "name": "霜刃苍狼",
+    "niche": "PREDATOR",
+    "nicheLabel": "中层/掠食者",
+    "regionId": "region_froststar_rift",
+    "habitatNodeIds": ["frost_ridge", "frost_glacier"],
+    "description": "肩披冰棱鬃毛的裂谷孤狼，当底层霜鳞夜蛾被过度猎杀时便会饥饿狂暴、封锁北方冰路。",
+    "stats": {
+      "hp": 175,
+      "atk": 28,
+      "def": 10,
+      "spd": 19
+    },
+    "initialArmorStacks": 1,
+    "traits": ["AGGRESSIVE_PACK", "TELEGRAPHED_LUNGE"],
+    "mechanicSummary": "1 层霜甲且先攻较高，蓄力扑咬伤害不俗，破甲或反击可稳健压制。",
+    "respawnCooldownDays": 0,
+    "expReward": 68,
+    "copperReward": { "min": 42, "max": 60 },
+    "intentPattern": [
+      { "id": "wolf_slash", "type": "ATTACK", "label": "霜爪连撕", "damageMultiplier": 1.0 },
+      { "id": "wolf_howl_charge", "type": "CHARGE", "label": "冰脊伏身（下回合霜刃飞扑）", "interruptible": true },
+      { "id": "wolf_lunge", "type": "HEAVY_ATTACK", "label": "霜刃飞扑", "damageMultiplier": 1.5 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_rime_fang", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 20,
+        "entries": [
+          { "materialId": "mat_frost_silk", "minQty": 1, "maxQty": 1, "weight": 40 },
+          { "materialId": "mat_froststar_shard", "minQty": 1, "maxQty": 1, "weight": 60 }
+        ]
+      },
+      "slotC": []
+    }
+  },
+  {
+    "id": "mon_crystal_golem",
+    "name": "冰晶构装体",
+    "niche": "APEX",
+    "nicheLabel": "中上层/精英",
+    "regionId": "region_froststar_rift",
+    "habitatNodeIds": ["frost_glacier", "frost_sanctum"],
+    "description": "星辉王朝遗留在冰廊深处的古代晶核魔像，外壳覆满三层坚硬冰晶甲。",
+    "stats": {
+      "hp": 265,
+      "atk": 34,
+      "def": 16,
+      "spd": 12
+    },
+    "initialArmorStacks": 3,
+    "traits": ["ELITE", "ARMORED_CONSTRUCT"],
+    "mechanicSummary": "初始 3 层冰晶重甲并会定期自我凝甲，需高频 [破甲] 或法术/炮台穿透压制。",
+    "respawnCooldownDays": 5,
+    "expReward": 135,
+    "copperReward": { "min": 85, "max": 120 },
+    "intentPattern": [
+      { "id": "golem_bash", "type": "ATTACK", "label": "冰柱重砸", "damageMultiplier": 1.05 },
+      { "id": "golem_fortify", "type": "BUFF_ARMOR", "label": "极寒星晶凝甲", "armorGain": 2 },
+      { "id": "golem_pulse", "type": "HEAVY_ATTACK", "label": "晶核射线", "damageMultiplier": 1.45 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_froststar_shard", "minQty": 2, "maxQty": 3 }
+      ],
+      "slotB": {
+        "emptyWeight": 10,
+        "entries": [
+          { "materialId": "mat_rime_fang", "minQty": 1, "maxQty": 2, "weight": 50 },
+          { "materialId": "mat_glacier_core", "minQty": 1, "maxQty": 1, "weight": 50 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_glacier_core",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.45,
+          "pityThreshold": 3
+        }
+      ]
+    }
+  },
+  {
+    "id": "mon_froststar_warden",
+    "name": "霜星古殿守卫",
+    "niche": "LORD",
+    "nicheLabel": "区域领主/终极古械",
+    "regionId": "region_froststar_rift",
+    "habitatNodeIds": ["frost_sanctum"],
+    "description": "守护霜星古殿地下阀门三百年的星铁魔导巨像，双肩镶嵌古代星盘，拥有五层绝寒装甲与毁灭性星素光束。",
+    "stats": {
+      "hp": 430,
+      "atk": 42,
+      "def": 20,
+      "spd": 14
+    },
+    "initialArmorStacks": 5,
+    "traits": ["REGION_LORD", "HEAVY_ROCK_ARMOR", "TELEGRAPHED_SLAM"],
+    "mechanicSummary": "5 层古代星铁装甲，会蓄力释放「霜星湮灭炮」；建议二转职业携高阶破甲兵装与充足药剂挑战，击破后霜星裂谷迎 14 日丰饶。",
+    "respawnCooldownDays": 14,
+    "expReward": 320,
+    "copperReward": { "min": 190, "max": 260 },
+    "intentPattern": [
+      { "id": "warden_cleave", "type": "ATTACK", "label": "星铁巨戟横扫", "damageMultiplier": 1.05 },
+      { "id": "warden_charge", "type": "CHARGE", "label": "星盘过载蓄能（下回合霜星湮灭炮）", "interruptible": true },
+      { "id": "warden_beam", "type": "HEAVY_ATTACK", "label": "霜星湮灭炮", "damageMultiplier": 1.75 },
+      { "id": "warden_barrier", "type": "BUFF_ARMOR", "label": "古殿星壁再生", "armorGain": 2 }
+    ],
+    "loot": {
+      "slotA": [
+        { "materialId": "mat_glacier_core", "minQty": 1, "maxQty": 2 }
+      ],
+      "slotB": {
+        "emptyWeight": 0,
+        "entries": [
+          { "materialId": "mat_froststar_shard", "minQty": 2, "maxQty": 3, "weight": 60 },
+          { "materialId": "mat_pure_star_iron_sand", "minQty": 1, "maxQty": 1, "weight": 40 }
+        ]
+      },
+      "slotC": [
+        {
+          "materialId": "mat_warden_astrolabe",
+          "minQty": 1,
+          "maxQty": 1,
+          "baseChance": 0.45,
+          "pityThreshold": 3
+        }
+      ]
+    }
   }
 ]

@@ -56,5 +56,26 @@
       "apex": [],
       "lord": ["mon_ironclad_bear"]
     }
+  },
+  {
+    "id": "region_froststar_rift",
+    "name": "霜星裂谷",
+    "englishName": "Froststar Rift",
+    "isWilderness": true,
+    "description": "位于赤铁矿谷极北侧的冰蓝地脉断层，三百年前星环坠毁掀起的极寒冰川覆盖其上，如今沉睡的古殿正再度发出星素脉冲。",
+    "baseLeyDensity": 84,
+    "climateTags": ["glacial", "astral", "rift"],
+    "defaultEcology": {
+      "prey": 50,
+      "predator": 46,
+      "apex": 30,
+      "lord": 100
+    },
+    "monsterNiches": {
+      "prey": ["mon_frost_moth"],
+      "predator": ["mon_rime_wolf"],
+      "apex": ["mon_crystal_golem"],
+      "lord": ["mon_froststar_warden"]
+    }
   }
 ]

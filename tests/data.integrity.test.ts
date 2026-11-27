@@ -30,17 +30,17 @@ describe('M1 数据真源完整性与护栏校验', () => {
     expect(result.ok).toBe(true);
     expect(result.issues).toHaveLength(0);
     expect(result.summary).toEqual({
-      regions: 3,
-      nodes: 7,
-      edges: 6,
-      monsters: 7,
+      regions: 4,
+      nodes: 10,
+      edges: 9,
+      monsters: 11,
       skills: 15,
       classes: 6,
-      materials: 14,
+      materials: 19,
       consumables: 2,
-      recipes: 12,
+      recipes: 16,
       factions: 6,
-      quests: 5,
+      quests: 9,
       npcs: 6,
       storyChapters: 5,
     });

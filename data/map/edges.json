@@ -58,5 +58,35 @@
     "supplyCost": 3,
     "defaultStatus": "OPEN",
     "bidirectional": true
+  },
+  {
+    "id": "edge_gorge_to_frost",
+    "fromNodeId": "gorge_vent",
+    "toNodeId": "frost_ridge",
+    "regionId": "region_froststar_rift",
+    "travelHours": 3,
+    "supplyCost": 3,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_frost_ridge_glacier",
+    "fromNodeId": "frost_ridge",
+    "toNodeId": "frost_glacier",
+    "regionId": "region_froststar_rift",
+    "travelHours": 2,
+    "supplyCost": 2,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
+  },
+  {
+    "id": "edge_frost_glacier_sanctum",
+    "fromNodeId": "frost_glacier",
+    "toNodeId": "frost_sanctum",
+    "regionId": "region_froststar_rift",
+    "travelHours": 3,
+    "supplyCost": 3,
+    "defaultStatus": "OPEN",
+    "bidirectional": true
   }
 ]

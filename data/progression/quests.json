@@ -121,5 +121,105 @@
       "exp": 220,
       "reputation": 120
     }
+  },
+  {
+    "id": "quest_rime_wolf_cull",
+    "name": "霜星边防：猎杀霜刃苍狼",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_froststar_rift",
+    "category": "FACTION_SPECIAL",
+    "repeatable": true,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "极北冰原的霜刃苍狼近来频繁南下逼近硫磺裂隙北口，星环公会悬赏收集 3 枚霜狼冰牙以稳固寒脊哨坡防线。",
+    "objectives": [
+      {
+        "type": "DELIVER_MATERIAL",
+        "materialId": "mat_rime_fang",
+        "qty": 3
+      }
+    ],
+    "rewards": {
+      "copper": 195,
+      "exp": 110,
+      "reputation": 70
+    }
+  },
+  {
+    "id": "quest_clear_frost_road",
+    "name": "紧急委托：疏通霜星冰路",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_froststar_rift",
+    "category": "ROAD_CLEARANCE",
+    "repeatable": true,
+    "initialStatus": "LOCKED",
+    "triggerCondition": {
+      "type": "EDGE_DISRUPTED",
+      "edgeId": "edge_gorge_to_frost"
+    },
+    "description": "连接赤铁矿谷与霜星裂谷的极北冰道遭到大批「霜刃苍狼」堵截！公会紧急悬赏清剿 4 只苍狼，恢复北境极地商路通行。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_rime_wolf",
+        "count": 4
+      }
+    ],
+    "rewards": {
+      "copper": 320,
+      "exp": 160,
+      "reputation": 110
+    }
+  },
+  {
+    "id": "quest_crystal_golem_hunt",
+    "name": "圣堂密令：肃清冰晶构装体",
+    "factionId": "faction_astral_dawn",
+    "regionId": "region_froststar_rift",
+    "category": "ELITE_HUNT",
+    "repeatable": false,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "晨星圣堂的赛琳娜司铎请求冒险者深入晶瀑冰廊，击破 1 具暴走的古代「冰晶构装体」，以免其星核暴走引发冰崩。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_crystal_golem",
+        "count": 1
+      }
+    ],
+    "rewards": {
+      "copper": 380,
+      "exp": 210,
+      "reputation": 130
+    }
+  },
+  {
+    "id": "quest_froststar_warden_bounty",
+    "name": "终极讨伐：霜星古殿守卫",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_froststar_rift",
+    "category": "LORD_BOUNTY",
+    "repeatable": false,
+    "initialStatus": "AVAILABLE",
+    "triggerCondition": null,
+    "description": "在霜星古殿深处发出冰蓝地脉脉冲的古代终极魔像「霜星古殿守卫」阻挡了所有人探索星落之夜真相的道路。讨伐它并呈交 1 枚守卫者星盘残核！",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_froststar_warden",
+        "count": 1
+      },
+      {
+        "type": "DELIVER_MATERIAL",
+        "materialId": "mat_warden_astrolabe",
+        "qty": 1
+      }
+    ],
+    "rewards": {
+      "copper": 880,
+      "exp": 420,
+      "reputation": 200
+    }
   }
 ]
