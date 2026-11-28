@@ -2,13 +2,13 @@ import {
   CLASSES_DATA,
   computePlayerStats,
   getClassById,
-  getEquippedIdList,
   getFactionById,
   getFactionRank,
   getMaterialById,
   getMonsterById,
   getSkillById,
 } from '../data.ts';
+import { getEquippedInstanceList } from '../equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { renderTemplateFromState } from '../narrative/index.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
@@ -218,8 +218,8 @@ export function promotePlayerClass(
     nextMaterials = adjustRecordCount(nextMaterials, matReq.materialId, -matReq.qty);
   }
 
-  const equippedIds = getEquippedIdList(state.player.equipped);
-  const newStats = computePlayerStats(targetClass.id, state.player.level, equippedIds);
+  const equippedInstances = getEquippedInstanceList(state.player);
+  const newStats = computePlayerStats(targetClass.id, state.player.level, equippedInstances);
 
   const unlockedSkillIds = targetClass.skillIds.filter(
     (skillId) => !previousClass.skillIds.includes(skillId),

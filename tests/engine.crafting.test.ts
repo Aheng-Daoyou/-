@@ -182,11 +182,9 @@ describe('M3 锻造、熔炼、合成与装备穿卸引擎（src/engine/crafting
       seed: 'equip-test',
     });
 
-    const statsBefore = computePlayerStats(
-      base.player.classId,
-      base.player.level,
-      getEquippedIdList(base.player.equipped),
-    );
+    const nakedStats = computePlayerStats(base.player.classId, base.player.level, []);
+    expect(base.player.equipped.WEAPON).toBe('equip_starter_iron_blade');
+    expect(base.player.equipped.ARMOR).toBe('equip_starter_traveler_tunic');
 
     // 放入背包：赤铁长剑（剑士可用）、苔壳皮甲（全职）、铁熊重甲（剑士可用）、豺筋短弓（仅游侠可用）
     const stocked = withResources(base, {
@@ -203,18 +201,19 @@ describe('M3 锻造、熔炼、合成与装备穿卸引擎（src/engine/crafting
     expect(wrongClassRes.ok).toBe(false);
     expect(wrongClassRes.reason).toContain('无法穿戴');
 
-    // 2. 装备赤铁长剑：ATK +14、词条 affix_extra_armor_break 生效，背包数量减 1
+    // 2. 装备赤铁长剑：替换新手制式铁剑，ATK 为裸装 +14、词条 affix_extra_armor_break 生效，旧武器回包
     const eqSword = equipItem(stocked, 'equip_red_iron_longsword');
     expect(eqSword.ok).toBe(true);
     expect(eqSword.state.player.equipped.WEAPON).toBe('equip_red_iron_longsword');
     expect(eqSword.state.player.inventory.equipment['equip_red_iron_longsword'] ?? 0).toBe(0);
+    expect(eqSword.state.player.inventory.equipment['equip_starter_iron_blade']).toBe(1);
 
     const statsWithSword = computePlayerStats(
       eqSword.state.player.classId,
       eqSword.state.player.level,
       getEquippedIdList(eqSword.state.player.equipped),
     );
-    expect(statsWithSword.atk).toBe(statsBefore.atk + 14);
+    expect(statsWithSword.atk).toBe(nakedStats.atk + 14);
     expect(statsWithSword.affixIds).toContain('affix_extra_armor_break');
 
     // 3. 先穿苔壳皮甲（HP +25, DEF +10），再换铁熊重甲（自动将苔壳皮甲放回背包）
@@ -230,10 +229,10 @@ describe('M3 锻造、熔炼、合成与装备穿卸引擎（src/engine/crafting
       eqBearArmor.state.player.level,
       getEquippedIdList(eqBearArmor.state.player.equipped),
     );
-    expect(statsWithHeavy.def).toBe(statsBefore.def + 22);
-    expect(statsWithHeavy.maxHp).toBe(statsBefore.maxHp + 60);
+    expect(statsWithHeavy.def).toBe(nakedStats.def + 22);
+    expect(statsWithHeavy.maxHp).toBe(nakedStats.maxHp + 60);
 
-    // 4. 先把当前 HP 设为穿重甲后的满血，再卸下重甲，当前 HP 必须被钳制回基础 maxHp
+    // 4. 先把当前 HP 设为穿重甲后的满血，再卸下重甲，当前 HP 必须被钳制回裸装 maxHp
     const fullWithHeavy: GameState = {
       ...eqBearArmor.state,
       player: {
@@ -245,7 +244,7 @@ describe('M3 锻造、熔炼、合成与装备穿卸引擎（src/engine/crafting
     expect(unequipped.ok).toBe(true);
     expect(unequipped.state.player.equipped.ARMOR).toBeNull();
     expect(unequipped.state.player.inventory.equipment['equip_iron_bear_heavy_armor']).toBe(1);
-    expect(unequipped.state.player.hp).toBe(statsBefore.maxHp);
+    expect(unequipped.state.player.hp).toBe(nakedStats.maxHp);
   });
 });
 

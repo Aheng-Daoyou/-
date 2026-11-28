@@ -83,7 +83,7 @@ describe('M5 终局 Boss 战、14 日丰饶期、声望阶梯、重装破阵骑�
     // =========================================================================
     // 2. 积累经验升至 Lv.5，并在星环公会反复交付委托达成「青铜」声望（>= 100）
     // =========================================================================
-    const leveled = applyExpAndLevelUp(state.player, 500);
+    const leveled = applyExpAndLevelUp(state.player, 720);
     expect(leveled.leveledUp).toBe(true);
     expect(leveled.newLevel).toBe(5);
     state = { ...state, player: leveled.player };
@@ -320,12 +320,13 @@ describe('M5 终局 Boss 战、14 日丰饶期、声望阶梯、重装破阵骑�
       state.player.level,
       getEquippedIdList(state.player.equipped),
     );
-    expect(statsAfterPromo.maxHp).toBe(statsBeforePromo.maxHp + 35);
-    expect(statsAfterPromo.maxEther).toBe(statsBeforePromo.maxEther + 4);
-    expect(statsAfterPromo.atk).toBe(statsBeforePromo.atk + 5);
-    expect(statsAfterPromo.def).toBe(statsBeforePromo.def + 6);
+    expect(statsAfterPromo.maxHp).toBe(statsBeforePromo.maxHp + 75);
+    expect(statsAfterPromo.maxEther).toBe(statsBeforePromo.maxEther + 6);
+    expect(statsAfterPromo.atk).toBe(statsBeforePromo.atk + 8);
+    expect(statsAfterPromo.def).toBe(statsBeforePromo.def + 14);
     expect(statsAfterPromo.spd).toBe(statsBeforePromo.spd + 1);
     expect(statsAfterPromo.passives.some((p) => p.id === 'passive_concussive_counter')).toBe(true);
+    expect(statsAfterPromo.passives.some((p) => p.id === 'passive_iron_resolve')).toBe(true);
 
     // 重复二转必须被拦截
     const duplicatePromo = promotePlayerClass(state, 'class_vanguard_knight');

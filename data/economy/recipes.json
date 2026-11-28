@@ -16,7 +16,7 @@
       "name": "赤铁长剑",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "allowedClasses": ["class_squire", "class_vanguard_knight", "class_crimson_blademaster"],
       "basePrice": 200,
       "sellPrice": 100,
       "stats": { "atk": 14 },
@@ -43,7 +43,7 @@
       "name": "豺筋短弓",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_ranger", "class_star_stalker"],
+      "allowedClasses": ["class_ranger", "class_star_stalker", "class_verdant_warden"],
       "basePrice": 200,
       "sellPrice": 100,
       "stats": { "atk": 12, "spd": 4 },
@@ -69,7 +69,7 @@
       "name": "星苔橡木杖",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_arcanist", "class_leyline_artificer"],
+      "allowedClasses": ["class_arcanist", "class_leyline_artificer", "class_astral_archmage"],
       "basePrice": 300,
       "sellPrice": 150,
       "stats": { "matk": 15 },
@@ -96,7 +96,7 @@
       "name": "苔壳皮甲",
       "qty": 1,
       "slot": "ARMOR",
-      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight", "class_star_stalker", "class_leyline_artificer"],
+      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight", "class_crimson_blademaster", "class_star_stalker", "class_verdant_warden", "class_leyline_artificer", "class_astral_archmage"],
       "basePrice": 140,
       "sellPrice": 70,
       "stats": { "def": 10, "maxHp": 25 },
@@ -124,7 +124,17 @@
       "name": "铁熊重甲",
       "qty": 1,
       "slot": "ARMOR",
-      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_crimson_blademaster",
+        "class_star_stalker",
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
+      ],
       "basePrice": 720,
       "sellPrice": 360,
       "stats": { "def": 22, "maxHp": 60 },
@@ -151,7 +161,7 @@
       "name": "棘角共鸣护符",
       "qty": 1,
       "slot": "ACCESSORY",
-      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight", "class_star_stalker", "class_leyline_artificer"],
+      "allowedClasses": ["class_squire", "class_ranger", "class_arcanist", "class_vanguard_knight", "class_crimson_blademaster", "class_star_stalker", "class_verdant_warden", "class_leyline_artificer", "class_astral_archmage"],
       "basePrice": 440,
       "sellPrice": 220,
       "stats": { "etherRegenPerTurn": 2 },
@@ -224,7 +234,7 @@
       "name": "星陨反曲弓",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_ranger", "class_star_stalker"],
+      "allowedClasses": ["class_ranger", "class_star_stalker", "class_verdant_warden"],
       "basePrice": 580,
       "sellPrice": 290,
       "stats": { "atk": 20, "spd": 6 },
@@ -252,7 +262,7 @@
       "name": "地脉导能法杖",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_arcanist", "class_leyline_artificer"],
+      "allowedClasses": ["class_arcanist", "class_leyline_artificer", "class_astral_archmage"],
       "basePrice": 760,
       "sellPrice": 380,
       "stats": { "matk": 24, "etherRegenPerTurn": 1 },
@@ -280,7 +290,7 @@
       "name": "星钢破阵大剑",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_squire", "class_vanguard_knight"],
+      "allowedClasses": ["class_squire", "class_vanguard_knight", "class_crimson_blademaster"],
       "basePrice": 780,
       "sellPrice": 390,
       "stats": { "atk": 24, "def": 6 },
@@ -295,11 +305,11 @@
     "name": "锻造：霜鳞斗篷",
     "category": "EQUIPMENT",
     "station": "blacksmith",
-    "craftFee": 110,
+    "craftFee": 140,
     "ingredients": [
       { "materialId": "mat_frost_silk", "qty": 3 },
       { "materialId": "mat_rime_fang", "qty": 2 },
-      { "materialId": "mat_froststar_shard", "qty": 1 }
+      { "materialId": "mat_froststar_shard", "qty": 2 }
     ],
     "output": {
       "kind": "EQUIPMENT",
@@ -312,15 +322,18 @@
         "class_ranger",
         "class_arcanist",
         "class_vanguard_knight",
+        "class_crimson_blademaster",
         "class_star_stalker",
-        "class_leyline_artificer"
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
       ],
-      "basePrice": 240,
-      "sellPrice": 120,
-      "stats": { "def": 16, "spd": 4, "maxHp": 45 },
+      "basePrice": 320,
+      "sellPrice": 160,
+      "stats": { "def": 18, "spd": 5, "maxHp": 55 },
       "affix": {
-        "id": "affix_acid_resist_once",
-        "description": "织入极北冰丝的护甲，提升防速与生命，并在每场战斗抵御 1 次减益腐蚀。"
+        "id": "affix_frost_veil",
+        "description": "极北冰丝护幕：每场战斗免疫 2 次腐蚀降防，且受到的敌方伤害降低 8%。"
       }
     }
   },
@@ -329,10 +342,10 @@
     "name": "锻造：霜牙破冰戟",
     "category": "EQUIPMENT",
     "station": "blacksmith",
-    "craftFee": 260,
+    "craftFee": 310,
     "ingredients": [
       { "materialId": "mat_rime_fang", "qty": 3 },
-      { "materialId": "mat_froststar_shard", "qty": 2 },
+      { "materialId": "mat_froststar_shard", "qty": 3 },
       { "materialId": "mat_glacier_core", "qty": 1 },
       { "materialId": "mat_refined_iron_ingot", "qty": 2 }
     ],
@@ -342,13 +355,13 @@
       "name": "霜牙破冰戟",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_squire", "class_vanguard_knight"],
-      "basePrice": 620,
-      "sellPrice": 310,
-      "stats": { "atk": 32, "def": 8 },
+      "allowedClasses": ["class_squire", "class_vanguard_knight", "class_crimson_blademaster"],
+      "basePrice": 740,
+      "sellPrice": 370,
+      "stats": { "atk": 32, "def": 10, "maxHp": 30 },
       "affix": {
-        "id": "affix_starsteel_bastion",
-        "description": "极寒星铁长戟：使用 [破甲] 技能时额外削减 1 层护甲并凝聚 10 点铁壁护盾。"
+        "id": "affix_rime_breaker",
+        "description": "极寒星铁长戟：使用 [破甲] 技能额外削减 1 层护甲、凝聚 14 点护盾，且对破防目标伤害 +15%。"
       }
     }
   },
@@ -357,7 +370,7 @@
     "name": "锻造：极霜星弓",
     "category": "EQUIPMENT",
     "station": "blacksmith",
-    "craftFee": 300,
+    "craftFee": 310,
     "ingredients": [
       { "materialId": "mat_frost_silk", "qty": 2 },
       { "materialId": "mat_froststar_shard", "qty": 2 },
@@ -370,13 +383,13 @@
       "name": "极霜星弓",
       "qty": 1,
       "slot": "WEAPON",
-      "allowedClasses": ["class_ranger", "class_star_stalker"],
-      "basePrice": 760,
-      "sellPrice": 380,
+      "allowedClasses": ["class_ranger", "class_star_stalker", "class_verdant_warden"],
+      "basePrice": 780,
+      "sellPrice": 390,
       "stats": { "atk": 30, "spd": 10 },
       "affix": {
-        "id": "affix_starfall_pierce",
-        "description": "使用 [破甲] 技能额外无视 25% 防御，且首回合先攻暴击率 +25%。"
+        "id": "affix_glacier_snipe",
+        "description": "极霜狙杀弦：使用 [破甲] 技能无视 30% 防御，首回合先攻速度 +10 且首击暴击率 +30%。"
       }
     }
   },
@@ -402,15 +415,242 @@
         "class_ranger",
         "class_arcanist",
         "class_vanguard_knight",
+        "class_crimson_blademaster",
         "class_star_stalker",
-        "class_leyline_artificer"
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
       ],
       "basePrice": 720,
       "sellPrice": 360,
       "stats": { "matk": 12, "def": 6, "etherRegenPerTurn": 3 },
       "affix": {
-        "id": "affix_enchant_extend",
-        "description": "每回合星素回复 +3，且所有 [附魔] 持续时间延长 1 回合。"
+        "id": "affix_astrolabe_harmony",
+        "description": "星盘共鸣：每回合星素回复 +3，[附魔] 持续 +1 回合，且消耗星素的技能伤害 +10%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_jackal_fang_talisman",
+    "name": "锻造：豺牙护身符",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 55,
+    "ingredients": [
+      { "materialId": "mat_grey_jackal_fang", "qty": 3 },
+      { "materialId": "mat_supple_jackal_sinew", "qty": 1 },
+      { "materialId": "mat_tough_moss_shell", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_jackal_fang_talisman",
+      "name": "豺牙护身符",
+      "qty": 1,
+      "slot": "ACCESSORY",
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_crimson_blademaster",
+        "class_star_stalker",
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
+      ],
+      "basePrice": 130,
+      "sellPrice": 65,
+      "stats": { "atk": 4, "spd": 3, "maxHp": 15 },
+      "affix": {
+        "id": "affix_hunter_focus",
+        "description": "野性锐目：所有物理攻击暴击率恒定 +8%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_crimson_red_iron_katana",
+    "name": "锻造：绯红赤铁太刀",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 240,
+    "ingredients": [
+      { "materialId": "mat_refined_iron_ingot", "qty": 3 },
+      { "materialId": "mat_lizard_acid_sac", "qty": 2 },
+      { "materialId": "mat_pure_star_iron_sand", "qty": 1 },
+      { "materialId": "mat_ancient_forge_shard", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_crimson_red_iron_katana",
+      "name": "绯红赤铁太刀",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_squire", "class_vanguard_knight", "class_crimson_blademaster"],
+      "basePrice": 700,
+      "sellPrice": 350,
+      "stats": { "atk": 27, "spd": 6 },
+      "affix": {
+        "id": "affix_crimson_edge",
+        "description": "猩红血刃：物理暴击率 +10%，且对生命低于 50% 的敌方目标伤害额外 +15%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_venom_thorn_longbow",
+    "name": "锻造：蚀毒棘藤长弓",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 190,
+    "ingredients": [
+      { "materialId": "mat_thorn_antler_branch", "qty": 1 },
+      { "materialId": "mat_lizard_acid_sac", "qty": 2 },
+      { "materialId": "mat_supple_jackal_sinew", "qty": 2 },
+      { "materialId": "mat_glowing_starmoss", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_venom_thorn_longbow",
+      "name": "蚀毒棘藤长弓",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_ranger", "class_star_stalker", "class_verdant_warden"],
+      "basePrice": 480,
+      "sellPrice": 240,
+      "stats": { "atk": 18, "matk": 12, "spd": 5 },
+      "affix": {
+        "id": "affix_venom_resonance",
+        "description": "古森毒鸣：敌方承受的腐蚀 DoT 每回合额外 +8 伤害，且己方 [领域] 触发伤害 +20%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_lizard_scale_coat",
+    "name": "锻造：岩蜥鳞风衣",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 120,
+    "ingredients": [
+      { "materialId": "mat_lizard_acid_sac", "qty": 2 },
+      { "materialId": "mat_hard_rock_bear_hide", "qty": 1 },
+      { "materialId": "mat_supple_jackal_sinew", "qty": 2 },
+      { "materialId": "mat_gorge_coarse_salt", "qty": 3 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_lizard_scale_coat",
+      "name": "岩蜥鳞风衣",
+      "qty": 1,
+      "slot": "ARMOR",
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_crimson_blademaster",
+        "class_star_stalker",
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
+      ],
+      "basePrice": 320,
+      "sellPrice": 160,
+      "stats": { "def": 15, "spd": 5, "maxHp": 42 },
+      "affix": {
+        "id": "affix_gale_evasion",
+        "description": "疾风鳞甲：首回合先攻速度 +6，且每场战斗可免疫 1 次腐蚀降防。"
+      }
+    }
+  },
+  {
+    "id": "recipe_star_iron_robe",
+    "name": "锻造：星铁织法袍",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 140,
+    "ingredients": [
+      { "materialId": "mat_glowing_starmoss", "qty": 3 },
+      { "materialId": "mat_pure_star_iron_sand", "qty": 1 },
+      { "materialId": "mat_soft_hare_pelt", "qty": 3 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_star_iron_robe",
+      "name": "星铁织法袍",
+      "qty": 1,
+      "slot": "ARMOR",
+      "allowedClasses": [
+        "class_squire",
+        "class_ranger",
+        "class_arcanist",
+        "class_vanguard_knight",
+        "class_crimson_blademaster",
+        "class_star_stalker",
+        "class_verdant_warden",
+        "class_leyline_artificer",
+        "class_astral_archmage"
+      ],
+      "basePrice": 380,
+      "sellPrice": 190,
+      "stats": { "def": 13, "matk": 8, "maxHp": 38, "etherRegenPerTurn": 1 },
+      "affix": {
+        "id": "affix_arcane_ward",
+        "description": "星铁法障：进入 [咏唱] 或部署 [构装] 时额外凝聚 14 点星素护盾。"
+      }
+    }
+  },
+  {
+    "id": "recipe_froststar_scepter",
+    "name": "锻造：霜星秘典法杖",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 320,
+    "ingredients": [
+      { "materialId": "mat_froststar_shard", "qty": 3 },
+      { "materialId": "mat_glacier_core", "qty": 1 },
+      { "materialId": "mat_warden_astrolabe", "qty": 1 },
+      { "materialId": "mat_glowing_starmoss", "qty": 2 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_froststar_scepter",
+      "name": "霜星秘典法杖",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_arcanist", "class_leyline_artificer", "class_astral_archmage"],
+      "basePrice": 860,
+      "sellPrice": 430,
+      "stats": { "matk": 34, "spd": 3, "etherRegenPerTurn": 2 },
+      "affix": {
+        "id": "affix_froststar_cataclysm",
+        "description": "霜星灾变：耗蓝法术伤害 +15%，咏唱时展开 24 点霜星护壁，且炮台齐射伤害 +30%。"
+      }
+    }
+  },
+  {
+    "id": "recipe_glacier_bloodblade",
+    "name": "锻造：寒霜绯刃",
+    "category": "EQUIPMENT",
+    "station": "blacksmith",
+    "craftFee": 300,
+    "ingredients": [
+      { "materialId": "mat_rime_fang", "qty": 3 },
+      { "materialId": "mat_froststar_shard", "qty": 2 },
+      { "materialId": "mat_glacier_core", "qty": 1 },
+      { "materialId": "mat_warden_astrolabe", "qty": 1 }
+    ],
+    "output": {
+      "kind": "EQUIPMENT",
+      "itemId": "equip_glacier_bloodblade",
+      "name": "寒霜绯刃",
+      "qty": 1,
+      "slot": "WEAPON",
+      "allowedClasses": ["class_squire", "class_vanguard_knight", "class_crimson_blademaster"],
+      "basePrice": 780,
+      "sellPrice": 390,
+      "stats": { "atk": 36, "spd": 9 },
+      "affix": {
+        "id": "affix_frost_frenzy",
+        "description": "极寒血涌：物理暴击率 +15%，且物理攻击命中时回复造成伤害 8% 的生命。"
       }
     }
   }

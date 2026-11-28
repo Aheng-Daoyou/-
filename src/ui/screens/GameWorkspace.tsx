@@ -4,15 +4,19 @@ import {
   buildStoryChapterViews,
   computePlayerStats,
   CONSUMABLES_DATA,
+  evaluatePromotionEligibility,
   formatWorldClock,
+  getAllTierTwoClasses,
   getClassById,
   getEquipmentById,
-  getEquippedIdList,
+  getEquippedInstanceList,
   getMonsterById,
   getNextLevelExpRequired,
   getNodeById,
+  getPlayerStamina,
   getRegionById,
   getRegionPrimaryTradeEdgeId,
+  isNightHour,
   NODES_DATA,
   type EdgeStatus,
 } from '../../engine/index.ts';
@@ -29,6 +33,8 @@ import { CloseIcon } from '../components/Icons.tsx';
 import ProducerDebugDrawer from '../debug/ProducerDebugDrawer.tsx';
 import { SaveArchiveDrawer, SystemOptionsDrawer } from '../modals/SystemDrawers.tsx';
 import AmbientCanvasFX from '../motion/AmbientCanvasFX.tsx';
+import CharacterBagModal, { type CharacterBagTab } from '../workspace/CharacterBagModal.tsx';
+import ClassAscensionModal from '../workspace/ClassAscensionModal.tsx';
 import CombatModule from '../workspace/CombatModule.tsx';
 import DockModulesOverlay, { type DockModuleId } from '../workspace/DockModulesOverlay.tsx';
 import TownModule from '../workspace/TownModule.tsx';
@@ -100,14 +106,38 @@ export default function GameWorkspace({
   const setShowDebugDrawer = useGameStore((s) => s.setShowDebugDrawer);
 
   const [activeDock, setActiveDock] = useState<DockModuleId | null>(null);
+  const [characterBagTab, setCharacterBagTab] = useState<CharacterBagTab | null>(null);
+  const [ascensionOpen, setAscensionOpen] = useState(false);
   const [sysDrawer, setSysDrawer] = useState<'save' | 'options' | null>(null);
+  const [sysMenuOpen, setSysMenuOpen] = useState(false);
   const [facilityOverlayOpen, setFacilityOverlayOpen] = useState(false);
   const [travelFx, setTravelFx] = useState<TravelTransitionState | null>(null);
   const [arrivalBanner, setArrivalBanner] = useState<TravelTransitionState | null>(null);
 
   const prevNodeIdRef = useRef<string | null>(gameState?.world.currentNodeId ?? null);
+  const sysMenuRef = useRef<HTMLDivElement>(null);
 
-  const hasAnyModal = Boolean(activeDock || sysDrawer || facilityOverlayOpen);
+  const hasAnyModal = Boolean(
+    activeDock || characterBagTab || ascensionOpen || sysDrawer || facilityOverlayOpen,
+  );
+
+  useEffect(() => {
+    if (!sysMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (sysMenuRef.current && !sysMenuRef.current.contains(e.target as Node)) {
+        setSysMenuOpen(false);
+      }
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') setSysMenuOpen(false);
+    };
+    window.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('keydown', onKey);
+    return () => {
+      window.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('keydown', onKey);
+    };
+  }, [sysMenuOpen]);
 
   useEffect(() => {
     if (!gameState) return;
@@ -166,6 +196,9 @@ export default function GameWorkspace({
       else if (key === 'c') setActiveDock('codex');
       else if (key === 'm') setActiveDock('market');
       else if (key === 'l') setActiveDock('log');
+      else if (key === 'i') setCharacterBagTab('bag');
+      else if (key === 'h') setCharacterBagTab('status');
+      else if (key === 'p') setAscensionOpen(true);
       else if (key === 'n' && getNodeById(gameState.world.currentNodeId).type === 'TOWN') {
         advanceDay();
       }
@@ -183,10 +216,13 @@ export default function GameWorkspace({
   const inCombat = Boolean(activeCombat);
 
   const cls = getClassById(player.classId);
-  const equippedIds = getEquippedIdList(player.equipped);
-  const stats = computePlayerStats(player.classId, player.level, equippedIds);
+  const equippedInstances = getEquippedInstanceList(player);
+  const stats = computePlayerStats(player.classId, player.level, equippedInstances);
   const nextExp = getNextLevelExpRequired(player.classId, player.level);
   const standings = buildAllFactionStandings(gameState);
+  const canPromoteAny = getAllTierTwoClasses().some(
+    (t2) => evaluatePromotionEligibility(gameState, t2.id).ok,
+  );
 
   const liveHp = activeCombat ? activeCombat.player.hp : player.hp;
   const liveMaxHp = activeCombat ? activeCombat.player.maxHp : stats.maxHp;
@@ -195,7 +231,6 @@ export default function GameWorkspace({
 
   const hpPct = Math.min(100, Math.round((liveHp / Math.max(1, liveMaxHp)) * 100));
   const etherPct = Math.min(100, Math.round((liveEther / Math.max(1, liveMaxEther)) * 100));
-  const expPct = nextExp ? Math.min(100, Math.round((player.exp / nextExp) * 100)) : 100;
 
   const primaryEdgeId = getRegionPrimaryTradeEdgeId(currentNode.regionId);
   const roadStatus: EdgeStatus = primaryEdgeId
@@ -216,6 +251,8 @@ export default function GameWorkspace({
     : resolveNodeSceneUrl(currentNode.id, currentNode.regionId);
 
   const todBand = getTimeOfDayBand(world.hour);
+  const staminaInfo = getPlayerStamina(player);
+  const isNight = isNightHour(world.hour);
   const regionNodes = !isInTown
     ? NODES_DATA.filter((n) => n.regionId === currentNode.regionId)
     : [];
@@ -240,29 +277,26 @@ export default function GameWorkspace({
             className={`v7-bg-img ${inCombat ? 'v14-octopath-bg' : ''}`}
           />
           <div className={`v10-tod-overlay ${todBand}`} aria-hidden="true" />
-          <div className={`v8-stage-scrim ${inCombat ? 'v14-octopath-scrim' : ''}`} />
+          <div className={inCombat ? 'v8-stage-scrim v14-octopath-scrim' : 'zen-stage-feather'} />
           <AmbientCanvasFX preset={ambientPreset} />
         </div>
 
-        {/* 野外区域古道三节点路线进度条（清晰标示当前在区域内的位置与纵深） */}
+        {/* 野外区域古道三节点路线进度条（无框纯文字标示） */}
         {!inCombat && !isInTown && regionNodes.length > 1 && (
-          <div className="v10-region-stepper" aria-label={`${currentRegion.name}路线纵深`}>
-            <span style={{ fontSize: '0.7rem', color: 'var(--gold-hi)', fontWeight: 700, marginRight: 2 }}>
-              {currentRegion.name}
-            </span>
-            {regionNodes.map((rn, idx) => (
-              <span key={rn.id} style={{ display: 'inline-flex', alignItems: 'center', gap: 7 }}>
-                {idx > 0 && <span className="v10-stepper-sep" />}
-                <span className={`v10-stepper-node ${rn.id === currentNode.id ? 'active' : ''}`}>
-                  <span className="v10-stepper-dot" />
-                  <span>{rn.name}</span>
+          <div className="zen-region-stepper" aria-label={`${currentRegion.name}路线纵深`}>
+            <span className="zen-stepper-region">{currentRegion.name}</span>
+            {regionNodes.map((rn) => (
+              <span key={rn.id} className="zen-stepper-item">
+                <span className="zen-stepper-sep" aria-hidden="true">·</span>
+                <span className={`zen-stepper-node ${rn.id === currentNode.id ? 'active' : ''}`}>
+                  {rn.name}
                 </span>
               </span>
             ))}
           </div>
         )}
 
-        {/* RPG 抵达新地标揭幕铭牌（每次切换地点自动浮现，清晰呈现地名、危级与风物） */}
+        {/* RPG 抵达新地标揭幕铭牌 */}
         {arrivalBanner && !inCombat && (
           <div key={`arr-${arrivalBanner.key}`} className="v10-arrival-banner" aria-live="polite">
             <div className="v10-arrival-kicker">
@@ -276,88 +310,185 @@ export default function GameWorkspace({
           </div>
         )}
 
-        {/* V8 顶部：零通栏黑条！左雕刻黄铜星盘日晷徽章 + 右圆形雕花勋章群 */}
-        <header className="v8-floating-top">
-          {/* 左上：手绘黄铜星盘日晷 + 尖尾飘带地标 */}
-          <div className="v8-astrolabe-cluster">
-            <div className="v8-compass-orb">
+        {/* 顶部全去框 HUD：零黑盒、零圆圈底色，仅纯净图标与衬线文字融入天空 */}
+        <header className="zen-top-hud">
+          <div className="zen-loc">
+            <div className="zen-astrolabe">
               <img src={compassBadgeUrl} alt="星盘时钟" />
             </div>
-            <div className="v8-place-pennant">
-              <div className="v8-place-line">
+            <div className="zen-loc-copy">
+              <div className="zen-loc-head">
                 <strong>{currentNode.name}</strong>
-                <span className={`v8-eco-gem ${anyBlocked ? 'danger' : anyHazard ? 'warn' : 'calm'}`}>
+                <span className={`zen-loc-state ${anyBlocked ? 'danger' : anyHazard ? 'warn' : ''}`}>
                   {anyBlocked ? '商路封锁' : anyHazard ? '生态警戒' : '北境平稳'}
                 </span>
               </div>
-              <small>{formatWorldClock(world.day, world.hour)}</small>
+              <span className="zen-loc-clock">
+                {formatWorldClock(world.day, world.hour)}
+                {' · '}
+                {staminaInfo.fatigued
+                  ? '精力枯竭（建议酒馆休整）'
+                  : `精力 ${staminaInfo.stamina}/${staminaInfo.maxStamina}`}
+                {isNight && !isInTown ? ' · 🌙 深夜高危' : ''}
+              </span>
             </div>
           </div>
 
-          {/* 右上：圆形雕刻黄铜游戏勋章群（《博德之门3 / 原神 / 圣兽之王》式无条状顶栏） */}
-          <div className="v8-medallion-bar">
+          <div className="zen-top-right">
             {!inCombat && (
-              <nav className="v8-round-nav" aria-label="编年史卷册勋章">
+              <nav className="zen-top-nav" aria-label="编年史卷册导航">
+                <button
+                  type="button"
+                  className={`zen-nav-btn ${characterBagTab === 'status' ? 'active' : ''}`}
+                  title="检视角色六维属性、觉醒特性与战技谱系 [H]"
+                  onClick={() => setCharacterBagTab('status')}
+                >
+                  <MedievalGlyph kind="sword" size={17} />
+                  <span>角色</span>
+                </button>
+                <button
+                  type="button"
+                  className={`zen-nav-btn ${characterBagTab === 'bag' ? 'active' : ''}`}
+                  title="展开兵甲与详尽行囊 [B]"
+                  onClick={() => setCharacterBagTab('bag')}
+                >
+                  <MedievalGlyph kind="bag" size={17} />
+                  <span>行囊</span>
+                </button>
                 {(
                   [
-                    ['bag', '行囊'],
                     ['map', '舆图'],
                     ['codex', '图鉴'],
                     ['market', '行市'],
                     ['log', '编年'],
                   ] as const
-                ).map(([id, label]) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className={`v8-round-crest ${activeDock === id ? 'active' : ''}`}
-                    title={label}
-                    onClick={() => setActiveDock(id)}
-                  >
-                    <span className="v8-round-rim">
-                      <MedievalGlyph kind={id} size={18} />
-                    </span>
-                    <em>
-                      {label}
-                      {id === 'log' &&
-                      buildStoryChapterViews(gameState).some((v) => v.status === 'AVAILABLE')
-                        ? ' •'
-                        : ''}
-                    </em>
-                  </button>
-                ))}
+                ).map(([id, label]) => {
+                  const hasStoryAlert =
+                    id === 'log' &&
+                    buildStoryChapterViews(gameState).some((v) => v.status === 'AVAILABLE');
+                  return (
+                    <button
+                      key={id}
+                      type="button"
+                      className={`zen-nav-btn ${activeDock === id ? 'active' : ''}`}
+                      onClick={() => setActiveDock(id)}
+                    >
+                      <MedievalGlyph kind={id} size={17} />
+                      <span>{label}</span>
+                      {hasStoryAlert && <span className="zen-nav-dot" aria-label="有新主线可抉择" />}
+                    </button>
+                  );
+                })}
+
+                <button
+                  type="button"
+                  className={`zen-nav-btn ${ascensionOpen ? 'active' : ''}`}
+                  title="星阶转职殿 · 预览与举行二阶职业晋升仪式 [P]"
+                  onClick={() => setAscensionOpen(true)}
+                >
+                  <MedievalGlyph kind="guild" size={17} />
+                  <span>转职</span>
+                  {canPromoteAny && <span className="zen-nav-dot" aria-label="可举行转职仪式" />}
+                </button>
 
                 {isInTown && (
                   <button
                     type="button"
-                    className="v8-round-crest accent"
+                    className="zen-nav-btn is-day"
                     title="推进至次日清晨 08:00，刷新北境生态与行市"
                     onClick={advanceDay}
                   >
-                    <span className="v8-round-rim">
-                      <MedievalGlyph kind="sun" size={18} />
-                    </span>
-                    <em>次日</em>
+                    <MedievalGlyph kind="sun" size={17} />
+                    <span>次日</span>
                   </button>
                 )}
               </nav>
             )}
 
-            {/* 钱袋与极简系统链接 */}
-            <div className="v8-purse-cluster">
-              <div className="v8-coin-badge" title="持有铜币">
-                <MedievalGlyph kind="coin" size={16} />
+            <div className="zen-utility">
+              <div className="zen-coin" title="当前持有铜币">
+                <MedievalGlyph kind="coin" size={17} />
                 <b>{player.copper}</b>
                 <span>铜</span>
               </div>
-              <div className="v8-mini-links">
-                <button type="button" onClick={() => setSysDrawer('save')} title={saveMeta.message ?? '双槽存档'}>
-                  {saveMeta.status === 'SAVING' ? '存中' : '存档'}
+
+              <div className="zen-sys-wrap" ref={sysMenuRef}>
+                <button
+                  type="button"
+                  className="zen-sys-btn"
+                  aria-label="系统与手账选项"
+                  aria-expanded={sysMenuOpen}
+                  title="系统菜单（存档 · 选项 · 卷首）"
+                  onClick={() => setSysMenuOpen((v) => !v)}
+                >
+                  <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                    <circle cx="12" cy="12" r="3" />
+                    <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09a1.65 1.65 0 0 0-1-1.51 1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09a1.65 1.65 0 0 0 1.51-1 1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33h.01a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82v.01a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z" />
+                  </svg>
                 </button>
-                <button type="button" onClick={() => setSysDrawer('options')}>选项</button>
-                <button type="button" onClick={() => setShowTrialArena(true)}>试炼</button>
-                <button type="button" onClick={() => setShowDebugDrawer(true)}>调试</button>
-                <button type="button" onClick={onReturnToTitle}>卷首</button>
+
+                {sysMenuOpen && (
+                  <div className="zen-sys-menu" role="menu">
+                    <button
+                      type="button"
+                      className="zen-sys-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setSysMenuOpen(false);
+                        setSysDrawer('save');
+                      }}
+                    >
+                      <span>{saveMeta.status === 'SAVING' ? '保存中…' : '双槽存档'}</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="zen-sys-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setSysMenuOpen(false);
+                        setSysDrawer('options');
+                      }}
+                    >
+                      <span>系统选项</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="zen-sys-item"
+                      role="menuitem"
+                      onClick={() => {
+                        setSysMenuOpen(false);
+                        onReturnToTitle();
+                      }}
+                    >
+                      <span>返回卷首</span>
+                    </button>
+                    <div className="zen-sys-divider" />
+                    <button
+                      type="button"
+                      className="zen-sys-item subtle"
+                      role="menuitem"
+                      onClick={() => {
+                        setSysMenuOpen(false);
+                        setShowTrialArena(true);
+                      }}
+                    >
+                      <span>战术试炼场</span>
+                    </button>
+                    {import.meta.env.DEV && (
+                      <button
+                        type="button"
+                        className="zen-sys-item subtle"
+                        role="menuitem"
+                        onClick={() => {
+                          setSysMenuOpen(false);
+                          setShowDebugDrawer(true);
+                        }}
+                      >
+                        <span>制作人调试</span>
+                      </button>
+                    )}
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -370,25 +501,50 @@ export default function GameWorkspace({
           <>
             {centerStageSlot}
 
-            {/* V8 左下：零方块！手绘雕金圆环肖像勋章 + 尖锐金属刃形血条/星素条 + 悬垂药瓶挂饰 */}
-            <section className="v8-hero-hud" aria-label="开拓者雕花状态徽章">
-              <div className="v8-medallion-portrait" tabIndex={0}>
-                <div className="v8-medallion-inner-mask">
-                  <img
-                    src={ART_ASSET_OVERRIDES[player.classId]}
-                    alt={cls.name}
-                    className="v8-medallion-bust"
-                  />
+            {/* 右侧完全无背景框浮空行动列表（适配窄分屏与 16:9 永不裁切） */}
+            <aside
+              className="zen-action-rail"
+              aria-label={isInTown ? '灰棘堡城务' : '荒野开拓'}
+            >
+              {isInTown ? (
+                <TownModule
+                  onOverlayStateChange={setFacilityOverlayOpen}
+                  onOpenMap={() => setActiveDock('map')}
+                />
+              ) : (
+                <WildernessModule onOpenMap={() => setActiveDock('map')} />
+              )}
+            </aside>
+
+            {/* 左下无框主角状态：保留手绘肖像圆章，点击直达完整角色状态档案 */}
+            <section className="zen-hero" aria-label="开拓者状态">
+              <div
+                className="zen-hero-medallion is-clickable"
+                role="button"
+                tabIndex={0}
+                title="点击查看完整角色属性、觉醒特性与兵甲行囊 [H]"
+                onClick={() => setCharacterBagTab('status')}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    setCharacterBagTab('status');
+                  }
+                }}
+              >
+                <div className="zen-hero-mask">
+                  <img src={ART_ASSET_OVERRIDES[player.classId]} alt={cls.name} />
                 </div>
                 <img
                   src={portraitMedallionUrl}
                   alt=""
                   aria-hidden="true"
-                  className="v8-medallion-gold-ring"
+                  className="zen-hero-ring"
                 />
-                <span className="v8-level-wax">{player.level}</span>
+                <span className="zen-hero-lv" title={`等级 Lv.${player.level}`}>
+                  {player.level}
+                </span>
 
-                {/* 悬停雕花圆章展开六维与装备详情 */}
+                {/* 悬停肖像展开六维与装备详情 */}
                 <div className="v7-bust-popover">
                   <div className="v7-popover-head">
                     <strong>{player.name} · {cls.name}</strong>
@@ -412,38 +568,32 @@ export default function GameWorkspace({
                 </div>
               </div>
 
-              {/* 从金环右侧自然延伸出的异形刃槽（无任何暗黑方块外框！） */}
-              <div className="v8-blade-gauges">
-                <div className="v8-hero-title-line">
+              <div className="zen-hero-vitals">
+                <div className="zen-hero-name">
                   <strong>{player.name}</strong>
                   <span>{cls.name}</span>
                   {!isInTown && (
-                    <em className={`v8-road-note ${roadStatus === 'BLOCKED' ? 'danger' : ''}`}>
+                    <em className={`zen-hero-region ${roadStatus === 'BLOCKED' ? 'danger' : ''}`}>
                       · {currentRegion.name} 危{currentNode.dangerLevel}
                     </em>
                   )}
                 </div>
 
-                <div className="v8-blade-bar hp">
-                  <div className="v8-blade-track">
-                    <div className="v8-blade-fill hp" style={{ width: `${hpPct}%` }} />
+                <div className="zen-bar-row">
+                  <div className="zen-hairline-track" title={`生命 ${liveHp}/${liveMaxHp}`}>
+                    <div className="zen-hairline-fill hp" style={{ width: `${hpPct}%` }} />
                   </div>
-                  <span className="v8-blade-val">{liveHp}/{liveMaxHp}</span>
+                  <span className="zen-bar-val">{liveHp}/{liveMaxHp}</span>
                 </div>
 
-                <div className="v8-blade-bar eth">
-                  <div className="v8-blade-track">
-                    <div className="v8-blade-fill eth" style={{ width: `${etherPct}%` }} />
+                <div className="zen-bar-row">
+                  <div className="zen-hairline-track thin" title={`星素 ${liveEther}/${liveMaxEther}`}>
+                    <div className="zen-hairline-fill eth" style={{ width: `${etherPct}%` }} />
                   </div>
-                  <span className="v8-blade-val">{liveEther}/{liveMaxEther}</span>
+                  <span className="zen-bar-val">{liveEther}/{liveMaxEther}</span>
                 </div>
 
-                <div className="v8-exp-hairline" title={`经验 ${player.exp}/${nextExp ?? 'MAX'}`}>
-                  <div style={{ width: `${expPct}%` }} />
-                </div>
-
-                {/* 圆形浮雕药瓶挂饰 + 柔边地标旁白 */}
-                <div className="v8-charm-belt">
+                <div className="zen-potions">
                   {CONSUMABLES_DATA.map((cons) => {
                     const qty = player.inventory.consumables[cons.id] ?? 0;
                     const ic = getItemIconUrl(cons.id);
@@ -451,32 +601,22 @@ export default function GameWorkspace({
                       <button
                         key={cons.id}
                         type="button"
-                        className="v8-potion-orb"
+                        className="zen-potion-btn"
                         disabled={qty < 1}
                         title={`${cons.name}：${cons.description}`}
                         onClick={() => useConsumable(cons.id)}
                       >
                         {ic && <img src={ic} alt={cons.name} />}
-                        <b>{qty}</b>
+                        <b>×{qty}</b>
                       </button>
                     );
                   })}
-                  <p className="v8-feathered-prose">{currentNode.description}</p>
+                  <span className="zen-exp-text">
+                    EXP {nextExp ? `${player.exp}/${nextExp}` : 'MAX'}
+                  </span>
                 </div>
               </div>
             </section>
-
-            {/* V8 右侧：零大黑框容器！悬空垂挂的燕尾中世纪纹章战旗列表 */}
-            <aside className="v8-pennant-rail" aria-label={isInTown ? '灰棘堡城务旗标' : '荒野开拓旗标'}>
-              {isInTown ? (
-                <TownModule
-                  onOverlayStateChange={setFacilityOverlayOpen}
-                  onOpenMap={() => setActiveDock('map')}
-                />
-              ) : (
-                <WildernessModule onOpenMap={() => setActiveDock('map')} />
-              )}
-            </aside>
           </>
         )}
       </div>
@@ -492,6 +632,18 @@ export default function GameWorkspace({
 
       {activeDock && (
         <DockModulesOverlay moduleId={activeDock} onClose={() => setActiveDock(null)} />
+      )}
+
+      {characterBagTab && (
+        <CharacterBagModal
+          initialTab={characterBagTab}
+          onClose={() => setCharacterBagTab(null)}
+          onOpenAscension={() => setAscensionOpen(true)}
+        />
+      )}
+
+      {ascensionOpen && (
+        <ClassAscensionModal onClose={() => setAscensionOpen(false)} />
       )}
 
       {sysDrawer === 'save' && (
@@ -520,7 +672,7 @@ export default function GameWorkspace({
         </div>
       )}
 
-      <ProducerDebugDrawer />
+      {import.meta.env.DEV && <ProducerDebugDrawer />}
     </div>
   );
 }

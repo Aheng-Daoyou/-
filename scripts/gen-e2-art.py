@@ -42,20 +42,20 @@ EQUIP_STYLE = (
 ASSETS = [
     (
         "class_star_stalker",
-        f"{PLATE_STYLE} 'Star Stalker', an elite Tier-2 astral fantasy ranger hero wearing a dark indigo and forest-emerald "
-        "embroidered hooded mantle clasped with an antique-gold eight-point star brooch, tailored leather and silver-trimmed "
-        "brigandine, wielding an ornate star-iron composite recurve bow glowing softly with pale violet-silver starlight. "
-        "Poised confident sharp-eyed archer expression.",
+        f"{PLATE_STYLE} 'Star Stalker', an elite Tier-2 FEMALE astral fantasy ranger heroine — the evolved promoted form of a young golden-blonde woodland archer woman. "
+        "Beautiful young woman with long flowing warm honey-blonde hair tied in a high ponytail, gentle bright emerald-green eyes, soft delicate feminine anime features matching the exact silky-smooth painterly shading of the base Woodland Ranger portrait. "
+        "She wears an ornate dark midnight-indigo and deep forest-emerald embroidered hooded mantle (hood resting loosely behind her shoulders so her blonde ponytail is fully visible) clasped with an antique champagne-gold eight-point star brooch, tailored warm brown leather and silver-trimmed brigandine, a leather quiver of silver-fletched arrows on her back, and holds a slender ornate star-iron and antique-gold composite recurve bow glowing softly with pale violet-silver starlight. "
+        "Poised confident graceful archer expression, facing slightly right.",
         "1024x1024",
         PLATES_DIR / "class_star_stalker.webp",
         (960, 1024),
     ),
     (
         "class_leyline_artificer",
-        f"{PLATE_STYLE} 'Leyline Artificer', an elite Tier-2 astral fantasy archmage-engineer with silver-white hair, "
-        "wearing an ornate royal navy-blue and ivory ceremonial scholar coat with antique brass astrolabe shoulder pauldrons, "
-        "holding a glowing star-crystal conduit staff while a small hovering brass-and-sapphire geometric arcane turret "
-        "construct orbits beside their hand. Serene intelligent expression.",
+        f"{PLATE_STYLE} 'Leyline Artificer', an elite Tier-2 FEMALE astral fantasy archmage-engineer heroine — the evolved promoted form of a young silver-haired arcanist woman. "
+        "Graceful young woman with long flowing silky silver-white hair cascading past her shoulders, serene soft lavender-violet eyes, delicate feminine anime features matching the exact soft painterly shading of the base Starlight Arcanist portrait. "
+        "She wears an ornate royal navy-blue and ivory-white ceremonial archmage robe richly embroidered with fine antique champagne-gold filigree and delicate brass astrolabe shoulder ornaments, holding a grand antique-gold astrolabe conduit staff crowned with a glowing prismatic star-crystal in her right hand, while a small hovering brass-and-sapphire geometric arcane astrolabe construct floats gracefully above her raised left palm. "
+        "Serene intelligent gentle expression, facing slightly right.",
         "1024x1024",
         PLATES_DIR / "class_leyline_artificer.webp",
         (960, 1024),

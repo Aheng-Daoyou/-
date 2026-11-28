@@ -6,6 +6,7 @@
     "nicheLabel": "底层/食腐",
     "regionId": "region_moss_trail",
     "habitatNodeIds": ["moss_camp", "moss_ford"],
+    "recommendedLevel": 1,
     "description": "背甲覆满潮湿星苔的巨型食腐甲虫，惯于蜷缩硬壳抵挡钝击。",
     "stats": {
       "hp": 55,
@@ -21,7 +22,7 @@
     "copperReward": { "min": 8, "max": 14 },
     "intentPattern": [
       { "id": "beetle_ram", "type": "ATTACK", "label": "甲壳冲撞", "damageMultiplier": 1.0 },
-      { "id": "beetle_harden", "type": "BUFF_ARMOR", "label": "蜷壳凝甲", "armorGain": 1 }
+      { "id": "beetle_harden", "type": "BUFF_ARMOR", "label": "蜷壳凝甲", "armorGain": 1, "maxArmorStacks": 2, "cooldownTurns": 2, "fallbackIntentId": "beetle_ram" }
     ],
     "loot": {
       "slotA": [
@@ -43,6 +44,7 @@
     "nicheLabel": "底层/草食",
     "regionId": "region_moss_trail",
     "habitatNodeIds": ["moss_camp", "moss_ford"],
+    "recommendedLevel": 1,
     "description": "在碎石浅滩与伐木营地间高速穿梭的草食野兽，受惊或重伤时极善逃遁。",
     "stats": {
       "hp": 45,
@@ -81,6 +83,7 @@
     "nicheLabel": "中层/掠食者",
     "regionId": "region_moss_trail",
     "habitatNodeIds": ["moss_ford", "moss_hollow"],
+    "recommendedLevel": 2,
     "description": "成群游荡在林道深处的灰毛掠食者，猎物稀缺时会南下袭击伐木营地商路。",
     "stats": {
       "hp": 85,
@@ -118,6 +121,7 @@
     "nicheLabel": "精英/领地主",
     "regionId": "region_moss_trail",
     "habitatNodeIds": ["moss_hollow"],
+    "recommendedLevel": 3,
     "description": "盘踞枯树洞穴的星素异化古鹿，枯枝般的双角缠满发光星苔，能引导地脉愈合伤势。",
     "stats": {
       "hp": 190,
@@ -127,14 +131,14 @@
     },
     "initialArmorStacks": 2,
     "traits": ["ELITE", "PERIODIC_HEAL_INTERRUPTIBLE"],
-    "mechanicSummary": "每 3 回合蓄力展开星苔微光回复生命，需用 [破甲] 破防打断。",
+    "mechanicSummary": "受伤后蓄力展开星苔微光回复生命（每场最多成功愈合 2 次），可用 [破甲] 破防或震荡打断。",
     "respawnCooldownDays": 5,
     "expReward": 85,
     "copperReward": { "min": 45, "max": 65 },
     "intentPattern": [
       { "id": "stag_gore", "type": "ATTACK", "label": "棘角顶刺", "damageMultiplier": 1.05 },
-      { "id": "stag_charge_heal", "type": "CHARGE", "label": "聚拢星苔微光（蓄力回血）", "interruptible": true },
-      { "id": "stag_release_heal", "type": "HEAL", "label": "星苔微光愈合", "healAmount": 42, "armorGain": 1 }
+      { "id": "stag_charge_heal", "type": "CHARGE", "label": "聚拢星苔微光（蓄力回血）", "interruptible": true, "hpBelowRatio": 0.99, "fallbackIntentId": "stag_gore" },
+      { "id": "stag_release_heal", "type": "HEAL", "label": "星苔微光愈合", "healAmount": 42, "armorGain": 1, "hpBelowRatio": 0.99, "maxUses": 2, "maxArmorStacks": 2, "fallbackIntentId": "stag_gore" }
     ],
     "loot": {
       "slotA": [
@@ -164,6 +168,7 @@
     "nicheLabel": "底层/食矿",
     "regionId": "region_red_iron_gorge",
     "habitatNodeIds": ["gorge_entrance", "gorge_vent"],
+    "recommendedLevel": 3,
     "description": "以啃食赤铁脉和矿谷粗盐为生的掘地兽，受惊时会钻入矿渣规避直击。",
     "stats": {
       "hp": 75,
@@ -179,7 +184,8 @@
     "copperReward": { "min": 14, "max": 22 },
     "intentPattern": [
       { "id": "mole_claw", "type": "ATTACK", "label": "矿爪掘击", "damageMultiplier": 1.0 },
-      { "id": "mole_burrow", "type": "BURROW", "label": "钻入矿渣（规避下一次普攻）" }
+      { "id": "mole_burrow", "type": "BURROW", "label": "钻入矿渣（规避下一次普攻）", "cooldownTurns": 2, "fallbackIntentId": "mole_claw" },
+      { "id": "mole_surge", "type": "ATTACK", "label": "碎石扑击", "damageMultiplier": 1.1 }
     ],
     "loot": {
       "slotA": [
@@ -209,6 +215,7 @@
     "nicheLabel": "中层/掠食者",
     "regionId": "region_red_iron_gorge",
     "habitatNodeIds": ["gorge_entrance", "gorge_vent"],
+    "recommendedLevel": 4,
     "description": "潜伏于硫磺蒸汽裂隙的厚鳞岩蜥，咽喉酸囊能喷出腐蚀盔甲的强酸。",
     "stats": {
       "hp": 120,
@@ -255,6 +262,7 @@
     "nicheLabel": "区域领主",
     "regionId": "region_red_iron_gorge",
     "habitatNodeIds": ["gorge_shaft"],
+    "recommendedLevel": 5,
     "description": "常年吞食赤铁与星素结晶的巨兽，体表凝结四层厚重赤铁岩甲，是 MVP 阶段的终局讨伐目标。",
     "stats": {
       "hp": 340,
@@ -272,7 +280,7 @@
       { "id": "bear_swipe", "type": "ATTACK", "label": "铁掌横拍", "damageMultiplier": 1.0 },
       { "id": "bear_charge_slam", "type": "CHARGE", "label": "高举岩臂（下回合地裂重拍）", "interruptible": true },
       { "id": "bear_seismic_slam", "type": "HEAVY_ATTACK", "label": "地裂重拍", "damageMultiplier": 1.65 },
-      { "id": "bear_rock_shell", "type": "BUFF_ARMOR", "label": "赤铁凝甲", "armorGain": 2 }
+      { "id": "bear_rock_shell", "type": "BUFF_ARMOR", "label": "赤铁凝甲", "armorGain": 2, "maxArmorStacks": 4, "cooldownTurns": 2, "fallbackIntentId": "bear_swipe" }
     ],
     "loot": {
       "slotA": [
@@ -310,6 +318,7 @@
     "nicheLabel": "底层/星素食客",
     "regionId": "region_froststar_rift",
     "habitatNodeIds": ["frost_ridge", "frost_glacier"],
+    "recommendedLevel": 6,
     "description": "振翼撒落冰晶磷粉的高原夜蛾，身姿轻捷却以游离星素为食，是霜刃苍狼的主要猎物。",
     "stats": {
       "hp": 108,
@@ -324,8 +333,9 @@
     "expReward": 42,
     "copperReward": { "min": 24, "max": 36 },
     "intentPattern": [
-      { "id": "moth_powder", "type": "DEBUFF_ATTACK", "label": "寒霜磷粉", "damageMultiplier": 0.9, "debuff": "CORRODED" },
-      { "id": "moth_gust", "type": "ATTACK", "label": "冰翼掠击", "damageMultiplier": 1.05 }
+      { "id": "moth_powder", "type": "DEBUFF_ATTACK", "label": "寒霜磷粉", "damageMultiplier": 0.9, "debuff": "CORRODED", "cooldownTurns": 2, "fallbackIntentId": "moth_gust" },
+      { "id": "moth_gust", "type": "ATTACK", "label": "冰翼掠击", "damageMultiplier": 1.05 },
+      { "id": "moth_slice", "type": "ATTACK", "label": "霜尘切风", "damageMultiplier": 1.0 }
     ],
     "loot": {
       "slotA": [
@@ -347,6 +357,7 @@
     "nicheLabel": "中层/掠食者",
     "regionId": "region_froststar_rift",
     "habitatNodeIds": ["frost_ridge", "frost_glacier"],
+    "recommendedLevel": 7,
     "description": "肩披冰棱鬃毛的裂谷孤狼，当底层霜鳞夜蛾被过度猎杀时便会饥饿狂暴、封锁北方冰路。",
     "stats": {
       "hp": 175,
@@ -386,6 +397,7 @@
     "nicheLabel": "中上层/精英",
     "regionId": "region_froststar_rift",
     "habitatNodeIds": ["frost_glacier", "frost_sanctum"],
+    "recommendedLevel": 8,
     "description": "星辉王朝遗留在冰廊深处的古代晶核魔像，外壳覆满三层坚硬冰晶甲。",
     "stats": {
       "hp": 265,
@@ -401,7 +413,7 @@
     "copperReward": { "min": 85, "max": 120 },
     "intentPattern": [
       { "id": "golem_bash", "type": "ATTACK", "label": "冰柱重砸", "damageMultiplier": 1.05 },
-      { "id": "golem_fortify", "type": "BUFF_ARMOR", "label": "极寒星晶凝甲", "armorGain": 2 },
+      { "id": "golem_fortify", "type": "BUFF_ARMOR", "label": "极寒星晶凝甲", "armorGain": 2, "maxArmorStacks": 3, "cooldownTurns": 2, "fallbackIntentId": "golem_bash" },
       { "id": "golem_pulse", "type": "HEAVY_ATTACK", "label": "晶核射线", "damageMultiplier": 1.45 }
     ],
     "loot": {
@@ -433,6 +445,7 @@
     "nicheLabel": "区域领主/终极古械",
     "regionId": "region_froststar_rift",
     "habitatNodeIds": ["frost_sanctum"],
+    "recommendedLevel": 9,
     "description": "守护霜星古殿地下阀门三百年的星铁魔导巨像，双肩镶嵌古代星盘，拥有五层绝寒装甲与毁灭性星素光束。",
     "stats": {
       "hp": 430,
@@ -450,7 +463,7 @@
       { "id": "warden_cleave", "type": "ATTACK", "label": "星铁巨戟横扫", "damageMultiplier": 1.05 },
       { "id": "warden_charge", "type": "CHARGE", "label": "星盘过载蓄能（下回合霜星湮灭炮）", "interruptible": true },
       { "id": "warden_beam", "type": "HEAVY_ATTACK", "label": "霜星湮灭炮", "damageMultiplier": 1.75 },
-      { "id": "warden_barrier", "type": "BUFF_ARMOR", "label": "古殿星壁再生", "armorGain": 2 }
+      { "id": "warden_barrier", "type": "BUFF_ARMOR", "label": "古殿星壁再生", "armorGain": 2, "maxArmorStacks": 5, "cooldownTurns": 2, "fallbackIntentId": "warden_cleave" }
     ],
     "loot": {
       "slotA": [

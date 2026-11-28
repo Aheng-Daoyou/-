@@ -1,6 +1,8 @@
 import type { RngState } from '../rng.ts';
 import type {
   ClassPassive,
+  CombatRolledModifiers,
+  EquipmentInstance,
   FactEvent,
   MonsterIntentType,
   SkillDomainEffect,
@@ -68,6 +70,7 @@ export interface PlayerCombatState {
   readonly copper: number;
   readonly equippedIds: readonly string[];
   readonly affixIds: readonly string[];
+  readonly rolledModifiers?: CombatRolledModifiers;
   readonly passives: readonly ClassPassive[];
   readonly consumables: Readonly<Record<string, number>>;
   readonly reagents: Readonly<Record<string, number>>;
@@ -99,6 +102,10 @@ export interface EnemyCombatState {
   readonly chargedInterruptible: boolean;
   readonly dot: ActiveDot | null;
   readonly intentIndex: number;
+  readonly intentUseCounts?: Readonly<Record<string, number>>;
+  readonly intentCooldowns?: Readonly<Record<string, number>>;
+  readonly fled?: boolean;
+  readonly wasBreakKilled?: boolean;
 }
 
 export interface EnemyIntentPreview {
@@ -143,6 +150,7 @@ export interface CombatState {
   readonly triggeredBreakKill: boolean;
   readonly totalBreaksTriggered: number;
   readonly defeatRescue: DefeatRescueOutcome | null;
+  readonly isNightAmbush?: boolean;
   readonly log: readonly FactEvent[];
 }
 
@@ -169,6 +177,7 @@ export interface CreateCombatConfig {
   readonly extraMonsterIds?: readonly string[];
   readonly companionId?: string | null;
   readonly equippedIds?: readonly string[];
+  readonly equippedInstances?: readonly EquipmentInstance[];
   readonly initialCopper?: number;
   readonly initialHp?: number;
   readonly initialEther?: number;
@@ -176,6 +185,8 @@ export interface CreateCombatConfig {
   readonly consumables?: Readonly<Record<string, number>>;
   readonly reagents?: Readonly<Record<string, number>>;
   readonly rescueCostDiscountRatio?: number;
+  readonly isNightAmbush?: boolean;
+  readonly isFatigued?: boolean;
 }
 
 export interface CombatStepResult {

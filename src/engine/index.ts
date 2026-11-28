@@ -11,5 +11,6 @@ export * from './economy/index.ts';
 export * from './quest/index.ts';
 export * from './crafting/index.ts';
 export * from './codex/index.ts';
+export * from './equipment/index.ts';
 export * from './worldTick.ts';
 export * from './world/index.ts';

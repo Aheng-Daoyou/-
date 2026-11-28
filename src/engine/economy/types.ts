@@ -1,3 +1,5 @@
+import type { EquipmentInstance, ShopEquipmentOffer } from '../types.ts';
+
 export type PriceTrend = 'UP' | 'DOWN' | 'FLAT';
 
 /**
@@ -27,6 +29,8 @@ export interface MarketState {
   readonly materials: Readonly<Record<string, MaterialMarketState>>;
   readonly materialStock: Readonly<Record<string, number>>;
   readonly consumableStock: Readonly<Record<string, number>>;
+  readonly dailyEquipmentOffers?: readonly ShopEquipmentOffer[];
+  readonly mysteryBoxRemaining?: number;
 }
 
 export interface MaterialMarketQuote {
@@ -74,4 +78,5 @@ export interface TradeResultMeta {
   readonly qty: number;
   readonly unitPrice: number;
   readonly totalCopper: number;
+  readonly instance?: EquipmentInstance;
 }

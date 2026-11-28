@@ -38,6 +38,17 @@ export function estimateEnemyIntentDamage(
     attackPower *= LOW_DEF_BONUS_MULTIPLIER;
   }
 
+  // 同步计入「腐毒蔓延」等腐蚀降攻被动，使意图预告与实际结算一致
+  if (enemy.dot && enemy.dot.remainingTurns > 0) {
+    const dotAtkRed = player.passives.reduce(
+      (sum, p) => sum + (p.dotEnemyAtkReductionRatio ?? 0),
+      0,
+    );
+    if (dotAtkRed > 0) {
+      attackPower *= Math.max(0.2, 1 - dotAtkRed);
+    }
+  }
+
   const raw = Math.max(1, Math.round(attackPower - effectiveDef * 0.5));
   return raw;
 }
@@ -49,14 +60,73 @@ export function isFleeWarningActive(enemy: EnemyCombatState, monster: MonsterDat
   return enemy.hp > 0 && enemy.hp / enemy.maxHp <= monster.fleeThresholdHpRatio;
 }
 
+function findFallbackIntent(monster: MonsterData, fallbackIntentId?: string): MonsterIntent {
+  if (fallbackIntentId) {
+    const found = monster.intentPattern.find((i) => i.id === fallbackIntentId);
+    if (found) return found;
+  }
+  const firstAttack = monster.intentPattern.find((i) => i.type === 'ATTACK');
+  return firstAttack ?? monster.intentPattern[0];
+}
+
+function isIntentBlockedByGuards(
+  intent: MonsterIntent,
+  enemy: EnemyCombatState,
+  monster: MonsterData,
+): boolean {
+  const useCount = enemy.intentUseCounts?.[intent.id] ?? 0;
+  if (intent.maxUses !== undefined && useCount >= intent.maxUses) {
+    return true;
+  }
+  const cd = enemy.intentCooldowns?.[intent.id] ?? 0;
+  if (intent.cooldownTurns !== undefined && cd > 0) {
+    return true;
+  }
+  if (intent.hpBelowRatio !== undefined) {
+    const hpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+    if (hpRatio > intent.hpBelowRatio) {
+      return true;
+    }
+  }
+  if (intent.type === 'BUFF_ARMOR') {
+    // 破防期内禁止立即再生护甲
+    if (enemy.brokenTurns > 0) {
+      return true;
+    }
+    const cap = intent.maxArmorStacks ?? Math.max(2, monster.initialArmorStacks);
+    if (enemy.armorStacks >= cap) {
+      return true;
+    }
+  }
+  return false;
+}
+
 export function getCurrentEnemyIntent(
   enemy: EnemyCombatState,
   monster: MonsterData,
 ): MonsterIntent {
-  const index =
-    ((enemy.intentIndex % monster.intentPattern.length) + monster.intentPattern.length) %
-    monster.intentPattern.length;
-  return monster.intentPattern[index];
+  const len = monster.intentPattern.length;
+  const index = ((enemy.intentIndex % len) + len) % len;
+  const rawIntent = monster.intentPattern[index];
+
+  if (isIntentBlockedByGuards(rawIntent, enemy, monster)) {
+    return findFallbackIntent(monster, rawIntent.fallbackIntentId);
+  }
+
+  // 若当前为蓄力意图，且紧随其后的释放招式已被次数/冷却/血量条件阻断，则同步回退普攻
+  if (rawIntent.type === 'CHARGE') {
+    const nextIdx = (index + 1) % len;
+    const nextIntent = monster.intentPattern[nextIdx];
+    if (
+      nextIntent &&
+      (nextIntent.type === 'HEAL' || nextIntent.type === 'HEAVY_ATTACK' || nextIntent.type === 'DEBUFF_ATTACK') &&
+      isIntentBlockedByGuards(nextIntent, enemy, monster)
+    ) {
+      return findFallbackIntent(monster, rawIntent.fallbackIntentId);
+    }
+  }
+
+  return rawIntent;
 }
 
 export function buildEnemyIntentPreview(
@@ -107,7 +177,7 @@ export function buildEnemyIntentPreview(
     case 'CHARGE': {
       parts.push('蓄力准备强力招式');
       if (interruptible) {
-        parts.push('可用 [破甲] 击破护甲打断');
+        parts.push('可用 [破甲] 技能打断');
       }
       break;
     }

@@ -24,7 +24,7 @@ export default function ProducerDebugDrawer() {
   const setAiSimulateFault = useGameStore((s) => s.setAiSimulateFault);
   const resetAiBreaker = useGameStore((s) => s.resetAiBreaker);
 
-  if (!showDebugDrawer || !gameState) {
+  if (!import.meta.env.DEV || !showDebugDrawer || !gameState) {
     return null;
   }
 
@@ -217,9 +217,9 @@ export default function ProducerDebugDrawer() {
           </div>
         </section>
 
-        {/* 3. 两片野外区域 4 层生态实时监控 */}
+        {/* 3. 三片野外区域 4 层生态实时监控 */}
         <section className="debug-section">
-          <div className="debug-section-title">🌿 两片野外区域四层生态位与互斥事件槽</div>
+          <div className="debug-section-title">🌿 三片野外区域四层生态位与互斥事件槽</div>
           <div className="card-stack">
             {summaries.map((region) => {
               const roadPillCls =

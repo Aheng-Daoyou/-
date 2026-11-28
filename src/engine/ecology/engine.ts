@@ -641,16 +641,20 @@ export function evolveAllRegionsEcology(
 
     const { prey, predator, apex, lord } = prev.density;
     const preyGrowth = 6 + (nextBountiful > 0 ? 2 : 0);
-    const predatorConsumption = Math.round(predator * 0.11);
+    const predatorConsumption = Math.round(predator * 0.1);
     const nextPrey = clampDensity(prey + preyGrowth - predatorConsumption + noise);
 
     let predatorDelta = 0;
     if (prey >= ECOLOGY_PREDATOR_GROWTH_PREY_THRESHOLD) {
-      predatorDelta = 3;
-      if (apex >= 55) {
-        predatorDelta -= 2;
+      // 自然承载力阻尼：无人干预时掠食者在 66~75 区间柔性震荡，减少无端长期封路，但仍保留生态波动与玩家干预触发空间
+      if (predator >= 75) {
+        predatorDelta = -1;
+      } else if (predator >= 66) {
+        predatorDelta = 1;
+      } else {
+        predatorDelta = 3;
       }
-      if (predator >= 88) {
+      if (apex >= 55) {
         predatorDelta -= 2;
       }
     } else if (prey < ECOLOGY_PREY_SPILLOVER_THRESHOLD) {
@@ -658,7 +662,7 @@ export function evolveAllRegionsEcology(
       predatorDelta = predator >= 55 ? -4 : -2;
     } else {
       // 25..39 过渡区间：轻度自然波动
-      predatorDelta = predator > 65 ? -2 : 0;
+      predatorDelta = predator > 62 ? -2 : 0;
     }
     const nextPredator = clampDensity(predator + predatorDelta);
 
@@ -1007,7 +1011,17 @@ export function generateDailyEcologyBriefings(
     }
   }
 
-  // 第 3 条：灰棘堡行市与紧急委托风向简报
+  // 第 3 条：优先保留告警/丰饶度最高的 2 条野外区域简报，再附带 1 条灰棘堡行市简报（总计保持 2–3 条）
+  const SEVERITY_PRIORITY: Readonly<Record<EcologyBriefingItem['severity'], number>> = {
+    DANGER: 4,
+    WARN: 3,
+    BOUNTY: 2,
+    INFO: 1,
+  };
+  const topRegionBriefings = [...items]
+    .sort((a, b) => SEVERITY_PRIORITY[b.severity] - SEVERITY_PRIORITY[a.severity])
+    .slice(0, 2);
+
   const marketEntries = Object.values(state.market.materials);
   const topMover = [...marketEntries].sort(
     (a, b) => Math.abs(b.changeFromBasePct) - Math.abs(a.changeFromBasePct),
@@ -1015,6 +1029,7 @@ export function generateDailyEcologyBriefings(
   const anyBlocked = Object.values(state.world.edgeStatuses).some((s) => s === 'BLOCKED');
   const anyHazard = Object.values(state.world.edgeStatuses).some((s) => s === 'HAZARD');
 
+  let marketBriefing: EcologyBriefingItem;
   if (topMover && Math.abs(topMover.changeFromBasePct) >= 8) {
     const sign = topMover.changeFromBasePct > 0 ? '+' : '';
     const region = getRegionById(
@@ -1026,7 +1041,7 @@ export function generateDailyEcologyBriefings(
           )?.regionId ?? 'region_greythorn')
         : 'region_greythorn',
     );
-    items.push({
+    marketBriefing = {
       id: `brief_d${day}_market`,
       day,
       regionId: region.id,
@@ -1036,20 +1051,20 @@ export function generateDailyEcologyBriefings(
       text: anyBlocked
         ? `受封路断供影响，商行多类特产出现稀缺溢价（今日波动之最较基准 ${sign}${topMover.changeFromBasePct}%），星环公会已发布紧急疏通悬赏。`
         : `今日灰棘商行行市随生态波动更新，最大变动材料较基准 ${sign}${topMover.changeFromBasePct}%，详情请阅《行市看板》。`,
-    });
+    };
   } else {
-    items.push({
+    marketBriefing = {
       id: `brief_d${day}_market`,
       day,
       regionId: 'region_greythorn',
       regionName: '金色天平商行',
       severity: 'INFO',
       tag: '行市平稳',
-      text: `灰棘堡商行今日 14 类材料报价总体平稳，每日限量铁锭与草药补给已于清晨补齐。`,
-    });
+      text: `灰棘堡商行今日 ${marketEntries.length} 类材料报价总体平稳，每日限量铁锭与草药补给已于清晨补齐。`,
+    };
   }
 
-  return items.slice(0, 3);
+  return [...topRegionBriefings, marketBriefing];
 }
 
 /**

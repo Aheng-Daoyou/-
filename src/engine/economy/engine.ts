@@ -2,20 +2,42 @@ import {
   CONSUMABLES_DATA,
   getConsumableById,
   getEquipmentById,
+  getFactionById,
   getMaterialById,
   getRegionById,
   hasEquipment,
   MARKET_RULES_DATA,
   MATERIALS_DATA,
   MONSTERS_DATA,
+  RARITY_RULES_DATA,
+  RECIPES_DATA,
 } from '../data.ts';
 import {
   getRegionPrimaryTradeEdgeId,
   type RegionEcologyState,
 } from '../ecology/index.ts';
+import {
+  addEquipmentInstancesToPlayer,
+  allocateNextEquipmentSeq,
+  ensureInventoryEquipmentMaterialized,
+  formatInstanceDisplayName,
+  generateDailyShopEquipmentOffers,
+  makeEquipmentInstanceId,
+  resolveBagEquipmentInstanceId,
+  rollMysteryBoxEquipment,
+  syncPlayerEquipmentMirrors,
+} from '../equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
+import { meetsFactionRank } from '../progression/factions.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
-import type { EdgeStatus, EngineActionOutcome, FactEvent, GameState } from '../types.ts';
+import { createRngState, type RngState } from '../rng.ts';
+import type {
+  EdgeStatus,
+  EngineActionOutcome,
+  EquipmentInstance,
+  FactEvent,
+  GameState,
+} from '../types.ts';
 import type {
   ConsumableMarketQuote,
   MarketPriceContext,
@@ -58,10 +80,47 @@ function getDailyLimitForConsumable(consumableId: string): number | null {
   return found ? found.dailyLimit : null;
 }
 
+export interface MarketRefreshOptions {
+  readonly maxTier?: 1 | 2 | 3;
+  readonly playerClassId?: string;
+  readonly rng?: RngState;
+}
+
 /**
- * 创建开局默认第 1 日行市状态：所有材料处于 1.00x 基准价，商行每日限量补满。
+ * 根据玩家等级与已探访区域共同判定商行可刷出的装备阶位，防止 Lv.1 零战斗跑图提前解锁 T3 终局池。
  */
-export function createInitialMarketState(day = 1): MarketState {
+export function resolveUnlockedEquipmentTier(state: Pick<GameState, 'player' | 'visitedNodeIds'>): 1 | 2 | 3 {
+  const visited = state.visitedNodeIds ?? [];
+  const level = state.player.level;
+  if (
+    level >= 7 ||
+    (level >= 6 && visited.some((id) => id.startsWith('frost_')))
+  ) {
+    return 3;
+  }
+  if (
+    level >= 4 ||
+    (level >= 3 && visited.some((id) => id.startsWith('gorge_')))
+  ) {
+    return 2;
+  }
+  return 1;
+}
+
+/**
+ * 读取指定阶位「尘封铁箱」盲盒价格（严格大于该阶位装备池最高回收价，杜绝倒卖套利）。
+ */
+export function getMysteryBoxPriceForTier(tier: 1 | 2 | 3): number {
+  return RARITY_RULES_DATA.shopMysteryBoxPriceByTier[String(tier) as '1' | '2' | '3'] ?? 460;
+}
+
+/**
+ * 创建开局默认第 1 日行市状态：所有材料处于 1.00x 基准价，商行每日限量补满，并生成当日精选装备货架。
+ */
+export function createInitialMarketState(
+  day = 1,
+  options?: MarketRefreshOptions,
+): MarketState {
   const materials: Record<string, MaterialMarketState> = {};
   for (const mat of MATERIALS_DATA) {
     materials[mat.id] = {
@@ -89,11 +148,21 @@ export function createInitialMarketState(day = 1): MarketState {
     consumableStock[entry.consumableId] = entry.dailyLimit;
   }
 
+  const shopRng = options?.rng ?? createRngState(`kalain-shop-d${day}-${options?.playerClassId ?? 'any'}`);
+  const [dailyEquipmentOffers] = generateDailyShopEquipmentOffers(
+    day,
+    options?.maxTier ?? 1,
+    options?.playerClassId,
+    shopRng,
+  );
+
   return {
     lastUpdatedDay: day,
     materials,
     materialStock,
     consumableStock,
+    dailyEquipmentOffers,
+    mysteryBoxRemaining: RARITY_RULES_DATA.shopMysteryBoxDailyLimit,
   };
 }
 
@@ -144,7 +213,8 @@ export function refreshDailyMarket(
   ecology: Readonly<Record<string, RegionEcologyState>>,
   edgeStatuses: Readonly<Record<string, EdgeStatus>>,
   day: number,
-): { readonly market: MarketState; readonly events: readonly FactEvent[] } {
+  options?: MarketRefreshOptions,
+): { readonly market: MarketState; readonly events: readonly FactEvent[]; readonly rng?: RngState } {
   const {
     priceMultiplierMin,
     priceMultiplierMax,
@@ -283,15 +353,156 @@ export function refreshDailyMarket(
     },
   });
 
+  const shopRng =
+    options?.rng ?? createRngState(`kalain-shop-d${day}-${options?.playerClassId ?? 'any'}`);
+  const [dailyEquipmentOffers, nextRng] = generateDailyShopEquipmentOffers(
+    day,
+    options?.maxTier ?? 1,
+    options?.playerClassId,
+    shopRng,
+  );
+
   return {
     market: {
       lastUpdatedDay: day,
       materials: nextMaterials,
       materialStock: nextMaterialStock,
       consumableStock: nextConsumableStock,
+      dailyEquipmentOffers,
+      mysteryBoxRemaining: RARITY_RULES_DATA.shopMysteryBoxDailyLimit,
     },
     events,
+    rng: options?.rng ? nextRng : undefined,
   };
+}
+
+export interface GoldenScalesTradePerks {
+  readonly active: boolean;
+  readonly buyDiscountRatio: number;
+  readonly sellBonusRatio: number;
+}
+
+/**
+ * 读取金色天平商联「天平特使」（白银声望）实时买卖费率加成。
+ */
+export function getGoldenScalesTradePerks(
+  state: Pick<GameState, 'reputation'>,
+): GoldenScalesTradePerks {
+  const active = meetsFactionRank(
+    'faction_golden_scales',
+    state.reputation['faction_golden_scales'] ?? 0,
+    'SILVER',
+  );
+  if (!active) {
+    return { active: false, buyDiscountRatio: 0, sellBonusRatio: 0 };
+  }
+  const perks = getFactionById('faction_golden_scales').perks;
+  return {
+    active: true,
+    buyDiscountRatio: Math.max(0, Math.min(0.3, perks['buyDiscountRatio'] ?? 0.1)),
+    sellBonusRatio: Math.max(0, Math.min(0.3, perks['sellBonusRatio'] ?? 0.1)),
+  };
+}
+
+function getCraftOutputAntiArbitrageSellCap(
+  outputKind: 'MATERIAL' | 'CONSUMABLE',
+  outputId: string,
+  buyDiscountRatio: number,
+): number | null {
+  let minCap: number | null = null;
+  for (const recipe of RECIPES_DATA) {
+    if (recipe.output.kind === 'EQUIPMENT') continue;
+    const matches =
+      (outputKind === 'MATERIAL' &&
+        recipe.output.kind === 'MATERIAL' &&
+        recipe.output.materialId === outputId) ||
+      (outputKind === 'CONSUMABLE' &&
+        recipe.output.kind === 'CONSUMABLE' &&
+        recipe.output.consumableId === outputId);
+    if (!matches) continue;
+
+    let minIngredientCost = 0;
+    for (const ing of recipe.ingredients) {
+      const mat = getMaterialById(ing.materialId);
+      const minUnit = Math.max(
+        1,
+        Math.round(
+          Math.ceil(mat.basePrice * MARKET_RULES_DATA.priceMultiplierMin) * (1 - buyDiscountRatio),
+        ),
+      );
+      minIngredientCost += minUnit * ing.qty;
+    }
+    const perOutputFloor = (minIngredientCost + recipe.craftFee) / Math.max(1, recipe.output.qty);
+    const safeUnitSellCap = Math.max(1, Math.floor(perOutputFloor - 1e-6) - 1);
+    if (safeUnitSellCap * recipe.output.qty >= minIngredientCost + recipe.craftFee) {
+      continue;
+    }
+    minCap = minCap === null ? safeUnitSellCap : Math.min(minCap, safeUnitSellCap);
+  }
+  return minCap;
+}
+
+function applyGoldenScalesBuyDiscount(baseBuyPrice: number, state: Pick<GameState, 'reputation'>): number {
+  const perks = getGoldenScalesTradePerks(state);
+  if (!perks.active || perks.buyDiscountRatio <= 0) {
+    return baseBuyPrice;
+  }
+  return Math.max(1, Math.round(baseBuyPrice * (1 - perks.buyDiscountRatio)));
+}
+
+function applyGoldenScalesSellBonus(
+  baseSellPrice: number,
+  outputKind: 'MATERIAL' | 'CONSUMABLE',
+  outputId: string,
+  state: Pick<GameState, 'reputation'>,
+): number {
+  const perks = getGoldenScalesTradePerks(state);
+  if (!perks.active || perks.sellBonusRatio <= 0) {
+    return baseSellPrice;
+  }
+  const boosted = Math.max(1, Math.floor(baseSellPrice * (1 + perks.sellBonusRatio)));
+  const cap = getCraftOutputAntiArbitrageSellCap(outputKind, outputId, perks.buyDiscountRatio);
+  if (cap !== null) {
+    return Math.max(baseSellPrice, Math.min(boosted, cap));
+  }
+  return boosted;
+}
+
+export function getPlayerMaterialTradePrices(
+  state: GameState,
+  materialId: string,
+  priceContext?: MarketPriceContext,
+): { readonly buyPrice: number; readonly sellPrice: number; readonly baseBuyPrice: number; readonly baseSellPrice: number } {
+  const baseBuyPrice = getEffectiveMaterialBuyPriceFromState(state, materialId, priceContext);
+  const baseSellPrice = getEffectiveMaterialSellPriceFromState(state, materialId, priceContext);
+  return {
+    baseBuyPrice,
+    baseSellPrice,
+    buyPrice: applyGoldenScalesBuyDiscount(baseBuyPrice, state),
+    sellPrice: applyGoldenScalesSellBonus(baseSellPrice, 'MATERIAL', materialId, state),
+  };
+}
+
+export function getPlayerConsumableTradePrices(
+  state: Pick<GameState, 'reputation'>,
+  consumableId: string,
+  priceContext?: MarketPriceContext,
+): { readonly buyPrice: number; readonly sellPrice: number; readonly baseBuyPrice: number; readonly baseSellPrice: number } {
+  const baseBuyPrice = getConsumableBuyPrice(consumableId, priceContext);
+  const baseSellPrice = getConsumableSellPrice(consumableId, priceContext);
+  return {
+    baseBuyPrice,
+    baseSellPrice,
+    buyPrice: applyGoldenScalesBuyDiscount(baseBuyPrice, state),
+    sellPrice: applyGoldenScalesSellBonus(baseSellPrice, 'CONSUMABLE', consumableId, state),
+  };
+}
+
+export function getPlayerFeaturedEquipmentPrice(
+  state: Pick<GameState, 'reputation'>,
+  baseOfferPrice: number,
+): number {
+  return applyGoldenScalesBuyDiscount(baseOfferPrice, state);
 }
 
 function getEffectiveMaterialBuyPriceFromState(
@@ -538,7 +749,7 @@ export function buyMaterialFromShop(
     };
   }
 
-  const unitPrice = getEffectiveMaterialBuyPriceFromState(state, materialId, priceContext);
+  const unitPrice = getPlayerMaterialTradePrices(state, materialId, priceContext).buyPrice;
   const totalCopper = unitPrice * safeQty;
   if (state.player.copper < totalCopper) {
     return {
@@ -656,7 +867,7 @@ export function buyConsumableFromShop(
     };
   }
 
-  const unitPrice = getConsumableBuyPrice(consumableId, priceContext);
+  const unitPrice = getPlayerConsumableTradePrices(state, consumableId, priceContext).buyPrice;
   const totalCopper = unitPrice * safeQty;
   if (state.player.copper < totalCopper) {
     return {
@@ -774,7 +985,7 @@ export function sellMaterialToShop(
     };
   }
 
-  const unitPrice = getEffectiveMaterialSellPriceFromState(state, materialId, priceContext);
+  const unitPrice = getPlayerMaterialTradePrices(state, materialId, priceContext).sellPrice;
   const totalCopper = unitPrice * safeQty;
   const nextMaterials = adjustRecordCount(state.player.inventory.materials, materialId, -safeQty);
 
@@ -856,7 +1067,7 @@ export function sellConsumableToShop(
     };
   }
 
-  const unitPrice = getConsumableSellPrice(consumableId, priceContext);
+  const unitPrice = getPlayerConsumableTradePrices(state, consumableId, priceContext).sellPrice;
   const totalCopper = unitPrice * safeQty;
   const nextConsumables = adjustRecordCount(
     state.player.inventory.consumables,
@@ -910,11 +1121,12 @@ export function sellConsumableToShop(
 }
 
 /**
- * 向商行出售背包中未穿戴的装备。
+ * 向商行出售背包中未穿戴且未锁定的装备（支持传入精确 instanceId 或旧版模板 templateId）。
+ * 回收价严格锚定底材 sellPrice（basePrice * 0.50），绝不因品阶或词条抬高回收铜币，严防套利。
  */
 export function sellEquipmentToShop(
   state: GameState,
-  equipmentId: string,
+  idOrInstanceId: string,
   qty = 1,
 ): EngineActionOutcome<TradeResultMeta> {
   if (state.activeCombat) {
@@ -924,12 +1136,74 @@ export function sellEquipmentToShop(
   if (!Number.isFinite(safeQty) || safeQty <= 0) {
     return { ok: false, reason: '出售数量必须为正整数。', state, events: [] };
   }
-  if (!hasEquipment(equipmentId)) {
-    return { ok: false, reason: `未知装备：${equipmentId}`, state, events: [] };
+
+  const normalizedPlayer = ensureInventoryEquipmentMaterialized(state.player);
+  const instances = normalizedPlayer.equipmentInstances ?? {};
+  const bagIds = normalizedPlayer.bagEquipmentInstanceIds ?? [];
+
+  // 情况 1：精确按 instanceId 出售单件
+  if (bagIds.includes(idOrInstanceId) && instances[idOrInstanceId]) {
+    if (safeQty > 1) {
+      return { ok: false, reason: '独立装备实例每次只能出售 1 件。', state, events: [] };
+    }
+    const inst = instances[idOrInstanceId]!;
+    if (inst.locked) {
+      return {
+        ok: false,
+        reason: `「${formatInstanceDisplayName(inst)}」处于锁定状态，请先解锁再出售。`,
+        state,
+        events: [],
+      };
+    }
+    const eq = getEquipmentById(inst.templateId);
+    const unitPrice = getEquipmentSellPrice(eq.itemId);
+    const nextMap = { ...instances };
+    delete nextMap[inst.instanceId];
+    const nextBagIds = bagIds.filter((id) => id !== inst.instanceId);
+    const nextPlayer = syncPlayerEquipmentMirrors({
+      ...normalizedPlayer,
+      copper: normalizedPlayer.copper + unitPrice,
+      equipmentInstances: nextMap,
+      bagEquipmentInstanceIds: nextBagIds,
+    });
+    const displayName = formatInstanceDisplayName(inst);
+    const event: FactEvent = {
+      turn: 0,
+      type: 'MARKET_SELL',
+      actor: 'PLAYER',
+      message: `向商行出售装备「${displayName}」，收回 ${unitPrice} 铜币。`,
+      payload: {
+        itemKind: 'EQUIPMENT',
+        itemId: eq.itemId,
+        instanceId: inst.instanceId,
+        qty: 1,
+        unitPrice,
+        totalCopper: unitPrice,
+      },
+    };
+    return {
+      ok: true,
+      state: appendFactLogs({ ...state, player: nextPlayer }, [event]),
+      events: [event],
+      meta: {
+        direction: 'SELL',
+        itemKind: 'EQUIPMENT',
+        itemId: eq.itemId,
+        itemName: displayName,
+        qty: 1,
+        unitPrice,
+        totalCopper: unitPrice,
+        instance: inst,
+      },
+    };
   }
 
-  const eq = getEquipmentById(equipmentId);
-  const owned = state.player.inventory.equipment[equipmentId] ?? 0;
+  // 情况 2：按模板 templateId 出售（兼容旧调用与批量测试）
+  if (!hasEquipment(idOrInstanceId)) {
+    return { ok: false, reason: `未知装备：${idOrInstanceId}`, state, events: [] };
+  }
+  const eq = getEquipmentById(idOrInstanceId);
+  const owned = state.player.inventory.equipment[idOrInstanceId] ?? 0;
   if (owned < safeQty) {
     return {
       ok: false,
@@ -939,9 +1213,34 @@ export function sellEquipmentToShop(
     };
   }
 
-  const unitPrice = getEquipmentSellPrice(equipmentId);
+  let workingPlayer = normalizedPlayer;
+  const removedIds: string[] = [];
+  for (let i = 0; i < safeQty; i += 1) {
+    const instId = resolveBagEquipmentInstanceId(workingPlayer, idOrInstanceId, 'WORST_UNLOCKED');
+    if (!instId) {
+      return {
+        ok: false,
+        reason: `背包中未锁定的「${eq.name}」数量不足（其余已被保护锁定）。`,
+        state,
+        events: [],
+      };
+    }
+    removedIds.push(instId);
+    const nextMap = { ...workingPlayer.equipmentInstances };
+    delete nextMap[instId];
+    workingPlayer = syncPlayerEquipmentMirrors({
+      ...workingPlayer,
+      equipmentInstances: nextMap,
+      bagEquipmentInstanceIds: workingPlayer.bagEquipmentInstanceIds.filter((id) => id !== instId),
+    });
+  }
+
+  const unitPrice = getEquipmentSellPrice(idOrInstanceId);
   const totalCopper = unitPrice * safeQty;
-  const nextEquipment = adjustRecordCount(state.player.inventory.equipment, equipmentId, -safeQty);
+  const nextPlayer = {
+    ...workingPlayer,
+    copper: workingPlayer.copper + totalCopper,
+  };
 
   const event: FactEvent = {
     turn: 0,
@@ -950,40 +1249,202 @@ export function sellEquipmentToShop(
     message: `向商行出售装备「${eq.name}」×${safeQty}，收回 ${totalCopper} 铜币。`,
     payload: {
       itemKind: 'EQUIPMENT',
-      itemId: equipmentId,
+      itemId: idOrInstanceId,
+      instanceIds: removedIds,
       qty: safeQty,
       unitPrice,
       totalCopper,
     },
   };
 
-  const nextState = appendFactLogs(
-    {
-      ...state,
-      player: {
-        ...state.player,
-        copper: state.player.copper + totalCopper,
-        inventory: {
-          ...state.player.inventory,
-          equipment: nextEquipment,
-        },
-      },
-    },
-    [event],
-  );
-
   return {
     ok: true,
-    state: nextState,
+    state: appendFactLogs({ ...state, player: nextPlayer }, [event]),
     events: [event],
     meta: {
       direction: 'SELL',
       itemKind: 'EQUIPMENT',
-      itemId: equipmentId,
+      itemId: idOrInstanceId,
       itemName: eq.name,
       qty: safeQty,
       unitPrice,
       totalCopper,
+    },
+  };
+}
+
+/**
+ * 在金色天平商行购入今日精选装备货架上的指定成品实例。
+ */
+export function buyFeaturedEquipmentFromShop(
+  state: GameState,
+  offerId: string,
+): EngineActionOutcome<TradeResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法交易。', state, events: [] };
+  }
+  const offers = state.market.dailyEquipmentOffers ?? [];
+  const offer = offers.find((o) => o.offerId === offerId);
+  if (!offer) {
+    return { ok: false, reason: `未找到精选装备货品：${offerId}`, state, events: [] };
+  }
+  if (offer.sold) {
+    return { ok: false, reason: '该精选装备今日已售罄。', state, events: [] };
+  }
+  const effectivePrice = getPlayerFeaturedEquipmentPrice(state, offer.price);
+  if (state.player.copper < effectivePrice) {
+    return {
+      ok: false,
+      reason: `铜币不足（需 ${effectivePrice} 铜，当前 ${state.player.copper} 铜）。`,
+      state,
+      events: [],
+    };
+  }
+
+  const seq = allocateNextEquipmentSeq(state.player);
+  const mintedInstance: EquipmentInstance = {
+    ...offer.instance,
+    instanceId: makeEquipmentInstanceId(seq),
+    source: 'SHOP',
+  };
+  const nextPlayer = addEquipmentInstancesToPlayer(
+    {
+      ...state.player,
+      copper: state.player.copper - effectivePrice,
+    },
+    [mintedInstance],
+    seq + 1,
+  );
+  const nextOffers = offers.map((o) => (o.offerId === offerId ? { ...o, sold: true } : o));
+  const displayName = formatInstanceDisplayName(mintedInstance);
+
+  const event: FactEvent = {
+    turn: 0,
+    type: 'MARKET_BUY',
+    actor: 'PLAYER',
+    message: `在金色天平商行精选货架购入「${displayName}」，花费 ${effectivePrice} 铜币。`,
+    payload: {
+      itemKind: 'EQUIPMENT',
+      offerId,
+      itemId: mintedInstance.templateId,
+      instanceId: mintedInstance.instanceId,
+      rarity: mintedInstance.rarity,
+      qty: 1,
+      unitPrice: effectivePrice,
+      totalCopper: effectivePrice,
+    },
+  };
+
+  return {
+    ok: true,
+    state: appendFactLogs(
+      {
+        ...state,
+        player: nextPlayer,
+        market: {
+          ...state.market,
+          dailyEquipmentOffers: nextOffers,
+        },
+      },
+      [event],
+    ),
+    events: [event],
+    meta: {
+      direction: 'BUY',
+      itemKind: 'EQUIPMENT',
+      itemId: mintedInstance.templateId,
+      itemName: displayName,
+      qty: 1,
+      unitPrice: effectivePrice,
+      totalCopper: effectivePrice,
+      instance: mintedInstance,
+    },
+  };
+}
+
+/**
+ * 在金色天平商行开启每日限量的「尘封铁箱」随机装备盲盒（保底精良~传奇）。
+ */
+export function buyMysteryEquipmentBox(
+  state: GameState,
+): EngineActionOutcome<TradeResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法开启装备盲盒。', state, events: [] };
+  }
+  const remaining =
+    state.market.mysteryBoxRemaining ?? RARITY_RULES_DATA.shopMysteryBoxDailyLimit;
+  if (remaining <= 0) {
+    return { ok: false, reason: '今日「尘封铁箱」盲盒已售罄，请次日清晨再来。', state, events: [] };
+  }
+  const maxTier = resolveUnlockedEquipmentTier(state);
+  const price = getMysteryBoxPriceForTier(maxTier);
+  if (state.player.copper < price) {
+    return {
+      ok: false,
+      reason: `开启 T${maxTier}「尘封铁箱」需要 ${price} 铜币，当前仅持有 ${state.player.copper} 铜币。`,
+      state,
+      events: [],
+    };
+  }
+
+  const seq = allocateNextEquipmentSeq(state.player);
+  const [instance, nextRng] = rollMysteryBoxEquipment(
+    {
+      maxTier,
+      playerClassId: state.player.classId,
+      instanceId: makeEquipmentInstanceId(seq),
+    },
+    state.rng,
+  );
+
+  const nextPlayer = addEquipmentInstancesToPlayer(
+    {
+      ...state.player,
+      copper: state.player.copper - price,
+    },
+    [instance],
+    seq + 1,
+  );
+  const displayName = formatInstanceDisplayName(instance);
+
+  const event: FactEvent = {
+    turn: 0,
+    type: 'MYSTERY_BOX_OPENED',
+    actor: 'PLAYER',
+    message: `🎁 花费 ${price} 铜币撬开商行「尘封铁箱」，开出了「${displayName}」！`,
+    payload: {
+      price,
+      instanceId: instance.instanceId,
+      templateId: instance.templateId,
+      rarity: instance.rarity,
+      remainingAfter: remaining - 1,
+    },
+  };
+
+  return {
+    ok: true,
+    state: appendFactLogs(
+      {
+        ...state,
+        rng: nextRng,
+        player: nextPlayer,
+        market: {
+          ...state.market,
+          mysteryBoxRemaining: remaining - 1,
+        },
+      },
+      [event],
+    ),
+    events: [event],
+    meta: {
+      direction: 'BUY',
+      itemKind: 'EQUIPMENT',
+      itemId: instance.templateId,
+      itemName: displayName,
+      qty: 1,
+      unitPrice: price,
+      totalCopper: price,
+      instance,
     },
   };
 }

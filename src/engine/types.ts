@@ -34,6 +34,11 @@ export interface MonsterIntent {
   readonly healAmount?: number;
   readonly interruptible?: boolean;
   readonly debuff?: string;
+  readonly maxUses?: number;
+  readonly cooldownTurns?: number;
+  readonly hpBelowRatio?: number;
+  readonly maxArmorStacks?: number;
+  readonly fallbackIntentId?: string;
 }
 
 export interface MonsterLootSlotAEntry {
@@ -64,6 +69,7 @@ export interface MonsterData {
   readonly nicheLabel: string;
   readonly regionId: string;
   readonly habitatNodeIds: readonly string[];
+  readonly recommendedLevel?: number;
   readonly description: string;
   readonly stats: {
     readonly hp: number;
@@ -134,6 +140,15 @@ export interface SkillData {
   readonly constructDamageMultiplier?: number;
   readonly constructDeployShield?: number;
   readonly consumesShieldAsTrueDamage?: boolean;
+  readonly selfShieldDefRatio?: number;
+  readonly selfShieldMin?: number;
+  readonly onBreakEtherGain?: number;
+  readonly constructSynergyBonusRatio?: number;
+  readonly constructExtendTurns?: number;
+  readonly executeCritThresholdRatio?: number;
+  readonly directDotDamage?: number;
+  readonly directDotTurns?: number;
+  readonly domainDeployArmorBreak?: number;
   readonly description: string;
 }
 
@@ -153,6 +168,25 @@ export interface ClassPassive {
   readonly name: string;
   readonly trigger: string;
   readonly armorBreakBonus?: number;
+  readonly etherRegenBonus?: number;
+  readonly shieldedDamageBonusRatio?: number;
+  readonly shieldedDamageReductionRatio?: number;
+  readonly lifestealRatio?: number;
+  readonly executeThresholdRatio?: number;
+  readonly executeBonusDamageRatio?: number;
+  readonly flatCritBonus?: number;
+  readonly ignoreDefBonusRatio?: number;
+  readonly dotBonusDamage?: number;
+  readonly dotEnemyAtkReductionRatio?: number;
+  readonly domainDamageBonusRatio?: number;
+  readonly domainTurnShieldGain?: number;
+  readonly constructTurnShieldGain?: number;
+  readonly constructBonusTurns?: number;
+  readonly chantInterruptImmune?: boolean;
+  readonly critEtherRestore?: number;
+  readonly chantShieldBonus?: number;
+  readonly magicBurstBonusRatio?: number;
+  readonly magicBurstArmorBreakBonus?: number;
   readonly description: string;
 }
 
@@ -253,6 +287,126 @@ export interface ConsumableData {
 }
 
 export type EquipmentSlot = 'WEAPON' | 'ARMOR' | 'ACCESSORY';
+
+export type EquipmentRarity = 'COMMON' | 'UNCOMMON' | 'RARE' | 'LEGENDARY' | 'RELIC';
+
+export type EquipmentSource =
+  | 'STARTER'
+  | 'CRAFT'
+  | 'DROP'
+  | 'SHOP'
+  | 'MYSTERY_BOX'
+  | 'CHEST'
+  | 'FACTION'
+  | 'MIGRATED';
+
+export type AffixStatKey =
+  | 'atk'
+  | 'matk'
+  | 'def'
+  | 'maxHp'
+  | 'spd'
+  | 'maxEther'
+  | 'etherRegenPerTurn'
+  | 'critChanceBonus'
+  | 'critDamageBonus'
+  | 'armorBreakBonus'
+  | 'lifestealRatio'
+  | 'damageReductionRatio'
+  | 'shieldPowerRatio'
+  | 'brokenDamageBonus';
+
+export interface EquipmentAffixData {
+  readonly id: string;
+  readonly name: string;
+  readonly statKey: AffixStatKey;
+  readonly valueType: 'FLAT' | 'RATIO';
+  readonly allowedSlots: readonly EquipmentSlot[];
+  readonly weight: number;
+  readonly tiers: {
+    readonly '1': readonly [number, number];
+    readonly '2': readonly [number, number];
+    readonly '3': readonly [number, number];
+  };
+  readonly descriptionTemplate: string;
+}
+
+export interface RarityTierConfig {
+  readonly label: string;
+  readonly colorHex: string;
+  readonly statMultiplier: number;
+  readonly affixCount: number;
+  readonly socketCount: number;
+  readonly forgingPotential: number;
+  readonly greaterAffixChance: number;
+  readonly salvageDust: number;
+  readonly shopPriceMultiplier: number;
+}
+
+export interface RarityRulesData {
+  readonly tiers: Readonly<Record<EquipmentRarity, RarityTierConfig>>;
+  readonly greaterAffixMultiplier: number;
+  readonly craftBaseWeights: Readonly<Partial<Record<EquipmentRarity, number>>>;
+  readonly dropChanceByNiche: Readonly<Record<MonsterNiche, number>>;
+  readonly dropRarityWeightsByNiche: Readonly<
+    Record<MonsterNiche, Readonly<Partial<Record<EquipmentRarity, number>>>>
+  >;
+  readonly nightDropChanceBonus: number;
+  readonly shopDailyFeaturedCount: number;
+  readonly shopMysteryBoxPriceByTier: {
+    readonly '1': number;
+    readonly '2': number;
+    readonly '3': number;
+  };
+  readonly shopMysteryBoxDailyLimit: number;
+  readonly shopMysteryBoxWeights: Readonly<Partial<Record<EquipmentRarity, number>>>;
+}
+
+export interface RolledEquipmentAffix {
+  readonly affixId: string;
+  readonly name: string;
+  readonly statKey: AffixStatKey;
+  readonly valueType: 'FLAT' | 'RATIO';
+  readonly value: number;
+  readonly isGreater: boolean;
+  readonly description: string;
+}
+
+export interface EquipmentInstance {
+  readonly instanceId: string;
+  readonly templateId: string;
+  readonly rarity: EquipmentRarity;
+  readonly tier: 1 | 2 | 3;
+  readonly rolledAffixes: readonly RolledEquipmentAffix[];
+  readonly locked: boolean;
+  readonly source: EquipmentSource;
+  // Phase 2 & 3 预留字段（一次落盘 v5 架构，后续无需再迁存档）
+  readonly forgingPotential: number;
+  readonly maxForgingPotential: number;
+  readonly aspectId: string | null;
+  readonly aspectValue: number | null;
+  readonly maxSockets: number;
+  readonly socketedCrystalIds: readonly string[];
+  readonly legendaryPotential: number;
+  readonly relicId: string | null;
+}
+
+export interface CombatRolledModifiers {
+  readonly critChanceBonus: number;
+  readonly critDamageBonus: number;
+  readonly armorBreakBonus: number;
+  readonly lifestealRatio: number;
+  readonly damageReductionRatio: number;
+  readonly shieldPowerRatio: number;
+  readonly brokenDamageBonus: number;
+}
+
+export interface ShopEquipmentOffer {
+  readonly offerId: string;
+  readonly price: number;
+  readonly sold: boolean;
+  readonly instance: EquipmentInstance;
+}
 
 export interface EquipmentStats {
   readonly atk?: number;
@@ -624,6 +778,11 @@ export interface WildEventChoiceData {
   readonly affinityDelta: number;
   readonly grantMaterialId: string | null;
   readonly grantMaterialQty: number;
+  readonly grantEquipmentChest?: {
+    readonly regionId: string;
+    readonly minRarity: EquipmentRarity;
+    readonly maxRarity: EquipmentRarity;
+  };
   readonly triggerCombatMonsterId: string | null;
 }
 
@@ -696,7 +855,9 @@ export interface ComputedPlayerStats {
   readonly spd: number;
   readonly etherRegenPerTurn: number;
   readonly equippedItems: readonly EquipmentData[];
+  readonly equippedInstances: readonly EquipmentInstance[];
   readonly affixIds: readonly string[];
+  readonly rolledModifiers: CombatRolledModifiers;
   readonly passives: readonly ClassPassive[];
 }
 
@@ -721,8 +882,16 @@ export interface PlayerState {
   readonly exp: number;
   readonly hp: number;
   readonly ether: number;
+  readonly stamina?: number;
+  readonly maxStamina?: number;
   readonly copper: number;
+  readonly forgeDust: number;
+  readonly nextEquipmentSeq: number;
   readonly equipped: EquippedSlots;
+  readonly equippedInstances: EquippedSlots;
+  readonly equipmentInstances: Readonly<Record<string, EquipmentInstance>>;
+  readonly bagEquipmentInstanceIds: readonly string[];
+  readonly unlockedAspects: Readonly<Record<string, number>>;
   readonly inventory: PlayerInventory;
 }
 
@@ -738,6 +907,8 @@ export interface WorldState {
   readonly currentNodeId: string;
   readonly edgeStatuses: Readonly<Record<string, EdgeStatus>>;
   readonly shopDailyPurchased: ShopDailyPurchaseRecord;
+  readonly nodeDailyGatherCounts?: Readonly<Record<string, number>>;
+  readonly dailyWildChestClaimedCount?: number;
 }
 
 export interface QuestProgressState {
@@ -871,7 +1042,11 @@ export type FactEventType =
   | 'COMPANION_EXPIRED'
   | 'COMPANION_ASSIST'
   | 'WILD_EVENT_TRIGGERED'
-  | 'WILD_EVENT_RESOLVED';
+  | 'WILD_EVENT_RESOLVED'
+  | 'EQUIPMENT_DROPPED'
+  | 'EQUIPMENT_SALVAGED'
+  | 'EQUIPMENT_LOCK_TOGGLED'
+  | 'MYSTERY_BOX_OPENED';
 
 export interface FactEvent {
   readonly turn: number;

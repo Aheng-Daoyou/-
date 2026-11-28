@@ -4,9 +4,12 @@ import companionsRaw from '../../data/entities/companions.json';
 import monstersRaw from '../../data/entities/monsters.json';
 import skillsRaw from '../../data/entities/skills.json';
 import consumablesRaw from '../../data/economy/consumables.json';
+import equipmentAffixesRaw from '../../data/economy/affixes.json';
 import marketRulesRaw from '../../data/economy/market_rules.json';
 import materialsRaw from '../../data/economy/materials.json';
+import rarityRulesRaw from '../../data/economy/rarity_rules.json';
 import recipesRaw from '../../data/economy/recipes.json';
+import starterEquipmentRaw from '../../data/economy/starter_equipment.json';
 import reverseIndexRaw from '../../data/generated/reverse_index.json';
 import edgesRaw from '../../data/map/edges.json';
 import nodesRaw from '../../data/map/nodes.json';
@@ -20,12 +23,16 @@ import worldCodexRaw from '../../data/narrative/world_codex.json';
 import fallbackTemplatesRaw from '../../data/templates/fallback_templates.json';
 import type {
   CharacterClassData,
+  CombatRolledModifiers,
   CombatRulesData,
   CompanionData,
   ComputedPlayerStats,
   ConsumableData,
   EdgeData,
+  EquipmentAffixData,
   EquipmentData,
+  EquipmentInstance,
+  EquipmentRarity,
   EquipmentSlot,
   EquippedSlots,
   FactionData,
@@ -38,6 +45,7 @@ import type {
   NodeData,
   NpcProfileData,
   QuestData,
+  RarityRulesData,
   RecipeData,
   RegionData,
   ReverseIndexData,
@@ -47,7 +55,7 @@ import type {
   WorldCodexVolumeData,
 } from './types.ts';
 
-export const CURRENT_SCHEMA_VERSION = 4;
+export const CURRENT_SCHEMA_VERSION = 5;
 
 export const CLASSES_DATA: readonly CharacterClassData[] = classesRaw as CharacterClassData[];
 export const SKILLS_DATA: readonly SkillData[] = skillsRaw as SkillData[];
@@ -55,6 +63,9 @@ export const MONSTERS_DATA: readonly MonsterData[] = monstersRaw as MonsterData[
 export const COMBAT_RULES_DATA: CombatRulesData = combatRulesRaw as CombatRulesData;
 export const CONSUMABLES_DATA: readonly ConsumableData[] = consumablesRaw as ConsumableData[];
 export const MATERIALS_DATA: readonly MaterialData[] = materialsRaw as MaterialData[];
+export const EQUIPMENT_AFFIXES_DATA: readonly EquipmentAffixData[] =
+  equipmentAffixesRaw as unknown as EquipmentAffixData[];
+export const RARITY_RULES_DATA: RarityRulesData = rarityRulesRaw as unknown as RarityRulesData;
 export const RECIPES_DATA: readonly RecipeData[] = recipesRaw as RecipeData[];
 export const MARKET_RULES_DATA: MarketRulesData = marketRulesRaw as MarketRulesData;
 export const REGIONS_DATA: readonly RegionData[] = regionsRaw as RegionData[];
@@ -72,7 +83,10 @@ export const REVERSE_INDEX_DATA: ReverseIndexData = reverseIndexRaw as unknown a
 export const FALLBACK_TEMPLATES_DATA: FallbackTemplatesData =
   fallbackTemplatesRaw as FallbackTemplatesData;
 
-export const EQUIPMENT_DATA: readonly EquipmentData[] = RECIPES_DATA.filter(
+export const STARTER_EQUIPMENT_DATA: readonly EquipmentData[] =
+  starterEquipmentRaw as EquipmentData[];
+
+const CRAFTED_EQUIPMENT_DATA: readonly EquipmentData[] = RECIPES_DATA.filter(
   (recipe): recipe is RecipeData & { readonly output: { readonly kind: 'EQUIPMENT'; readonly qty: number } & EquipmentData } =>
     recipe.output.kind === 'EQUIPMENT',
 ).map((recipe) => {
@@ -88,6 +102,31 @@ export const EQUIPMENT_DATA: readonly EquipmentData[] = RECIPES_DATA.filter(
     affix: output.affix,
   };
 });
+
+export const EQUIPMENT_DATA: readonly EquipmentData[] = [
+  ...STARTER_EQUIPMENT_DATA,
+  ...CRAFTED_EQUIPMENT_DATA,
+];
+
+export function getStarterEquippedForClass(classId: string): EquippedSlots {
+  const weapon =
+    STARTER_EQUIPMENT_DATA.find(
+      (eq) => eq.slot === 'WEAPON' && eq.allowedClasses.includes(classId),
+    )?.itemId ?? null;
+  const armor =
+    STARTER_EQUIPMENT_DATA.find(
+      (eq) => eq.slot === 'ARMOR' && eq.allowedClasses.includes(classId),
+    )?.itemId ?? null;
+  const accessory =
+    STARTER_EQUIPMENT_DATA.find(
+      (eq) => eq.slot === 'ACCESSORY' && eq.allowedClasses.includes(classId),
+    )?.itemId ?? null;
+  return {
+    WEAPON: weapon,
+    ARMOR: armor,
+    ACCESSORY: accessory,
+  };
+}
 
 const classById = new Map<string, CharacterClassData>(CLASSES_DATA.map((c) => [c.id, c]));
 const skillById = new Map<string, SkillData>(SKILLS_DATA.map((s) => [s.id, s]));
@@ -325,14 +364,155 @@ export function findConnectingEdge(fromNodeId: string, toNodeId: string): EdgeDa
   return null;
 }
 
+export const EMPTY_ROLLED_MODIFIERS: CombatRolledModifiers = {
+  critChanceBonus: 0,
+  critDamageBonus: 0,
+  armorBreakBonus: 0,
+  lifestealRatio: 0,
+  damageReductionRatio: 0,
+  shieldPowerRatio: 0,
+  brokenDamageBonus: 0,
+};
+
+export interface EquipmentInstanceComputedStats {
+  readonly maxHp: number;
+  readonly maxEther: number;
+  readonly atk: number;
+  readonly matk: number;
+  readonly def: number;
+  readonly spd: number;
+  readonly etherRegenPerTurn: number;
+  readonly rolledModifiers: CombatRolledModifiers;
+}
+
+export function getRarityStatMultiplier(rarity: EquipmentRarity): number {
+  return RARITY_RULES_DATA.tiers[rarity]?.statMultiplier ?? 1.0;
+}
+
+export function scaleStatByRarity(value: number | undefined, rarity: EquipmentRarity): number {
+  if (!value || value === 0) return 0;
+  const mult = getRarityStatMultiplier(rarity);
+  if (mult <= 1) return value;
+  const scaled = Math.round(value * mult);
+  if (scaled > value) return scaled;
+  // 小数值（1~4）按品阶分档平滑+1，避免白升绿直接+100%且绿/蓝/金无差别
+  if (rarity === 'RELIC') return value + 1;
+  if (rarity === 'LEGENDARY' && value >= 2) return value + 1;
+  if (rarity === 'RARE' && value >= 3) return value + 1;
+  return value;
+}
+
 /**
- * 纯函数计算指定职业、等级与穿戴装备后的完整战斗属性。
+ * 计算单件装备实例（底材 × 品阶倍率 + 所有随机词条）的完整面板属性与战斗修正。
+ */
+export function computeEquipmentInstanceStats(
+  instance: EquipmentInstance,
+): EquipmentInstanceComputedStats {
+  const template = equipmentById.get(instance.templateId);
+  if (!template) {
+    return {
+      maxHp: 0,
+      maxEther: 0,
+      atk: 0,
+      matk: 0,
+      def: 0,
+      spd: 0,
+      etherRegenPerTurn: 0,
+      rolledModifiers: EMPTY_ROLLED_MODIFIERS,
+    };
+  }
+
+  let maxHp = scaleStatByRarity(template.stats.maxHp, instance.rarity);
+  let maxEther = 0;
+  let atk = scaleStatByRarity(template.stats.atk, instance.rarity);
+  let matk = scaleStatByRarity(template.stats.matk, instance.rarity);
+  let def = scaleStatByRarity(template.stats.def, instance.rarity);
+  let spd = scaleStatByRarity(template.stats.spd, instance.rarity);
+  let etherRegenPerTurn = template.stats.etherRegenPerTurn ?? 0;
+
+  let critChanceBonus = 0;
+  let critDamageBonus = 0;
+  let armorBreakBonus = 0;
+  let lifestealRatio = 0;
+  let damageReductionRatio = 0;
+  let shieldPowerRatio = 0;
+  let brokenDamageBonus = 0;
+
+  for (const affix of instance.rolledAffixes) {
+    switch (affix.statKey) {
+      case 'atk':
+        atk += affix.value;
+        break;
+      case 'matk':
+        matk += affix.value;
+        break;
+      case 'def':
+        def += affix.value;
+        break;
+      case 'maxHp':
+        maxHp += affix.value;
+        break;
+      case 'spd':
+        spd += affix.value;
+        break;
+      case 'maxEther':
+        maxEther += affix.value;
+        break;
+      case 'etherRegenPerTurn':
+        etherRegenPerTurn += affix.value;
+        break;
+      case 'critChanceBonus':
+        critChanceBonus += affix.value;
+        break;
+      case 'critDamageBonus':
+        critDamageBonus += affix.value;
+        break;
+      case 'armorBreakBonus':
+        armorBreakBonus += affix.value;
+        break;
+      case 'lifestealRatio':
+        lifestealRatio += affix.value;
+        break;
+      case 'damageReductionRatio':
+        damageReductionRatio += affix.value;
+        break;
+      case 'shieldPowerRatio':
+        shieldPowerRatio += affix.value;
+        break;
+      case 'brokenDamageBonus':
+        brokenDamageBonus += affix.value;
+        break;
+    }
+  }
+
+  return {
+    maxHp,
+    maxEther,
+    atk,
+    matk,
+    def,
+    spd,
+    etherRegenPerTurn,
+    rolledModifiers: {
+      critChanceBonus,
+      critDamageBonus,
+      armorBreakBonus,
+      lifestealRatio,
+      damageReductionRatio,
+      shieldPowerRatio,
+      brokenDamageBonus,
+    },
+  };
+}
+
+/**
+ * 纯函数计算指定职业、等级与穿戴装备（支持模板 ID 或独立实例）后的完整战斗属性。
  * 自动按部位去重并过滤该职业不可穿戴的装备。
  */
 export function computePlayerStats(
   classId: string,
   level: number,
-  equippedIds: readonly string[] = [],
+  equippedInput: readonly (string | EquipmentInstance)[] = [],
 ): ComputedPlayerStats {
   const cls = getClassById(classId);
   const growthTable = getClassGrowthTable(classId);
@@ -352,30 +532,70 @@ export function computePlayerStats(
   let matk = growth.matk + (cls.promotionBonus?.matk ?? 0);
   let def = growth.def + (cls.promotionBonus?.def ?? 0);
   let spd = growth.spd + (cls.promotionBonus?.spd ?? 0);
-  let etherRegenPerTurn = 0;
+  let etherRegenPerTurn = cls.passives.reduce(
+    (sum, p) => sum + (p.etherRegenBonus ?? 0),
+    0,
+  );
 
-  const slotMap = new Map<EquipmentSlot, EquipmentData>();
-  for (const equipId of equippedIds) {
-    const equip = equipmentById.get(equipId);
-    if (!equip) {
-      continue;
+  const slotTemplateMap = new Map<EquipmentSlot, EquipmentData>();
+  const slotInstanceMap = new Map<EquipmentSlot, EquipmentInstance>();
+
+  for (const entry of equippedInput) {
+    if (typeof entry === 'string') {
+      const equip = equipmentById.get(entry);
+      if (!equip || !isEquipmentAllowedForClass(equip, classId)) {
+        continue;
+      }
+      slotTemplateMap.set(equip.slot, equip);
+      slotInstanceMap.delete(equip.slot);
+    } else {
+      const equip = equipmentById.get(entry.templateId);
+      if (!equip || !isEquipmentAllowedForClass(equip, classId)) {
+        continue;
+      }
+      slotTemplateMap.set(equip.slot, equip);
+      slotInstanceMap.set(equip.slot, entry);
     }
-    if (!isEquipmentAllowedForClass(equip, classId)) {
-      continue;
-    }
-    slotMap.set(equip.slot, equip);
   }
 
-  const equippedItems = Array.from(slotMap.values());
+  const equippedItems = Array.from(slotTemplateMap.values());
+  const equippedInstances = Array.from(slotInstanceMap.values());
   const affixIds: string[] = [];
 
+  let critChanceBonus = 0;
+  let critDamageBonus = 0;
+  let armorBreakBonus = 0;
+  let lifestealRatio = 0;
+  let damageReductionRatio = 0;
+  let shieldPowerRatio = 0;
+  let brokenDamageBonus = 0;
+
   for (const equip of equippedItems) {
-    maxHp += equip.stats.maxHp ?? 0;
-    atk += equip.stats.atk ?? 0;
-    matk += equip.stats.matk ?? 0;
-    def += equip.stats.def ?? 0;
-    spd += equip.stats.spd ?? 0;
-    etherRegenPerTurn += equip.stats.etherRegenPerTurn ?? 0;
+    const inst = slotInstanceMap.get(equip.slot);
+    if (inst) {
+      const instStats = computeEquipmentInstanceStats(inst);
+      maxHp += instStats.maxHp;
+      maxEther += instStats.maxEther;
+      atk += instStats.atk;
+      matk += instStats.matk;
+      def += instStats.def;
+      spd += instStats.spd;
+      etherRegenPerTurn += instStats.etherRegenPerTurn;
+      critChanceBonus += instStats.rolledModifiers.critChanceBonus;
+      critDamageBonus += instStats.rolledModifiers.critDamageBonus;
+      armorBreakBonus += instStats.rolledModifiers.armorBreakBonus;
+      lifestealRatio += instStats.rolledModifiers.lifestealRatio;
+      damageReductionRatio += instStats.rolledModifiers.damageReductionRatio;
+      shieldPowerRatio += instStats.rolledModifiers.shieldPowerRatio;
+      brokenDamageBonus += instStats.rolledModifiers.brokenDamageBonus;
+    } else {
+      maxHp += equip.stats.maxHp ?? 0;
+      atk += equip.stats.atk ?? 0;
+      matk += equip.stats.matk ?? 0;
+      def += equip.stats.def ?? 0;
+      spd += equip.stats.spd ?? 0;
+      etherRegenPerTurn += equip.stats.etherRegenPerTurn ?? 0;
+    }
     affixIds.push(equip.affix.id);
   }
 
@@ -388,7 +608,17 @@ export function computePlayerStats(
     spd,
     etherRegenPerTurn,
     equippedItems,
+    equippedInstances,
     affixIds,
+    rolledModifiers: {
+      critChanceBonus,
+      critDamageBonus,
+      armorBreakBonus,
+      lifestealRatio,
+      damageReductionRatio,
+      shieldPowerRatio,
+      brokenDamageBonus,
+    },
     passives: cls.passives,
   };
 }

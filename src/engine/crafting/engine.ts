@@ -2,25 +2,64 @@ import {
   computePlayerStats,
   getConsumableById,
   getEquipmentById,
-  getEquippedIdList,
+  getFactionById,
   getMaterialById,
   getRecipeById,
   hasEquipment,
   hasRecipe,
   isEquipmentAllowedForClass,
 } from '../data.ts';
+import {
+  addEquipmentInstancesToPlayer,
+  allocateNextEquipmentSeq,
+  ensureInventoryEquipmentMaterialized,
+  formatInstanceDisplayName,
+  getEquippedInstanceList,
+  getRarityConfig,
+  getRarityRank,
+  makeEquipmentInstanceId,
+  resolveBagEquipmentInstanceId,
+  rollCraftRarity,
+  rollEquipmentInstance,
+  syncPlayerEquipmentMirrors,
+} from '../equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { addNpcAffinity, renderTemplateFromState } from '../narrative/index.ts';
+import { meetsFactionRank } from '../progression/factions.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
 import type {
   EngineActionOutcome,
+  EquipmentInstance,
+  EquipmentRarity,
   EquipmentSlot,
   FactEvent,
   GameState,
   PlayerInventory,
   RecipeData,
 } from '../types.ts';
-import type { CraftResultMeta, CraftValidationResult, MissingIngredient } from './types.ts';
+import type {
+  CraftResultMeta,
+  CraftValidationResult,
+  MissingIngredient,
+  SalvageResultMeta,
+} from './types.ts';
+
+/**
+ * 读取锻炉兄弟会声望对铁匠铺精工升阶（fineAffixBonusChance）的实际加成。
+ * - 铁砧学徒 (INITIATE): 0
+ * - 秘铁匠徒 (BRONZE): 0.06
+ * - 赤炉匠师 (SILVER): faction.perks.fineAffixBonusChance (0.12)
+ */
+export function getBlacksmithCraftBonusChance(state: GameState): number {
+  const rep = state.reputation['faction_anvil_hearth'] ?? 0;
+  if (meetsFactionRank('faction_anvil_hearth', rep, 'SILVER')) {
+    return getFactionById('faction_anvil_hearth').perks['fineAffixBonusChance'] ?? 0.12;
+  }
+  if (meetsFactionRank('faction_anvil_hearth', rep, 'BRONZE')) {
+    return 0.06;
+  }
+  return 0;
+}
 
 /**
  * 校验当前玩家状态是否满足指定锻造/熔炼/合成配方的全部材料与铜币条件。
@@ -40,7 +79,10 @@ export function canCraftRecipe(state: GameState, recipeId: string): CraftValidat
   const missingIngredients: MissingIngredient[] = [];
 
   for (const ingredient of recipe.ingredients) {
-    const owned = Math.max(0, Math.floor(state.player.inventory.materials[ingredient.materialId] ?? 0));
+    const owned = Math.max(
+      0,
+      Math.floor(state.player.inventory.materials[ingredient.materialId] ?? 0),
+    );
     if (owned < ingredient.qty) {
       const mat = getMaterialById(ingredient.materialId);
       missingIngredients.push({
@@ -108,7 +150,7 @@ function getRecipeOutputDisplay(recipe: RecipeData): {
 
 /**
  * 执行铁匠铺锻造、熔炼或消耗品合成。
- * 严格校验材料与铜币余额，杜绝负库存或负铜币。
+ * 装备打造会走确定性 PRNG 判定品阶与词条（受锻炉兄弟会 fineAffixBonusChance 加成）。
  */
 export function craftRecipe(
   state: GameState,
@@ -131,24 +173,11 @@ export function craftRecipe(
   const recipe = getRecipeById(recipeId);
   let nextMaterials = state.player.inventory.materials;
   let nextConsumables = state.player.inventory.consumables;
-  let nextEquipment = state.player.inventory.equipment;
+  let currentRng = state.rng;
 
   // 先严格扣除原料
   for (const ingredient of recipe.ingredients) {
     nextMaterials = adjustRecordCount(nextMaterials, ingredient.materialId, -ingredient.qty);
-  }
-
-  // 发放产出
-  if (recipe.output.kind === 'EQUIPMENT') {
-    nextEquipment = adjustRecordCount(nextEquipment, recipe.output.itemId, recipe.output.qty);
-  } else if (recipe.output.kind === 'MATERIAL') {
-    nextMaterials = adjustRecordCount(nextMaterials, recipe.output.materialId, recipe.output.qty);
-  } else {
-    nextConsumables = adjustRecordCount(
-      nextConsumables,
-      recipe.output.consumableId,
-      recipe.output.qty,
-    );
   }
 
   const nextCopper = state.player.copper - recipe.craftFee;
@@ -156,15 +185,82 @@ export function craftRecipe(
     return { ok: false, reason: '铜币余额不足。', state, events: [] };
   }
 
+  let nextPlayer = state.player;
+  const createdInstances: EquipmentInstance[] = [];
+
+  // 发放产出
+  if (recipe.output.kind === 'EQUIPMENT') {
+    const bonusChance = getBlacksmithCraftBonusChance(state);
+    let seq = allocateNextEquipmentSeq(state.player);
+    for (let i = 0; i < recipe.output.qty; i += 1) {
+      const [rarity, rngAfterRarity] = rollCraftRarity(currentRng, bonusChance);
+      currentRng = rngAfterRarity;
+      const [inst, rngAfterInst] = rollEquipmentInstance(
+        {
+          instanceId: makeEquipmentInstanceId(seq),
+          templateId: recipe.output.itemId,
+          rarity,
+          source: 'CRAFT',
+          extraGreaterChance: bonusChance > 0 ? bonusChance * 0.25 : 0,
+        },
+        currentRng,
+      );
+      currentRng = rngAfterInst;
+      seq += 1;
+      createdInstances.push(inst);
+    }
+    nextPlayer = addEquipmentInstancesToPlayer(
+      {
+        ...nextPlayer,
+        copper: nextCopper,
+        inventory: {
+          ...nextPlayer.inventory,
+          materials: nextMaterials,
+          consumables: nextConsumables,
+        },
+      },
+      createdInstances,
+      seq,
+    );
+  } else {
+    if (recipe.output.kind === 'MATERIAL') {
+      nextMaterials = adjustRecordCount(nextMaterials, recipe.output.materialId, recipe.output.qty);
+    } else {
+      nextConsumables = adjustRecordCount(
+        nextConsumables,
+        recipe.output.consumableId,
+        recipe.output.qty,
+      );
+    }
+    const nextInventory: PlayerInventory = {
+      ...nextPlayer.inventory,
+      materials: nextMaterials,
+      consumables: nextConsumables,
+    };
+    nextPlayer = {
+      ...nextPlayer,
+      copper: nextCopper,
+      inventory: nextInventory,
+    };
+  }
+
   const outputInfo = getRecipeOutputDisplay(recipe);
-  const renderedCraft = renderTemplateFromState(state, 'blacksmith_craft', {
-    itemName:
-      outputInfo.outputQty > 1
-        ? `${outputInfo.outputName}×${outputInfo.outputQty}`
-        : outputInfo.outputName,
-    craftFee: recipe.craftFee,
-    playerName: state.player.name,
-  });
+  const primaryCrafted = createdInstances[0];
+  const displayName = primaryCrafted
+    ? formatInstanceDisplayName(primaryCrafted)
+    : outputInfo.outputQty > 1
+      ? `${outputInfo.outputName}×${outputInfo.outputQty}`
+      : outputInfo.outputName;
+
+  const renderedCraft = renderTemplateFromState(
+    { rng: currentRng, narrative: state.narrative },
+    'blacksmith_craft',
+    {
+      itemName: displayName,
+      craftFee: recipe.craftFee,
+      playerName: state.player.name,
+    },
+  );
 
   const craftEvent: FactEvent = {
     turn: 0,
@@ -178,25 +274,17 @@ export function craftRecipe(
       outputKind: recipe.output.kind,
       outputId: outputInfo.outputId,
       outputQty: outputInfo.outputQty,
+      craftedInstanceId: primaryCrafted?.instanceId ?? null,
+      craftedRarity: primaryCrafted?.rarity ?? null,
       templateIndex: renderedCraft.templateIndex,
     },
-  };
-
-  const nextInventory: PlayerInventory = {
-    materials: nextMaterials,
-    consumables: nextConsumables,
-    equipment: nextEquipment,
   };
 
   let nextState: GameState = {
     ...state,
     rng: renderedCraft.rng,
     narrative: renderedCraft.narrative,
-    player: {
-      ...state.player,
-      copper: nextCopper,
-      inventory: nextInventory,
-    },
+    player: nextPlayer,
   };
   nextState = appendFactLogs(nextState, [craftEvent]);
   const holgerBond = addNpcAffinity(nextState, 'npc_holger', 4);
@@ -213,81 +301,101 @@ export function craftRecipe(
       craftFee: recipe.craftFee,
       outputKind: recipe.output.kind,
       outputId: outputInfo.outputId,
-      outputName: outputInfo.outputName,
+      outputName: displayName,
       outputQty: outputInfo.outputQty,
+      craftedInstance: primaryCrafted,
     },
   };
 }
 
 /**
- * 穿戴背包中的指定装备：校验职业限制与背包库存，自动替换同部位旧装备并重算属性上限。
+ * 穿戴背包中的指定装备（支持传入精确 instanceId 或旧版模板 templateId）。
+ * 自动校验职业限制与背包库存，替换同部位旧装备并重算属性上限。
  */
-export function equipItem(state: GameState, equipmentId: string): EngineActionOutcome {
+export function equipItem(state: GameState, idOrInstanceId: string): EngineActionOutcome {
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法更换装备。', state, events: [] };
   }
 
-  if (!hasEquipment(equipmentId)) {
-    return { ok: false, reason: `未知装备：${equipmentId}`, state, events: [] };
+  const normalizedPlayer = ensureInventoryEquipmentMaterialized(state.player);
+  const targetInstanceId = resolveBagEquipmentInstanceId(normalizedPlayer, idOrInstanceId, 'BEST');
+
+  if (!targetInstanceId) {
+    if (!hasEquipment(idOrInstanceId)) {
+      return { ok: false, reason: `未知装备或背包中未找到：${idOrInstanceId}`, state, events: [] };
+    }
+    const eq = getEquipmentById(idOrInstanceId);
+    if (!isEquipmentAllowedForClass(eq, normalizedPlayer.classId)) {
+      return { ok: false, reason: `当前职业无法穿戴「${eq.name}」。`, state, events: [] };
+    }
+    return { ok: false, reason: `背包中没有未穿戴的「${eq.name}」。`, state, events: [] };
   }
 
-  const equipment = getEquipmentById(equipmentId);
-  if (!isEquipmentAllowedForClass(equipment, state.player.classId)) {
+  const targetInstance = normalizedPlayer.equipmentInstances[targetInstanceId];
+  if (!targetInstance || !hasEquipment(targetInstance.templateId)) {
+    return { ok: false, reason: `未知装备实例：${targetInstanceId}`, state, events: [] };
+  }
+
+  const equipment = getEquipmentById(targetInstance.templateId);
+  if (!isEquipmentAllowedForClass(equipment, normalizedPlayer.classId)) {
     return { ok: false, reason: `当前职业无法穿戴「${equipment.name}」。`, state, events: [] };
   }
 
-  const owned = state.player.inventory.equipment[equipmentId] ?? 0;
-  if (owned < 1) {
-    return { ok: false, reason: `背包中没有未穿戴的「${equipment.name}」。`, state, events: [] };
+  const nextBagIds = normalizedPlayer.bagEquipmentInstanceIds.filter((id) => id !== targetInstanceId);
+  const prevEquippedInstanceId = normalizedPlayer.equippedInstances[equipment.slot];
+  const prevEquippedInstance = prevEquippedInstanceId
+    ? normalizedPlayer.equipmentInstances[prevEquippedInstanceId]
+    : null;
+  if (prevEquippedInstanceId && prevEquippedInstance) {
+    nextBagIds.push(prevEquippedInstanceId);
   }
 
-  let nextEquipmentBag = adjustRecordCount(state.player.inventory.equipment, equipmentId, -1);
-  const previousEquippedId = state.player.equipped[equipment.slot];
-  if (previousEquippedId) {
-    nextEquipmentBag = adjustRecordCount(nextEquipmentBag, previousEquippedId, 1);
-  }
-
-  const nextEquipped = {
-    ...state.player.equipped,
-    [equipment.slot]: equipmentId,
+  const nextEquippedInstances = {
+    ...normalizedPlayer.equippedInstances,
+    [equipment.slot]: targetInstanceId,
   };
 
+  let nextPlayer = syncPlayerEquipmentMirrors({
+    ...normalizedPlayer,
+    equippedInstances: nextEquippedInstances,
+    bagEquipmentInstanceIds: nextBagIds,
+  });
+
   const newStats = computePlayerStats(
-    state.player.classId,
-    state.player.level,
-    getEquippedIdList(nextEquipped),
+    nextPlayer.classId,
+    nextPlayer.level,
+    getEquippedInstanceList(nextPlayer),
   );
-  const clampedHp = Math.min(state.player.hp, newStats.maxHp);
-  const clampedEther = Math.min(state.player.ether, newStats.maxEther);
+  nextPlayer = {
+    ...nextPlayer,
+    hp: Math.min(nextPlayer.hp, newStats.maxHp),
+    ether: Math.min(nextPlayer.ether, newStats.maxEther),
+  };
+
+  const targetLabel = formatInstanceDisplayName(targetInstance);
+  const prevLabel = prevEquippedInstance ? formatInstanceDisplayName(prevEquippedInstance) : null;
 
   const event: FactEvent = {
     turn: 0,
     type: 'EQUIP_CHANGED',
     actor: 'PLAYER',
-    message: previousEquippedId
-      ? `装备了「${equipment.name}」，换下的「${getEquipmentById(previousEquippedId).name}」已放回背包。`
-      : `装备了「${equipment.name}」。`,
+    message: prevLabel
+      ? `装备了「${targetLabel}」，换下的「${prevLabel}」已放回背包。`
+      : `装备了「${targetLabel}」。`,
     payload: {
       action: 'EQUIP',
       slot: equipment.slot,
-      equipmentId,
-      replacedEquipmentId: previousEquippedId,
+      equipmentId: equipment.itemId,
+      instanceId: targetInstanceId,
+      replacedEquipmentId: prevEquippedInstance?.templateId ?? null,
+      replacedInstanceId: prevEquippedInstanceId,
     },
   };
 
   const nextState = appendFactLogs(
     {
       ...state,
-      player: {
-        ...state.player,
-        hp: clampedHp,
-        ether: clampedEther,
-        equipped: nextEquipped,
-        inventory: {
-          ...state.player.inventory,
-          equipment: nextEquipmentBag,
-        },
-      },
+      player: nextPlayer,
     },
     [event],
   );
@@ -307,36 +415,91 @@ export function unequipSlot(state: GameState, slot: EquipmentSlot): EngineAction
     return { ok: false, reason: '战斗中无法卸下装备。', state, events: [] };
   }
 
-  const currentId = state.player.equipped[slot];
-  if (!currentId) {
+  const currentInstanceId = state.player.equippedInstances[slot];
+  if (!currentInstanceId) {
     return { ok: false, reason: '该装备槽位当前为空。', state, events: [] };
   }
 
-  const equipment = getEquipmentById(currentId);
-  const nextEquipmentBag = adjustRecordCount(state.player.inventory.equipment, currentId, 1);
-  const nextEquipped = {
-    ...state.player.equipped,
+  const currentInstance = state.player.equipmentInstances[currentInstanceId];
+  if (!currentInstance) {
+    return { ok: false, reason: '该装备实例记录异常。', state, events: [] };
+  }
+
+  const nextEquippedInstances = {
+    ...state.player.equippedInstances,
     [slot]: null,
   };
+  const nextBagIds = [...state.player.bagEquipmentInstanceIds, currentInstanceId];
+
+  let nextPlayer = syncPlayerEquipmentMirrors({
+    ...state.player,
+    equippedInstances: nextEquippedInstances,
+    bagEquipmentInstanceIds: nextBagIds,
+  });
 
   const newStats = computePlayerStats(
-    state.player.classId,
-    state.player.level,
-    getEquippedIdList(nextEquipped),
+    nextPlayer.classId,
+    nextPlayer.level,
+    getEquippedInstanceList(nextPlayer),
   );
-  const clampedHp = Math.min(state.player.hp, newStats.maxHp);
-  const clampedEther = Math.min(state.player.ether, newStats.maxEther);
+  nextPlayer = {
+    ...nextPlayer,
+    hp: Math.min(nextPlayer.hp, newStats.maxHp),
+    ether: Math.min(nextPlayer.ether, newStats.maxEther),
+  };
 
+  const label = formatInstanceDisplayName(currentInstance);
   const event: FactEvent = {
     turn: 0,
     type: 'EQUIP_CHANGED',
     actor: 'PLAYER',
-    message: `卸下了「${equipment.name}」，已放回背包。`,
+    message: `卸下了「${label}」，已放回背包。`,
     payload: {
       action: 'UNEQUIP',
       slot,
-      equipmentId: currentId,
+      equipmentId: currentInstance.templateId,
+      instanceId: currentInstanceId,
     },
+  };
+
+  const nextState = appendFactLogs(
+    {
+      ...state,
+      player: nextPlayer,
+    },
+    [event],
+  );
+
+  return {
+    ok: true,
+    state: nextState,
+    events: [event],
+  };
+}
+
+/**
+ * 锁定或解锁指定装备实例（锁定后防误卖、防误拆解）。
+ */
+export function toggleEquipmentLock(
+  state: GameState,
+  instanceId: string,
+): EngineActionOutcome<{ readonly instanceId: string; readonly locked: boolean }> {
+  const inst = state.player.equipmentInstances[instanceId];
+  if (!inst) {
+    return { ok: false, reason: `未找到装备实例：${instanceId}`, state, events: [] };
+  }
+  const nextLocked = !inst.locked;
+  const updated: EquipmentInstance = { ...inst, locked: nextLocked };
+  const label = formatInstanceDisplayName(updated);
+
+  const event: FactEvent = {
+    turn: 0,
+    type: 'EQUIPMENT_LOCK_TOGGLED',
+    actor: 'PLAYER',
+    message: nextLocked
+      ? `🔒 已锁定装备「${label}」，防止误拆解或误售。`
+      : `🔓 已解除装备「${label}」的保护锁定。`,
+    payload: { instanceId, locked: nextLocked },
   };
 
   const nextState = appendFactLogs(
@@ -344,12 +507,9 @@ export function unequipSlot(state: GameState, slot: EquipmentSlot): EngineAction
       ...state,
       player: {
         ...state.player,
-        hp: clampedHp,
-        ether: clampedEther,
-        equipped: nextEquipped,
-        inventory: {
-          ...state.player.inventory,
-          equipment: nextEquipmentBag,
+        equipmentInstances: {
+          ...state.player.equipmentInstances,
+          [instanceId]: updated,
         },
       },
     },
@@ -360,5 +520,149 @@ export function unequipSlot(state: GameState, slot: EquipmentSlot): EngineAction
     ok: true,
     state: nextState,
     events: [event],
+    meta: { instanceId, locked: nextLocked },
+  };
+}
+
+/**
+ * 拆解背包中单件未穿戴且未锁定的装备实例，换取「锻造星尘」（不产铜币，严防套利）。
+ */
+export function salvageEquipmentInstance(
+  state: GameState,
+  instanceId: string,
+): EngineActionOutcome<SalvageResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法拆解装备。', state, events: [] };
+  }
+  if (!state.player.bagEquipmentInstanceIds.includes(instanceId)) {
+    return { ok: false, reason: '只能拆解背包中未穿戴的装备。', state, events: [] };
+  }
+  const inst = state.player.equipmentInstances[instanceId];
+  if (!inst) {
+    return { ok: false, reason: `未找到装备实例：${instanceId}`, state, events: [] };
+  }
+  if (inst.locked) {
+    return {
+      ok: false,
+      reason: `「${formatInstanceDisplayName(inst)}」处于锁定状态，请先解锁再拆解。`,
+      state,
+      events: [],
+    };
+  }
+
+  const dustGained = getRarityConfig(inst.rarity).salvageDust;
+  const nextMap = { ...state.player.equipmentInstances };
+  delete nextMap[instanceId];
+  const nextBagIds = state.player.bagEquipmentInstanceIds.filter((id) => id !== instanceId);
+  const totalForgeDust = (state.player.forgeDust ?? 0) + dustGained;
+
+  const nextPlayer = syncPlayerEquipmentMirrors({
+    ...state.player,
+    forgeDust: totalForgeDust,
+    equipmentInstances: nextMap,
+    bagEquipmentInstanceIds: nextBagIds,
+  });
+
+  const label = formatInstanceDisplayName(inst);
+  const event: FactEvent = {
+    turn: 0,
+    type: 'EQUIPMENT_SALVAGED',
+    actor: 'PLAYER',
+    message: `✨ 拆解了「${label}」，回收 ${dustGained} 点锻造星尘（当前星尘 ${totalForgeDust}）。`,
+    payload: {
+      instanceId,
+      templateId: inst.templateId,
+      rarity: inst.rarity,
+      dustGained,
+      totalForgeDust,
+    },
+  };
+
+  return {
+    ok: true,
+    state: appendFactLogs({ ...state, player: nextPlayer }, [event]),
+    events: [event],
+    meta: {
+      salvagedCount: 1,
+      dustGained,
+      totalForgeDust,
+      salvagedInstanceIds: [instanceId],
+    },
+  };
+}
+
+/**
+ * 按最高品阶一键批量拆解背包中所有未穿戴、未锁定的装备实例（自动跳过锁定与更高品阶装备）。
+ */
+export function batchSalvageEquipmentByRarity(
+  state: GameState,
+  maxRarity: Exclude<EquipmentRarity, 'LEGENDARY' | 'RELIC'> = 'UNCOMMON',
+): EngineActionOutcome<SalvageResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗中无法批量拆解装备。', state, events: [] };
+  }
+
+  const maxRank = getRarityRank(maxRarity);
+  const toSalvage: EquipmentInstance[] = [];
+
+  for (const instId of state.player.bagEquipmentInstanceIds) {
+    const inst = state.player.equipmentInstances[instId];
+    if (!inst || inst.locked) continue;
+    if (getRarityRank(inst.rarity) <= maxRank) {
+      toSalvage.push(inst);
+    }
+  }
+
+  if (toSalvage.length === 0) {
+    return {
+      ok: false,
+      reason: `背包中没有可拆解的未锁定「${getRarityConfig(maxRarity).label}」及以下装备。`,
+      state,
+      events: [],
+    };
+  }
+
+  const salvageSet = new Set(toSalvage.map((i) => i.instanceId));
+  let dustGained = 0;
+  const nextMap = { ...state.player.equipmentInstances };
+  for (const inst of toSalvage) {
+    dustGained += getRarityConfig(inst.rarity).salvageDust;
+    delete nextMap[inst.instanceId];
+  }
+  const nextBagIds = state.player.bagEquipmentInstanceIds.filter((id) => !salvageSet.has(id));
+  const totalForgeDust = (state.player.forgeDust ?? 0) + dustGained;
+
+  const nextPlayer = syncPlayerEquipmentMirrors({
+    ...state.player,
+    forgeDust: totalForgeDust,
+    equipmentInstances: nextMap,
+    bagEquipmentInstanceIds: nextBagIds,
+  });
+
+  const event: FactEvent = {
+    turn: 0,
+    type: 'EQUIPMENT_SALVAGED',
+    actor: 'PLAYER',
+    message: `✨ 批量拆解 ${toSalvage.length} 件「${getRarityConfig(maxRarity).label}」及以下装备，共获得 ${dustGained} 点锻造星尘（当前 ${totalForgeDust}）。`,
+    payload: {
+      salvagedCount: toSalvage.length,
+      maxRarity,
+      dustGained,
+      totalForgeDust,
+      salvagedInstanceIds: Array.from(salvageSet),
+    },
+  };
+
+  return {
+    ok: true,
+    state: appendFactLogs({ ...state, player: nextPlayer }, [event]),
+    events: [event],
+    meta: {
+      salvagedCount: toSalvage.length,
+      dustGained,
+      totalForgeDust,
+      salvagedInstanceIds: Array.from(salvageSet),
+      maxRarity,
+    },
   };
 }

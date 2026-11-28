@@ -4,8 +4,11 @@ import sharp from 'sharp';
 const [, , srcPath, dstPath, widthStr, heightStr] = process.argv;
 const targetW = Number(widthStr || 960);
 const targetH = Number(heightStr || 1024);
-const distThresh = 24;
-const lumMin = 216;
+
+// 严格纯白中性背景判定（绝不使用宽泛 lum >= 216，避免误啃金发、银发、亮肤色与发光武器）
+const bgDistThresh = 14;
+const bgMaxChroma = 9;
+const bgMinChannel = 244;
 
 const { data, info } = await sharp(srcPath)
   .ensureAlpha()
@@ -40,12 +43,15 @@ const isBgPixel = (idx) => {
   const r = buf[i];
   const g = buf[i + 1];
   const b = buf[i + 2];
+  const maxC = Math.max(r, g, b);
+  const minC = Math.min(r, g, b);
+  if (minC < bgMinChannel) return false;
+  if (maxC - minC > bgMaxChroma) return false;
   const dr = r - bgR;
   const dg = g - bgG;
   const db = b - bgB;
   const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-  const lum = (r + g + b) / 3;
-  return dist < distThresh || lum >= lumMin;
+  return dist <= bgDistThresh;
 };
 
 const visited = new Uint8Array(w * h);
@@ -81,6 +87,7 @@ while (head < tail) {
   enqueue(x, y - 1);
 }
 
+// 温和 1px 抗锯齿边缘去白边（仅针对贴近已清除背景的极浅灰白像素）
 const alphaCopy = new Uint8Array(w * h);
 for (let i = 0; i < w * h; i++) alphaCopy[i] = buf[i * 4 + 3];
 let minY = h;
@@ -96,12 +103,17 @@ for (let y = 1; y < h - 1; y++) {
     if (alphaCopy[idx + w] === 0) zeroNeighbors++;
     if (zeroNeighbors > 0) {
       const i = idx * 4;
-      const dr = buf[i] - bgR;
-      const dg = buf[i + 1] - bgG;
-      const db = buf[i + 2] - bgB;
+      const r = buf[i];
+      const g = buf[i + 1];
+      const b = buf[i + 2];
+      const maxC = Math.max(r, g, b);
+      const minC = Math.min(r, g, b);
+      const dr = r - bgR;
+      const dg = g - bgG;
+      const db = b - bgB;
       const dist = Math.sqrt(dr * dr + dg * dg + db * db);
-      if (dist < distThresh + 20) {
-        buf[i + 3] = Math.round(buf[i + 3] * (zeroNeighbors >= 2 ? 0.35 : 0.68));
+      if (dist < 32 && maxC - minC <= 18 && minC >= 218) {
+        buf[i + 3] = Math.round(buf[i + 3] * (zeroNeighbors >= 2 ? 0.32 : 0.62));
       }
     }
   }

@@ -1,26 +1,39 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  buildAllFactionStandings,
   buildQuestViews,
   canCraftRecipe,
   COMPANIONS_DATA,
+  computeEquipmentInstanceStats,
   CONSUMABLES_DATA,
-  evaluatePromotionEligibility,
+  formatInstanceDisplayName,
   getAdjacentConnections,
-  getAllTierTwoClasses,
+  getBlacksmithCraftBonusChance,
   getClassById,
   getConsumableById,
   getConsumableMarketQuotes,
   getEquipmentById,
   getEquipmentSellPrice,
+  getEquippedInstanceForSlot,
+  getGoldenScalesTradePerks,
   getMaterialById,
   getMaterialMarketQuotes,
   getMaterialReverseInfo,
-  getSkillById,
+  getMysteryBoxPriceForTier,
+  getPlayerConsumableTradePrices,
+  getPlayerFeaturedEquipmentPrice,
+  getPlayerMaterialTradePrices,
+  getRarityConfig,
+  getRarityRank,
+  getTavernRestCost,
+  isEquipmentAllowedForClass,
   MARKET_RULES_DATA,
+  RARITY_RULES_DATA,
   RECIPES_DATA,
+  resolveUnlockedEquipmentTier,
+  scoreEquipmentInstance,
   type EquipmentData,
+  type EquipmentInstance,
   type FacilityId,
   type RecipeCategory,
 } from '../../engine/index.ts';
@@ -38,7 +51,8 @@ import EcologyBriefingCard from '../codex/EcologyBriefingCard.tsx';
 import MarketBoard from '../codex/MarketBoard.tsx';
 import { getItemIconUrl } from '../components/ArtSlot.tsx';
 import { MedievalGlyph } from '../components/ChronicleOrnament.tsx';
-import { ClassEmblemIcon, CloseIcon } from '../components/Icons.tsx';
+import { FramelessActionItem } from '../components/HeraldicRibbon.tsx';
+import { CloseIcon } from '../components/Icons.tsx';
 import AmbientCanvasFX from '../motion/AmbientCanvasFX.tsx';
 import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
 
@@ -68,7 +82,7 @@ const FACILITY_INFO: Record<
     name: '星环冒险者公会',
     npcName: '艾琳 · 星徽',
     npcTitle: '首席接待小姐',
-    subtitle: '悬赏委任 · 声望阶梯 · 二转考核',
+    subtitle: '悬赏委任 · 讨伐通缉 · 赏金交付',
     banner: guildSceneUrl,
     ambient: 'town',
     greets: [
@@ -241,6 +255,48 @@ function formatEqStats(eq: EquipmentData): string {
   return parts.join(' · ');
 }
 
+const STAT_COMPARE_KEYS: readonly {
+  key: 'atk' | 'matk' | 'def' | 'spd' | 'maxHp' | 'maxEther' | 'etherRegenPerTurn';
+  label: string;
+}[] = [
+  { key: 'atk', label: 'ATK' },
+  { key: 'matk', label: 'MATK' },
+  { key: 'def', label: 'DEF' },
+  { key: 'spd', label: 'SPD' },
+  { key: 'maxHp', label: 'HP' },
+  { key: 'maxEther', label: '星素' },
+  { key: 'etherRegenPerTurn', label: '回星' },
+];
+
+function buildEquipmentCompareRows(
+  target: EquipmentData,
+  currentInstance: EquipmentInstance | null,
+): readonly { label: string; nextVal: number; curVal: number; delta: number }[] {
+  const curStats = currentInstance ? computeEquipmentInstanceStats(currentInstance) : null;
+  const rows: { label: string; nextVal: number; curVal: number; delta: number }[] = [];
+  for (const { key, label } of STAT_COMPARE_KEYS) {
+    const nextVal = key === 'maxEther' ? 0 : (target.stats[key] ?? 0);
+    const curVal = curStats ? curStats[key] : 0;
+    if (nextVal !== 0 || curVal !== 0) {
+      rows.push({ label, nextVal, curVal, delta: nextVal - curVal });
+    }
+  }
+  return rows;
+}
+
+function formatAllowedLineageLabel(allowedClasses: readonly string[]): string {
+  if (allowedClasses.length >= 9) return '全职业通用';
+  const names = allowedClasses
+    .map((id) => {
+      try {
+        return getClassById(id).name;
+      } catch {
+        return id;
+      }
+    });
+  return names.slice(0, 3).join(' / ');
+}
+
 function getRecipeIconId(rec: (typeof RECIPES_DATA)[number]): string {
   if (rec.output.kind === 'EQUIPMENT') return rec.output.itemId;
   if (rec.output.kind === 'CONSUMABLE') return rec.output.consumableId;
@@ -261,10 +317,15 @@ export default function TownModule({
   const setActiveFacility = useGameStore((s) => s.setActiveFacility);
   const acceptQuest = useGameStore((s) => s.acceptQuest);
   const completeQuest = useGameStore((s) => s.completeQuest);
-  const promoteClass = useGameStore((s) => s.promoteClass);
   const craft = useGameStore((s) => s.craft);
+  const equip = useGameStore((s) => s.equip);
+  const toggleEquipmentLock = useGameStore((s) => s.toggleEquipmentLock);
+  const salvageEquipment = useGameStore((s) => s.salvageEquipment);
+  const batchSalvageEquipment = useGameStore((s) => s.batchSalvageEquipment);
   const buyMaterial = useGameStore((s) => s.buyMaterial);
   const buyConsumable = useGameStore((s) => s.buyConsumable);
+  const buyFeaturedEquipment = useGameStore((s) => s.buyFeaturedEquipment);
+  const buyMysteryBox = useGameStore((s) => s.buyMysteryBox);
   const sellMaterial = useGameStore((s) => s.sellMaterial);
   const sellConsumable = useGameStore((s) => s.sellConsumable);
   const sellEquipment = useGameStore((s) => s.sellEquipment);
@@ -276,11 +337,13 @@ export default function TownModule({
   const setVoiceEnabled = useUiSettingsStore((s) => s.setVoiceEnabled);
 
   const [overlay, setOverlay] = useState<TownOverlay>(null);
-  const [guildSub, setGuildSub] = useState<'quests' | 'promotion'>('quests');
+  const [guildFilter, setGuildFilter] = useState<'active' | 'available' | 'completed'>('available');
+  const [blacksmithMode, setBlacksmithMode] = useState<'forge' | 'salvage'>('forge');
   const [craftFilter, setCraftFilter] = useState<'ALL' | RecipeCategory>('ALL');
+  const [onlyMyClass, setOnlyMyClass] = useState(true);
   const [onlyCraftable, setOnlyCraftable] = useState(false);
-  const [selectedRecipeId, setSelectedRecipeId] = useState<string>(RECIPES_DATA[0]?.id ?? '');
-  const [marketSub, setMarketSub] = useState<'buy' | 'sell' | 'board'>('buy');
+  const [selectedRecipeId, setSelectedRecipeId] = useState<string>('');
+  const [marketSub, setMarketSub] = useState<'featured' | 'buy' | 'sell' | 'board'>('buy');
 
   // V12 丰富轻小说台词轮换 + 纯净神经配音（零合成噪音）
   const [npcLine, setNpcLine] = useState<NpcLineEntry | null>(null);
@@ -362,7 +425,12 @@ export default function TownModule({
   const quests = buildQuestViews(gameState);
   const readyQuestsCount = quests.filter((q) => q.status === 'READY').length;
   const availableQuestsCount = quests.filter((q) => q.status === 'AVAILABLE').length;
-  const craftableCount = RECIPES_DATA.filter((r) => canCraftRecipe(gameState, r.id).ok).length;
+  const craftableCount = RECIPES_DATA.filter((r) => {
+    if (r.output.kind === 'EQUIPMENT' && !isEquipmentAllowedForClass(r.output, player.classId)) {
+      return false;
+    }
+    return canCraftRecipe(gameState, r.id).ok;
+  }).length;
 
   const matQuotes = getMaterialMarketQuotes(gameState);
   const consQuotes = getConsumableMarketQuotes(gameState);
@@ -386,25 +454,25 @@ export default function TownModule({
     setOverlay(null);
   };
 
-  const getBadge = (id: FacilityId): { text: string; tone: string } | null => {
+  const getBadge = (id: FacilityId): { text: string; tone: 'crimson' | 'gold' | 'forest' } | null => {
     if (id === 'guild') {
-      if (readyQuestsCount > 0) return { text: `可交付 ×${readyQuestsCount}`, tone: 'moss' };
-      if (availableQuestsCount > 0) return { text: `新委托 ×${availableQuestsCount}`, tone: 'gold' };
+      if (readyQuestsCount > 0) return { text: `可交付 ${readyQuestsCount}`, tone: 'forest' };
+      if (availableQuestsCount > 0) return { text: `${availableQuestsCount} 项悬赏`, tone: 'crimson' };
       return null;
     }
     if (id === 'blacksmith') {
-      return craftableCount > 0 ? { text: `可锻造 ×${craftableCount}`, tone: 'gold' } : null;
+      return craftableCount > 0 ? { text: `可锻造 ${craftableCount}`, tone: 'gold' } : null;
     }
     if (id === 'market') {
-      if (hottestQuote && hotDeltaPct !== 0) {
+      if (hottestQuote && Math.abs(hotDeltaPct) >= 15) {
         return {
           text: `${hottestQuote.name} ${hotDeltaPct > 0 ? '+' : ''}${hotDeltaPct}%`,
-          tone: hotDeltaPct > 0 ? 'wine' : 'moss',
+          tone: hotDeltaPct > 0 ? 'crimson' : 'forest',
         };
       }
-      return { text: '平盘', tone: 'gold' };
+      return null;
     }
-    return { text: '整休', tone: 'moss' };
+    return null;
   };
 
   const renderFacilityStage = () => {
@@ -413,16 +481,33 @@ export default function TownModule({
     const meta = FACILITY_INFO[overlay];
     const currentLine = npcLine ?? meta.greets[0];
     const shownText = currentLine.text.slice(0, Math.max(typedLen, 1));
-    const standings = buildAllFactionStandings(gameState);
-    const tierTwoClasses = getAllTierTwoClasses();
     const filteredRecipes = RECIPES_DATA.filter((r) => {
       if (craftFilter !== 'ALL' && r.category !== craftFilter) return false;
+      if (
+        onlyMyClass &&
+        r.output.kind === 'EQUIPMENT' &&
+        !isEquipmentAllowedForClass(r.output, player.classId)
+      ) {
+        return false;
+      }
       if (onlyCraftable && !canCraftRecipe(gameState, r.id).ok) return false;
       return true;
     });
     const sellableMats = Object.entries(player.inventory.materials).filter(([, qty]) => qty > 0);
     const sellableCons = Object.entries(player.inventory.consumables).filter(([, qty]) => qty > 0);
-    const sellableEquips = Object.entries(player.inventory.equipment).filter(([, qty]) => qty > 0);
+    const bagEquipmentInstances: readonly EquipmentInstance[] = (player.bagEquipmentInstanceIds ?? [])
+      .map((instId) => player.equipmentInstances?.[instId])
+      .filter((inst): inst is EquipmentInstance => Boolean(inst))
+      .sort((a, b) => scoreEquipmentInstance(b) - scoreEquipmentInstance(a));
+    const dailyOffers = gameState.market.dailyEquipmentOffers ?? [];
+    const availableOffersCount = dailyOffers.filter((o) => !o.sold).length;
+    const mysteryBoxRemaining =
+      gameState.market.mysteryBoxRemaining ?? RARITY_RULES_DATA.shopMysteryBoxDailyLimit;
+    const unlockedShopTier = resolveUnlockedEquipmentTier(gameState);
+    const mysteryBoxPrice = getMysteryBoxPriceForTier(unlockedShopTier);
+    const tradePerks = getGoldenScalesTradePerks(gameState);
+    const tavernRestCost = getTavernRestCost(gameState);
+    const craftBonusChance = getBlacksmithCraftBonusChance(gameState);
 
     return createPortal(
       <div
@@ -539,77 +624,92 @@ export default function TownModule({
           </section>
 
           <section className="v11-work-glass" aria-label={`${meta.name}交互台`}>
-            {overlay === 'guild' && (
-              <>
-                <div className="editorial-tabs">
-                  <button
-                    type="button"
-                    className={`editorial-tab ${guildSub === 'quests' ? 'active' : ''}`}
-                    onClick={() => setGuildSub('quests')}
-                  >
-                    悬赏委托（{quests.filter((q) => q.status !== 'LOCKED').length}）
-                  </button>
-                  <button
-                    type="button"
-                    className={`editorial-tab ${guildSub === 'promotion' ? 'active' : ''}`}
-                    onClick={() => setGuildSub('promotion')}
-                  >
-                    势力声望与二转考核
-                  </button>
-                </div>
+            {overlay === 'guild' && (() => {
+              const unlockedQuests = quests.filter((q) => q.status !== 'LOCKED');
+              const availableList = unlockedQuests.filter((q) => q.status === 'AVAILABLE');
+              const inProgressList = unlockedQuests.filter((q) => q.status === 'ACTIVE' || q.status === 'READY');
+              const doneList = unlockedQuests.filter((q) => q.status === 'COMPLETED' || q.status === 'EXPIRED');
+              const shownQuests =
+                guildFilter === 'active'
+                  ? inProgressList
+                  : guildFilter === 'completed'
+                    ? doneList
+                    : [...inProgressList, ...availableList];
 
-                {aiNarrative.questHandin && (
-                  <div className="v4-module-card tone-gold" style={{ padding: '9px 13px' }} aria-live="polite">
-                    <div className="ledger-row-head">
-                      <span className="kicker-tag">公会交接纪要 · {aiNarrative.questHandin.speaker}</span>
-                      <span className={`status-tag ${aiNarrative.questHandin.source === 'DEEPSEEK' ? 'ether' : 'gold'}`}>
-                        {aiNarrative.questHandin.source === 'PENDING'
-                          ? '✦ 星环传讯演绎中…'
-                          : aiNarrative.questHandin.source === 'DEEPSEEK'
-                            ? '✦ DeepSeek 演绎'
-                            : '本地编年史模板'}
-                      </span>
-                    </div>
-                    <p style={{ margin: '4px 0 0', fontSize: '0.82rem', color: 'var(--ink-light)', lineHeight: 1.58 }}>
-                      {aiNarrative.questHandin.narrative}
-                    </p>
+              return (
+                <>
+                  <div className="editorial-tabs">
+                    <button
+                      type="button"
+                      className={`editorial-tab ${guildFilter === 'available' ? 'active' : ''}`}
+                      onClick={() => setGuildFilter('available')}
+                    >
+                      悬赏委托（{availableList.length + inProgressList.length}）
+                    </button>
+                    <button
+                      type="button"
+                      className={`editorial-tab ${guildFilter === 'active' ? 'active' : ''}`}
+                      onClick={() => setGuildFilter('active')}
+                    >
+                      进行与可交付（{inProgressList.length}）
+                    </button>
+                    <button
+                      type="button"
+                      className={`editorial-tab ${guildFilter === 'completed' ? 'active' : ''}`}
+                      onClick={() => setGuildFilter('completed')}
+                    >
+                      已办结（{doneList.length}）
+                    </button>
                   </div>
-                )}
 
-                {guildSub === 'quests' ? (
-                  <div className="v4-card-grid">
-                    {quests
-                      .filter((q) => q.status !== 'LOCKED')
-                      .map((q) => {
+                  {aiNarrative.questHandin && (
+                    <div className="zen-guild-dispatch" aria-live="polite">
+                      <span className="zen-dispatch-speaker">
+                        ✦ {aiNarrative.questHandin.speaker}
+                      </span>
+                      <p>{aiNarrative.questHandin.narrative}</p>
+                    </div>
+                  )}
+
+                  <div className="zen-bounty-ledger">
+                    {shownQuests.length === 0 ? (
+                      <div className="zen-bounty-empty">
+                        {guildFilter === 'active'
+                          ? '当前尚未接取悬赏委托，可切回「悬赏委托」挑选任务。'
+                          : '暂无对应委托记录。'}
+                      </div>
+                    ) : (
+                      shownQuests.map((q) => {
                         const stMeta = QUEST_STATE_META[q.status] ?? { label: q.status, tone: '' };
                         const progText = q.objectives
                           .map((o) => `${o.label} ${o.current}/${o.required}`)
                           .join(' · ');
+                        const isPriority = q.category === 'ROAD_CLEARANCE' || q.category === 'LORD_BOUNTY';
+
                         return (
-                          <div
+                          <article
                             key={q.questId}
-                            className={`v4-module-card ${
-                              q.status === 'READY'
-                                ? 'tone-emerald'
-                                : q.category === 'ROAD_CLEARANCE' || q.category === 'LORD_BOUNTY'
-                                  ? 'tone-crimson'
-                                  : 'tone-gold'
-                            }`}
+                            className={`zen-bounty-row ${q.status === 'READY' ? 'is-ready' : ''} ${isPriority ? 'is-priority' : ''}`}
                           >
-                            <div className="ledger-row-head">
-                              <strong style={{ color: 'var(--ink-light)', fontSize: '0.94rem' }}>{q.name}</strong>
-                              <span className={`status-tag ${stMeta.tone}`}>{stMeta.label}</span>
+                            <div className="zen-bounty-copy">
+                              <div className="zen-bounty-head">
+                                <strong>{q.name}</strong>
+                                <span className={`zen-bounty-state tone-${stMeta.tone || 'gold'}`}>
+                                  {stMeta.label}
+                                </span>
+                              </div>
+                              <p className="zen-bounty-desc">{q.description}</p>
+                              <div className="zen-bounty-meta">
+                                <span>{progText}</span>
+                                <em>赏金 {q.rewards.copper} 铜 · 经验 {q.rewards.exp}</em>
+                              </div>
                             </div>
-                            <p className="ledger-row-desc">{q.description}</p>
-                            <div style={{ fontSize: '0.76rem', color: 'var(--gold-hi)', fontWeight: 600 }}>
-                              {progText} · 赏金 {q.rewards.copper} 铜 · 经验 {q.rewards.exp}
-                            </div>
-                            <div style={{ marginTop: 'auto', paddingTop: 6 }}>
+
+                            <div className="zen-bounty-action">
                               {q.canAccept && (
                                 <button
                                   type="button"
-                                  className="btn-wine"
-                                  style={{ width: '100%', padding: '7px 12px', fontSize: '0.8rem' }}
+                                  className="zen-inline-cta"
                                   onClick={() => {
                                     acceptQuest(q.questId);
                                     triggerNpcSpeech({
@@ -618,14 +718,14 @@ export default function TownModule({
                                     });
                                   }}
                                 >
-                                  接取委任
+                                  <span>接取委任</span>
+                                  <i aria-hidden="true">→</i>
                                 </button>
                               )}
                               {q.canComplete && (
                                 <button
                                   type="button"
-                                  className="btn-ink-line moss"
-                                  style={{ width: '100%' }}
+                                  className="zen-inline-cta ready"
                                   onClick={() => {
                                     completeQuest(q.questId);
                                     triggerNpcSpeech({
@@ -634,87 +734,47 @@ export default function TownModule({
                                     });
                                   }}
                                 >
-                                  交付并领取赏金
+                                  <span>交付领赏</span>
+                                  <i aria-hidden="true">✦</i>
                                 </button>
                               )}
+                              {!q.canAccept && !q.canComplete && (
+                                <span className="zen-bounty-passive">
+                                  {q.status === 'ACTIVE' ? '追踪中' : stMeta.label}
+                                </span>
+                              )}
                             </div>
-                          </div>
+                          </article>
                         );
-                      })}
+                      })
+                    )}
                   </div>
-                ) : (
-                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
-                    <div className="v4-card-grid">
-                      {standings.map((st) => (
-                        <div key={st.factionId} className="v4-module-card tone-gold">
-                          <div className="ledger-row-head">
-                            <strong style={{ color: 'var(--ink-light)' }}>{st.name}</strong>
-                            <span className="status-tag gold">
-                              {st.currentRank.label} ({st.points})
-                            </span>
-                          </div>
-                          <p className="ledger-row-desc">{st.description}</p>
-                        </div>
-                      ))}
-                    </div>
-
-                    <div className="v4-card-grid">
-                      {tierTwoClasses.map((t2) => {
-                        const evalRes = evaluatePromotionEligibility(gameState, t2.id);
-                        const baseCls = t2.parentClassId ? getClassById(t2.parentClassId) : null;
-                        return (
-                          <div key={t2.id} className="v4-module-card tone-ether">
-                            <div className="ledger-row-head">
-                              <strong style={{ display: 'inline-flex', alignItems: 'center', gap: 6, color: 'var(--ink-light)' }}>
-                                <ClassEmblemIcon classId={t2.id} size={16} />
-                                {t2.name}（二转）
-                              </strong>
-                              <span className={`status-tag ${evalRes.ok ? 'moss' : 'ether'}`}>
-                                {evalRes.ok ? '满足考核' : `前置：${baseCls?.name ?? '基础职业'}`}
-                              </span>
-                            </div>
-                            <p className="ledger-row-desc">{t2.description}</p>
-                            <div className="ledger-chips">
-                              {t2.skillIds.map((sid) => (
-                                <span key={sid} className="status-tag">{getSkillById(sid).name}</span>
-                              ))}
-                            </div>
-                            {evalRes.checks.map((chk) => (
-                              <div
-                                key={chk.key}
-                                style={{ fontSize: '0.74rem', color: chk.satisfied ? 'var(--emerald)' : 'var(--ink-dim)' }}
-                              >
-                                {chk.satisfied ? '✓' : '○'} {chk.label}（{chk.currentLabel} / {chk.requiredLabel}）
-                              </div>
-                            ))}
-                            <button
-                              type="button"
-                              className="btn-wine"
-                              disabled={!evalRes.ok}
-                              onClick={() => {
-                                promoteClass(t2.id);
-                                triggerNpcSpeech({
-                                  voiceKey: 'guild_promote',
-                                  text: `「恭喜您正式通过二转考核！以星环公会之名，为您授予「${t2.name}」高阶纹章！」`,
-                                });
-                              }}
-                            >
-                              {evalRes.ok ? `晋升为「${t2.name}」` : (evalRes.reason ?? '暂未达成晋升条件')}
-                            </button>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  </div>
-                )}
-              </>
-            )}
+                </>
+              );
+            })()}
 
             {overlay === 'blacksmith' && (() => {
               const activeRecipe =
                 filteredRecipes.find((r) => r.id === selectedRecipeId) ?? filteredRecipes[0] ?? null;
               const activeCheck = activeRecipe ? canCraftRecipe(gameState, activeRecipe.id) : null;
               const activeEq = activeRecipe && activeRecipe.output.kind === 'EQUIPMENT' ? activeRecipe.output : null;
+              const activeEqAllowed = activeEq
+                ? isEquipmentAllowedForClass(activeEq, player.classId)
+                : true;
+              const currentSlotInst = activeEq ? getEquippedInstanceForSlot(player, activeEq.slot) : null;
+              const currentSlotEq = currentSlotInst ? getEquipmentById(currentSlotInst.templateId) : null;
+              const isAlreadyEquipped = Boolean(activeEq && currentSlotInst?.templateId === activeEq.itemId);
+              const bestBagMatch = activeEq
+                ? bagEquipmentInstances.find((inst) => inst.templateId === activeEq.itemId) ?? null
+                : null;
+              const hasUpgradeInBag = Boolean(
+                bestBagMatch &&
+                  (!currentSlotInst || scoreEquipmentInstance(bestBagMatch) > scoreEquipmentInstance(currentSlotInst)),
+              );
+              const ownedInBagQty = activeEq ? (player.inventory.equipment[activeEq.itemId] ?? 0) : 0;
+              const compareRows = activeEq
+                ? buildEquipmentCompareRows(activeEq, currentSlotInst)
+                : [];
               const activeCons =
                 activeRecipe && activeRecipe.output.kind === 'CONSUMABLE'
                   ? getConsumableById(activeRecipe.output.consumableId)
@@ -724,7 +784,7 @@ export default function TownModule({
                   ? getMaterialById(activeRecipe.output.materialId)
                   : null;
               const activeDesc = activeEq
-                ? `${activeEq.slot === 'WEAPON' ? '主手兵刃' : activeEq.slot === 'ARMOR' ? '护身甲胄' : '星素饰品'} · 锻造完成后直接存入行囊，可随时穿戴提升六维属性。`
+                ? `${activeEq.slot === 'WEAPON' ? '主手兵刃' : activeEq.slot === 'ARMOR' ? '护身甲胄' : '星素饰品'} · 适用：${formatAllowedLineageLabel(activeEq.allowedClasses)}`
                 : activeCons
                   ? activeCons.description
                   : activeMat
@@ -737,56 +797,204 @@ export default function TownModule({
                 : 0;
               const copperShort = activeRecipe ? player.copper < activeRecipe.craftFee : false;
 
+              const salvageableLowGear = bagEquipmentInstances.filter(
+                (inst) => !inst.locked && getRarityRank(inst.rarity) <= getRarityRank('UNCOMMON'),
+              );
+              const salvageLowDust = salvageableLowGear.reduce(
+                (sum, inst) => sum + getRarityConfig(inst.rarity).salvageDust,
+                0,
+              );
+
               return (
                 <>
                   <div className="v10-forge-toolbar">
                     <div className="editorial-tabs" style={{ borderBottom: 'none', paddingBottom: 0 }}>
-                      {(
-                        [
-                          ['ALL', `全部蓝图 (${RECIPES_DATA.length})`],
-                          ['SMELTING', '高炉熔炼'],
-                          ['EQUIPMENT', '武器与防具'],
-                          ['CONSUMABLE', '战地补给'],
-                        ] as const
-                      ).map(([cat, label]) => (
-                        <button
-                          key={cat}
-                          type="button"
-                          className={`editorial-tab ${craftFilter === cat ? 'active' : ''}`}
-                          onClick={() => {
-                            setCraftFilter(cat);
-                            const nextList = cat === 'ALL' ? RECIPES_DATA : RECIPES_DATA.filter((r) => r.category === cat);
-                            if (nextList[0]) setSelectedRecipeId(nextList[0].id);
-                          }}
-                        >
-                          {label}
-                        </button>
-                      ))}
+                      <button
+                        type="button"
+                        className={`editorial-tab ${blacksmithMode === 'forge' ? 'active' : ''}`}
+                        onClick={() => setBlacksmithMode('forge')}
+                      >
+                        锻造蓝图 ({RECIPES_DATA.length})
+                      </button>
+                      <button
+                        type="button"
+                        className={`editorial-tab ${blacksmithMode === 'salvage' ? 'active' : ''}`}
+                        onClick={() => setBlacksmithMode('salvage')}
+                      >
+                        装备拆解台 ({bagEquipmentInstances.length})
+                      </button>
+                      {blacksmithMode === 'forge' &&
+                        (
+                          [
+                            ['ALL', '全部'],
+                            ['SMELTING', '熔炼'],
+                            ['EQUIPMENT', '兵甲'],
+                            ['CONSUMABLE', '补给'],
+                          ] as const
+                        ).map(([cat, label]) => (
+                          <button
+                            key={cat}
+                            type="button"
+                            className={`v10-filter-pill ${craftFilter === cat ? 'active' : ''}`}
+                            onClick={() => {
+                              setCraftFilter(cat);
+                              setSelectedRecipeId('');
+                            }}
+                          >
+                            {label}
+                          </button>
+                        ))}
                     </div>
 
-                    <button
-                      type="button"
-                      className={`v10-filter-pill ${onlyCraftable ? 'active' : ''}`}
-                      onClick={() => setOnlyCraftable((v) => !v)}
-                    >
-                      仅看可开炉 ({craftableCount})
-                    </button>
+                    <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
+                      <span className="status-tag gold v10-num" title="拆解装备获得的锻造星尘">
+                        ✨ 星尘 {player.forgeDust ?? 0}
+                      </span>
+                      <span
+                        className="status-tag ether v10-num"
+                        title="锻炉兄弟会声望可提高打造时暴击升阶至精良/稀有/传奇的概率"
+                      >
+                        🔨 精工暴击 +{Math.round(craftBonusChance * 100)}%
+                      </span>
+                      {blacksmithMode === 'forge' && (
+                        <>
+                          <button
+                            type="button"
+                            className={`v10-filter-pill ${onlyMyClass ? 'active' : ''}`}
+                            onClick={() => {
+                              setOnlyMyClass((v) => !v);
+                              setSelectedRecipeId('');
+                            }}
+                          >
+                            仅看本职业
+                          </button>
+                          <button
+                            type="button"
+                            className={`v10-filter-pill ${onlyCraftable ? 'active' : ''}`}
+                            onClick={() => setOnlyCraftable((v) => !v)}
+                          >
+                            仅看可开炉 ({craftableCount})
+                          </button>
+                        </>
+                      )}
+                    </div>
                   </div>
 
+                  {blacksmithMode === 'salvage' ? (
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
+                      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 8 }}>
+                        <span style={{ fontSize: '0.84rem', color: 'var(--ink-dim)' }}>
+                          拆解行囊中闲置的未锁定装备可回收「锻造星尘」（不产铜币）；已锁定装备会被自动跳过保护。
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-gold"
+                          disabled={salvageableLowGear.length === 0}
+                          onClick={() => batchSalvageEquipment('UNCOMMON')}
+                        >
+                          ✨ 一键拆解白/绿装 ({salvageableLowGear.length} 件 → +{salvageLowDust} 星尘)
+                        </button>
+                      </div>
+
+                      {bagEquipmentInstances.length === 0 ? (
+                        <div className="bag-empty-hint" style={{ padding: '28px 14px' }}>
+                          行囊中暂无未穿戴的闲置装备。前往野外讨伐魔物、开宝箱或逛商行精选货架获取装备后再来拆解吧。
+                        </div>
+                      ) : (
+                        <div className="v10-trade-grid">
+                          {bagEquipmentInstances.map((inst) => {
+                            const tpl = getEquipmentById(inst.templateId);
+                            const rCfg = getRarityConfig(inst.rarity);
+                            const ic = getItemIconUrl(inst.templateId);
+                            const s = computeEquipmentInstanceStats(inst);
+                            const statSummary = [
+                              s.atk ? `物攻+${s.atk}` : '',
+                              s.matk ? `魔攻+${s.matk}` : '',
+                              s.def ? `防御+${s.def}` : '',
+                              s.spd ? `先攻+${s.spd}` : '',
+                              s.maxHp ? `生命+${s.maxHp}` : '',
+                            ]
+                              .filter(Boolean)
+                              .join(' · ');
+                            return (
+                              <div
+                                key={inst.instanceId}
+                                className="v10-trade-card"
+                                style={{ borderColor: `${rCfg.colorHex}66` }}
+                              >
+                                <div className="v10-trade-card-top">
+                                  <div
+                                    className="stall-icon-frame"
+                                    style={{ borderColor: rCfg.colorHex }}
+                                  >
+                                    {ic && <img src={ic} alt={tpl.name} />}
+                                  </div>
+                                  <div style={{ flex: 1, minWidth: 0 }}>
+                                    <strong style={{ color: rCfg.colorHex, display: 'block', fontSize: '0.94rem' }}>
+                                      {formatInstanceDisplayName(inst)}
+                                    </strong>
+                                    <p className="ledger-row-desc" style={{ marginTop: 3 }}>
+                                      {statSummary || formatEqStats(tpl)}
+                                    </p>
+                                    {inst.rolledAffixes.length > 0 && (
+                                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 4 }}>
+                                        {inst.rolledAffixes.map((aff, i) => (
+                                          <span
+                                            key={`${aff.affixId}-${i}`}
+                                            className={`status-tag ${aff.isGreater ? 'gold' : 'ether'}`}
+                                          >
+                                            {aff.isGreater ? '★' : ''}
+                                            {aff.description}
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                </div>
+                                <div className="v10-trade-card-actions">
+                                  <button
+                                    type="button"
+                                    className="btn-ink-line sm"
+                                    onClick={() => toggleEquipmentLock(inst.instanceId)}
+                                  >
+                                    {inst.locked ? '🔓 解锁' : '🔒 锁定'}
+                                  </button>
+                                  <button
+                                    type="button"
+                                    className="btn-wine"
+                                    style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                                    disabled={inst.locked}
+                                    onClick={() => salvageEquipment(inst.instanceId)}
+                                  >
+                                    {inst.locked ? '已锁定' : `✨ 拆解 (+${rCfg.salvageDust}星尘)`}
+                                  </button>
+                                </div>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      )}
+                    </div>
+                  ) : (
                   <div className="v10-forge-bench">
                     <div className="v10-forge-list" role="listbox" aria-label="铁匠铺蓝图清单">
                       {filteredRecipes.length === 0 ? (
                         <div className="bag-empty-hint" style={{ padding: '28px 14px' }}>
-                          当前筛选下暂无可直接开炉的蓝图，可取消「仅看可开炉」查看原料产地。
+                          当前筛选下暂无蓝图，可关闭「仅看可开炉」或「仅看本职业」查看全部配方。
                         </div>
                       ) : (
                         filteredRecipes.map((rec) => {
                           const check = canCraftRecipe(gameState, rec.id);
                           const eqOut = rec.output.kind === 'EQUIPMENT' ? rec.output : null;
+                          const eqAllowed = eqOut
+                            ? isEquipmentAllowedForClass(eqOut, player.classId)
+                            : true;
+                          const eqEquipped = Boolean(eqOut && player.equipped[eqOut.slot] === eqOut.itemId);
+                          const eqBagCount = eqOut ? (player.inventory.equipment[eqOut.itemId] ?? 0) : 0;
                           const outIcon = getItemIconUrl(getRecipeIconId(rec));
                           const isSelected = activeRecipe?.id === rec.id;
                           const subText = eqOut
-                            ? formatEqStats(eqOut)
+                            ? `${formatEqStats(eqOut)}${eqEquipped ? ' · 已穿戴' : eqBagCount > 0 ? ` · 包内×${eqBagCount}` : !eqAllowed ? ' · 他职' : ''}`
                             : rec.category === 'SMELTING'
                               ? `高炉熔炼 · 产出 ×${rec.output.qty}`
                               : `战地补给 · 产出 ×${rec.output.qty}`;
@@ -797,6 +1005,7 @@ export default function TownModule({
                               role="option"
                               aria-selected={isSelected}
                               className={`v10-forge-row ${isSelected ? 'active' : ''}`}
+                              style={!eqAllowed ? { opacity: 0.68 } : undefined}
                               onClick={() => setSelectedRecipeId(rec.id)}
                             >
                               <span className={`v10-forge-thumb ${eqOut ? 'rare' : ''}`}>
@@ -807,7 +1016,7 @@ export default function TownModule({
                                 <small>{subText}</small>
                               </span>
                               <span className={`v10-forge-state v10-num ${check.ok ? 'ready' : 'wait'}`}>
-                                {check.ok ? '可开炉' : `${rec.craftFee} 铜`}
+                                {eqEquipped ? '已穿戴' : check.ok ? '可开炉' : `${rec.craftFee} 铜`}
                               </span>
                             </button>
                           );
@@ -831,9 +1040,13 @@ export default function TownModule({
                                   ? '精钢兵装'
                                   : '战地调配'}
                               {' · '}产出 ×{activeRecipe.output.qty}
+                              {isAlreadyEquipped ? ' · 已穿戴' : ownedInBagQty > 0 ? ` · 行囊已有 ×${ownedInBagQty}` : ''}
                             </span>
                             <h3>{activeRecipe.name}</h3>
                             <div className="v10-inspector-stats">
+                              {activeEq && !activeEqAllowed && (
+                                <span className="status-tag wine">当前职业不可穿戴</span>
+                              )}
                               {activeEq ? (
                                 formatEqStats(activeEq)
                                   .split(' · ')
@@ -853,6 +1066,45 @@ export default function TownModule({
 
                         <p className="v10-inspector-lore">{activeDesc}</p>
 
+                        {activeEq && compareRows.length > 0 && (
+                          <div
+                            style={{
+                              padding: '8px 10px',
+                              borderTop: '1px solid rgba(202, 163, 90, 0.25)',
+                              borderBottom: '1px solid rgba(202, 163, 90, 0.25)',
+                              display: 'flex',
+                              flexDirection: 'column',
+                              gap: 6,
+                            }}
+                          >
+                            <div className="kicker-tag" style={{ display: 'flex', justifyContent: 'space-between' }}>
+                              <span>
+                                {isAlreadyEquipped && currentSlotInst
+                                  ? `对比当前已穿戴「${formatInstanceDisplayName(currentSlotInst)}」（以下为普通底材基准）`
+                                  : currentSlotInst
+                                    ? `对比当前已穿戴「${formatInstanceDisplayName(currentSlotInst)}」（以下为普通底材基准）`
+                                    : '当前该槽位空置（穿戴后直接提升）'}
+                              </span>
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                              {compareRows.map((row) => (
+                                <span
+                                  key={row.label}
+                                  className={`status-tag ${row.delta > 0 ? 'moss' : row.delta < 0 ? 'wine' : 'gold'}`}
+                                >
+                                  {row.label} {row.curVal}→{row.nextVal}
+                                  {row.delta > 0 ? ` ▲+${row.delta}` : row.delta < 0 ? ` ▼${row.delta}` : ' ='}
+                                </span>
+                              ))}
+                            </div>
+                            {currentSlotEq && !isAlreadyEquipped && currentSlotEq.affix.id !== activeEq.affix.id && (
+                              <div style={{ fontSize: '0.76rem', color: 'var(--ink-dim)' }}>
+                                替换旧词缀：{currentSlotEq.affix.description}
+                              </div>
+                            )}
+                          </div>
+                        )}
+
                         <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
                           <div className="kicker-tag">所需原料与匠师工费</div>
                           <div className="v10-ing-list">
@@ -863,12 +1115,14 @@ export default function TownModule({
                               const met = owned >= ing.qty;
                               const ingIc = getItemIconUrl(ing.materialId);
                               const originHints = rev
-                                ? [
-                                    ...rev.sources.gatherNodes.map((g) => `${g.nodeName}采集`),
-                                    ...rev.sources.monsters.slice(0, 2).map((m) => `${m.monsterName}掉落`),
-                                    ...rev.sources.recipes.map((r) => `铁匠铺${r.recipeName}`),
-                                    ...(rev.sources.shop.available ? ['商行购买'] : []),
-                                  ].slice(0, 2)
+                                ? Array.from(
+                                    new Set([
+                                      ...rev.sources.gatherNodes.map((g) => `${g.nodeName}采集`),
+                                      ...rev.sources.monsters.map((m) => `${m.monsterName}掉落`),
+                                      ...rev.sources.recipes.map((r) => `铁匠铺${r.recipeName}`),
+                                      ...(rev.sources.shop.available ? ['商行购买'] : []),
+                                    ]),
+                                  ).slice(0, 2)
                                 : [];
 
                               return (
@@ -904,11 +1158,11 @@ export default function TownModule({
                           </div>
                         </div>
 
-                        <div className="v9-inspector-footer">
+                        <div className="v9-inspector-footer" style={{ display: 'flex', gap: 8 }}>
                           <button
                             type="button"
                             className={activeCheck.ok ? 'btn-wine' : 'btn-ink-line'}
-                            style={{ width: '100%', padding: '11px 16px' }}
+                            style={{ flex: 1, padding: '11px 16px' }}
                             disabled={!activeCheck.ok}
                             onClick={() => {
                               craft(activeRecipe.id);
@@ -920,7 +1174,7 @@ export default function TownModule({
                               } else {
                                 triggerNpcSpeech({
                                   voiceKey: 'blacksmith_craft',
-                                  text: `「听这清脆的钢鸣！「${activeRecipe.name}」成色绝佳，快收进包里装上，包你劈开铁甲岩熊的硬壳！」`,
+                                  text: `「听这清脆的钢鸣！「${activeRecipe.name}」成色绝佳，快装上试试手！」`,
                                 });
                               }
                             }}
@@ -933,10 +1187,24 @@ export default function TownModule({
                                   ? `尚缺 ${missingIngCount} 项原料（可按上方产地采集或购入）`
                                   : `工费不足（还差 ${activeRecipe.craftFee - player.copper} 铜）`}
                           </button>
+
+                          {activeEq && activeEqAllowed && bestBagMatch && (!isAlreadyEquipped || hasUpgradeInBag) && (
+                            <button
+                              type="button"
+                              className="btn-gold"
+                              style={{ padding: '11px 16px', whiteSpace: 'nowrap' }}
+                              onClick={() => equip(bestBagMatch.instanceId)}
+                            >
+                              {isAlreadyEquipped
+                                ? `换上更好 (${formatInstanceDisplayName(bestBagMatch)})`
+                                : '立即穿戴'}
+                            </button>
+                          )}
                         </div>
                       </div>
                     )}
                   </div>
+                  )}
                 </>
               );
             })()}
@@ -945,6 +1213,13 @@ export default function TownModule({
               <>
                 <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10 }}>
                   <div className="editorial-tabs" style={{ borderBottom: 'none', paddingBottom: 0 }}>
+                    <button
+                      type="button"
+                      className={`editorial-tab ${marketSub === 'featured' ? 'active' : ''}`}
+                      onClick={() => setMarketSub('featured')}
+                    >
+                      精选装备与盲盒 ({availableOffersCount + mysteryBoxRemaining})
+                    </button>
                     <button
                       type="button"
                       className={`editorial-tab ${marketSub === 'buy' ? 'active' : ''}`}
@@ -957,7 +1232,7 @@ export default function TownModule({
                       className={`editorial-tab ${marketSub === 'sell' ? 'active' : ''}`}
                       onClick={() => setMarketSub('sell')}
                     >
-                      出售行囊存货 ({sellableMats.length + sellableCons.length + sellableEquips.length})
+                      出售行囊存货 ({sellableMats.length + sellableCons.length + bagEquipmentInstances.length})
                     </button>
                     <button
                       type="button"
@@ -973,10 +1248,162 @@ export default function TownModule({
                       今日行市全货架
                     </button>
                   </div>
-                  <span className="status-tag gold v10-num">
-                    收购税率 {Math.round(MARKET_RULES_DATA.shopSellRatio * 100)}%
-                  </span>
+                  <div style={{ display: 'flex', gap: 6, alignItems: 'center', flexWrap: 'wrap' }}>
+                    {tradePerks.active && (
+                      <span className="status-tag moss v10-num">
+                        天平特使 · 买-{Math.round(tradePerks.buyDiscountRatio * 100)}% / 卖+{Math.round(tradePerks.sellBonusRatio * 100)}%
+                      </span>
+                    )}
+                    <span className="status-tag gold v10-num">
+                      收购税率 {Math.round(MARKET_RULES_DATA.shopSellRatio * 100)}%
+                    </span>
+                  </div>
                 </div>
+
+                {marketSub === 'featured' && (
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 14 }}>
+                    <div
+                      className="v10-trade-card"
+                      style={{
+                        borderColor: 'rgba(245, 184, 65, 0.55)',
+                        background: 'linear-gradient(120deg, rgba(44, 34, 20, 0.85), rgba(22, 20, 26, 0.9))',
+                      }}
+                    >
+                      <div className="v10-trade-card-top">
+                        <div className="stall-icon-frame item-rarity-rare" style={{ borderColor: '#f5b841' }}>
+                          <span style={{ fontSize: '1.35rem' }}>🎁</span>
+                        </div>
+                        <div style={{ flex: 1 }}>
+                          <div className="ledger-row-head">
+                            <strong style={{ color: '#ffd97d', fontSize: '1rem' }}>
+                              尘封铁箱（T{unlockedShopTier}）· 神秘装备盲盒
+                            </strong>
+                            <span className="status-tag gold v10-num">
+                              {mysteryBoxPrice} 铜 · 今日余 {mysteryBoxRemaining}/{RARITY_RULES_DATA.shopMysteryBoxDailyLimit}
+                            </span>
+                          </div>
+                          <p className="ledger-row-desc" style={{ marginTop: 4 }}>
+                            莉亚娜从北境旧商队收来的未拆封铁箱：开启必得「精良 / 稀有 / 传奇」实例化装备，并有机会开出 ★ 太古满值词条！
+                          </p>
+                        </div>
+                      </div>
+                      <div className="v10-trade-card-actions">
+                        <span style={{ fontSize: '0.75rem', color: '#f5b841' }}>
+                          当前商店已解锁 T{unlockedShopTier} 装备池 · 次日清晨补货
+                        </span>
+                        <button
+                          type="button"
+                          className="btn-wine"
+                          style={{ padding: '7px 16px', fontSize: '0.82rem' }}
+                          disabled={
+                            mysteryBoxRemaining <= 0 ||
+                            player.copper < mysteryBoxPrice
+                          }
+                          onClick={() => {
+                            buyMysteryBox();
+                            triggerNpcSpeech({
+                              voiceKey: 'market_buy',
+                              text: '「咔嗒——铁箱锁扣弹开了！快瞧瞧里头藏着什么成色的宝贝！」',
+                            });
+                          }}
+                        >
+                          {mysteryBoxRemaining <= 0
+                            ? '今日已售罄'
+                            : `撬开铁箱 (${mysteryBoxPrice} 铜)`}
+                        </button>
+                      </div>
+                    </div>
+
+                    <div className="v10-trade-grid">
+                      {dailyOffers.map((offer) => {
+                        const inst = offer.instance;
+                        const tpl = getEquipmentById(inst.templateId);
+                        const rCfg = getRarityConfig(inst.rarity);
+                        const ic = getItemIconUrl(inst.templateId);
+                        const allowed = isEquipmentAllowedForClass(tpl, player.classId);
+                        const effectiveOfferPrice = getPlayerFeaturedEquipmentPrice(gameState, offer.price);
+                        const s = computeEquipmentInstanceStats(inst);
+                        const statSummary = [
+                          s.atk ? `物攻+${s.atk}` : '',
+                          s.matk ? `魔攻+${s.matk}` : '',
+                          s.def ? `防御+${s.def}` : '',
+                          s.spd ? `先攻+${s.spd}` : '',
+                          s.maxHp ? `生命+${s.maxHp}` : '',
+                          s.maxEther ? `星素+${s.maxEther}` : '',
+                        ]
+                          .filter(Boolean)
+                          .join(' · ');
+
+                        return (
+                          <div
+                            key={offer.offerId}
+                            className="v10-trade-card"
+                            style={{
+                              borderColor: offer.sold ? 'rgba(160,160,160,0.22)' : `${rCfg.colorHex}88`,
+                              opacity: offer.sold ? 0.58 : 1,
+                            }}
+                          >
+                            <div className="v10-trade-card-top">
+                              <div
+                                className="stall-icon-frame"
+                                style={{ borderColor: rCfg.colorHex }}
+                              >
+                                {ic && <img src={ic} alt={tpl.name} />}
+                              </div>
+                              <div style={{ flex: 1, minWidth: 0 }}>
+                                <div className="ledger-row-head">
+                                  <strong style={{ color: rCfg.colorHex, fontSize: '0.94rem' }}>
+                                    {formatInstanceDisplayName(inst)}
+                                  </strong>
+                                  <span className="status-tag gold v10-num">
+                                    {effectiveOfferPrice} 铜
+                                    {effectiveOfferPrice < offer.price ? ` (原 ${offer.price})` : ''}
+                                  </span>
+                                </div>
+                                <p className="ledger-row-desc" style={{ marginTop: 4 }}>
+                                  {statSummary} · {allowed ? '本职可用' : '他职兵装'}
+                                </p>
+                                {inst.rolledAffixes.length > 0 && (
+                                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, marginTop: 5 }}>
+                                    {inst.rolledAffixes.map((aff, i) => (
+                                      <span
+                                        key={`${aff.affixId}-${i}`}
+                                        className={`status-tag ${aff.isGreater ? 'gold' : 'ether'}`}
+                                      >
+                                        {aff.isGreater ? '★' : ''}
+                                        {aff.description}
+                                      </span>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+                            <div className="v10-trade-card-actions">
+                              <span style={{ fontSize: '0.73rem', color: 'var(--ink-dim)' }}>
+                                ✦ {tpl.affix.description}
+                              </span>
+                              <button
+                                type="button"
+                                className="btn-wine"
+                                style={{ padding: '5px 14px', fontSize: '0.78rem', flexShrink: 0 }}
+                                disabled={offer.sold || player.copper < effectiveOfferPrice}
+                                onClick={() => {
+                                  buyFeaturedEquipment(offer.offerId);
+                                  triggerNpcSpeech({
+                                    voiceKey: 'market_buy',
+                                    text: `「这件「${formatInstanceDisplayName(inst)}」可是今日商队头号好货，已经为您收入行囊啦！」`,
+                                  });
+                                }}
+                              >
+                                {offer.sold ? '已售罄' : '购入装备'}
+                              </button>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
 
                 {marketSub === 'buy' && (
                   <div className="v10-trade-grid">
@@ -984,6 +1411,7 @@ export default function TownModule({
                       const cons = getConsumableById(q.consumableId);
                       const owned = player.inventory.consumables[cons.id] ?? 0;
                       const ic = getItemIconUrl(cons.id);
+                      const effectiveConsBuy = getPlayerConsumableTradePrices(gameState, cons.id).buyPrice;
                       return (
                         <div key={cons.id} className="v10-trade-card">
                           <div className="v10-trade-card-top">
@@ -994,7 +1422,9 @@ export default function TownModule({
                             <div style={{ flex: 1, minWidth: 0 }}>
                               <div className="ledger-row-head">
                                 <strong style={{ color: 'var(--ink-light)', fontSize: '0.94rem' }}>{cons.name}</strong>
-                                <span className="status-tag gold v10-num">{q.buyPrice} 铜</span>
+                                <span className="status-tag gold v10-num">
+                                  {effectiveConsBuy} 铜{effectiveConsBuy < q.buyPrice ? ` (原 ${q.buyPrice})` : ''}
+                                </span>
                               </div>
                               <p className="ledger-row-desc" style={{ marginTop: 4 }}>{cons.description}</p>
                             </div>
@@ -1005,7 +1435,7 @@ export default function TownModule({
                               type="button"
                               className="btn-wine"
                               style={{ padding: '5px 14px', fontSize: '0.78rem' }}
-                              disabled={player.copper < q.buyPrice}
+                              disabled={player.copper < effectiveConsBuy}
                               onClick={() => {
                                 buyConsumable(cons.id, 1);
                                 triggerNpcSpeech({
@@ -1026,6 +1456,7 @@ export default function TownModule({
                         const owned = player.inventory.materials[q.materialId] ?? 0;
                         const deltaPct = q.changeFromBasePct;
                         const ic = getItemIconUrl(q.materialId);
+                        const effectiveMatBuy = getPlayerMaterialTradePrices(gameState, q.materialId).buyPrice;
                         return (
                           <div key={q.materialId} className="v10-trade-card">
                             <div className="v10-trade-card-top">
@@ -1037,7 +1468,7 @@ export default function TownModule({
                                 <div className="ledger-row-head">
                                   <strong style={{ color: 'var(--ink-light)', fontSize: '0.94rem' }}>{q.name}</strong>
                                   <span className={`status-tag v10-num ${deltaPct > 0 ? 'wine' : deltaPct < 0 ? 'moss' : 'gold'}`}>
-                                    {q.buyPrice} 铜 {deltaPct !== 0 ? `(${deltaPct > 0 ? '+' : ''}${deltaPct}%)` : ''}
+                                    {effectiveMatBuy} 铜{effectiveMatBuy < q.buyPrice ? ` (原 ${q.buyPrice})` : ''} {deltaPct !== 0 ? `(${deltaPct > 0 ? '+' : ''}${deltaPct}%)` : ''}
                                   </span>
                                 </div>
                                 <p className="ledger-row-desc" style={{ marginTop: 4 }}>
@@ -1053,7 +1484,7 @@ export default function TownModule({
                                 <button
                                   type="button"
                                   className="btn-ink-line gold sm"
-                                  disabled={player.copper < q.buyPrice || q.stockHaltedByBlockade}
+                                  disabled={player.copper < effectiveMatBuy || q.stockHaltedByBlockade}
                                   onClick={() => {
                                     buyMaterial(q.materialId, 1);
                                     triggerNpcSpeech({
@@ -1067,7 +1498,7 @@ export default function TownModule({
                                 <button
                                   type="button"
                                   className="btn-ink-line sm"
-                                  disabled={player.copper < q.buyPrice * 3 || q.stockHaltedByBlockade}
+                                  disabled={player.copper < effectiveMatBuy * 3 || q.stockHaltedByBlockade}
                                   onClick={() => {
                                     buyMaterial(q.materialId, 3);
                                     triggerNpcSpeech({
@@ -1089,9 +1520,8 @@ export default function TownModule({
                 {marketSub === 'sell' && (
                   <div className="v10-trade-grid">
                     {sellableMats.map(([matId, qty]) => {
-                      const quote = matQuotes.find((q) => q.materialId === matId);
                       const mat = getMaterialById(matId);
-                      const sellPrice = quote?.sellPrice ?? Math.floor(mat.basePrice * 0.5);
+                      const sellPrice = getPlayerMaterialTradePrices(gameState, matId).sellPrice;
                       const ic = getItemIconUrl(matId);
                       return (
                         <div key={matId} className="v10-trade-card">
@@ -1143,10 +1573,9 @@ export default function TownModule({
                       );
                     })}
                     {sellableCons.map(([cid, qty]) => {
-                      const quote = consQuotes.find((q) => q.consumableId === cid);
                       const cons = CONSUMABLES_DATA.find((c) => c.id === cid);
                       if (!cons) return null;
-                      const sellPrice = quote?.sellPrice ?? Math.floor(cons.basePrice * 0.5);
+                      const sellPrice = getPlayerConsumableTradePrices(gameState, cid).sellPrice;
                       const ic = getItemIconUrl(cid);
                       return (
                         <div key={cid} className="v10-trade-card">
@@ -1179,44 +1608,60 @@ export default function TownModule({
                         </div>
                       );
                     })}
-                    {sellableEquips.map(([eqId, qty]) => {
-                      const eq = getEquipmentById(eqId);
-                      const price = getEquipmentSellPrice(eqId);
-                      const ic = getItemIconUrl(eqId);
+                    {bagEquipmentInstances.map((inst) => {
+                      const eq = getEquipmentById(inst.templateId);
+                      const rCfg = getRarityConfig(inst.rarity);
+                      const price = getEquipmentSellPrice(eq.itemId);
+                      const ic = getItemIconUrl(eq.itemId);
                       return (
-                        <div key={eqId} className="v10-trade-card">
+                        <div
+                          key={inst.instanceId}
+                          className="v10-trade-card"
+                          style={{ borderColor: `${rCfg.colorHex}66` }}
+                        >
                           <div className="v10-trade-card-top">
-                            <div className="stall-icon-frame item-rarity-rare">
+                            <div
+                              className="stall-icon-frame"
+                              style={{ borderColor: rCfg.colorHex }}
+                            >
                               {ic && <img src={ic} alt={eq.name} />}
-                              <span className="stall-owned-badge">×{qty}</span>
                             </div>
                             <div style={{ flex: 1 }}>
-                              <strong style={{ color: 'var(--ink-light)', display: 'block', fontSize: '0.94rem' }}>{eq.name}</strong>
-                              <span className="status-tag gold v10-num" style={{ marginTop: 4 }}>收购 {price} 铜</span>
+                              <strong style={{ color: rCfg.colorHex, display: 'block', fontSize: '0.94rem' }}>
+                                {formatInstanceDisplayName(inst)}
+                              </strong>
+                              <span className="status-tag gold v10-num" style={{ marginTop: 4 }}>
+                                收购 {price} 铜 {inst.locked ? '· 🔒 已锁定' : ''}
+                              </span>
                             </div>
                           </div>
                           <div className="v10-trade-card-actions">
-                            <span style={{ fontSize: '0.73rem', color: 'var(--ink-dim)' }}>{formatEqStats(eq)}</span>
+                            <span style={{ fontSize: '0.73rem', color: 'var(--ink-dim)' }}>
+                              {inst.rolledAffixes.length > 0
+                                ? `${inst.rolledAffixes.length} 条随机词条（建议去铁匠铺拆解星尘）`
+                                : formatEqStats(eq)}
+                            </span>
                             <button
                               type="button"
                               className="btn-ink-line sm"
+                              disabled={inst.locked}
                               onClick={() => {
-                                sellEquipment(eqId, 1);
+                                sellEquipment(inst.instanceId, 1);
                                 triggerNpcSpeech({
                                   voiceKey: 'market_sell',
-                                  text: `「这件「${eq.name}」品相极佳，${price} 铜已经全数点清啦。」`,
+                                  text: `「这件「${formatInstanceDisplayName(inst)}」品相极佳，${price} 铜已经全数点清啦。」`,
                                 });
                               }}
                             >
-                              卖 ×1
+                              {inst.locked ? '🔒 锁定' : `售出 (+${price}铜)`}
                             </button>
                           </div>
                         </div>
                       );
                     })}
-                    {sellableMats.length === 0 && sellableCons.length === 0 && sellableEquips.length === 0 && (
+                    {sellableMats.length === 0 && sellableCons.length === 0 && bagEquipmentInstances.length === 0 && (
                       <div className="bag-empty-hint" style={{ gridColumn: '1 / -1' }}>
-                        行囊中暂无可出售物资，前往青苔林道或赤铁矿谷采集与讨伐后再来变现吧。
+                        行囊中暂无可出售物资，前往青苔林道、赤铁矿谷或霜星裂谷采集与讨伐后再来变现吧。
                       </div>
                     )}
                   </div>
@@ -1233,10 +1678,14 @@ export default function TownModule({
                 <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 14 }}>
                   <div className="v4-module-card tone-emerald">
                     <strong style={{ color: 'var(--ink-light)', fontSize: '1rem' }}>炉火整休</strong>
-                    <p className="ledger-row-desc">在暖炉与麦酒旁充分休整，恢复全部生命与星素，准备次日探索。</p>
+                    <p className="ledger-row-desc">
+                      花费 {tavernRestCost} 铜在暖炉与麦酒旁休整一夜，回满全部生命、星素与精力，并推进至次日清晨 08:00
+                      {tavernRestCost < MARKET_RULES_DATA.tavernRestCopperCost ? '（已享晨星圣堂 8 折）' : ''}。
+                    </p>
                     <button
                       type="button"
                       className="btn-wine"
+                      disabled={player.copper < tavernRestCost}
                       onClick={() => {
                         restAtTavern();
                         triggerNpcSpeech({
@@ -1245,7 +1694,9 @@ export default function TownModule({
                         });
                       }}
                     >
-                      炉火整休 · 恢复全状态
+                      {player.copper < tavernRestCost
+                        ? `铜币不足（需 ${tavernRestCost} 铜）`
+                        : `炉火整休 · 恢复全状态（${tavernRestCost} 铜）`}
                     </button>
                   </div>
                   <div className="v4-module-card tone-ether">
@@ -1360,46 +1811,32 @@ export default function TownModule({
 
   return (
     <>
-      <div className="v8-pennant-stack">
+      <div className="zen-action-list">
         {(['guild', 'blacksmith', 'market', 'tavern'] as const).map((fid) => {
           const info = FACILITY_INFO[fid];
           const badge = getBadge(fid);
           return (
-            <button
+            <FramelessActionItem
               key={fid}
-              type="button"
-              className="v8-heraldic-pennant"
+              icon={<MedievalGlyph kind={fid} size={18} />}
+              title={info.name}
+              meta={badge ? badge.text : info.subtitle}
+              metaTone={badge ? badge.tone : 'gold'}
               onClick={() => openFacility(fid)}
-            >
-              <span className="v8-pennant-crest">
-                <MedievalGlyph kind={fid} size={18} />
-              </span>
-              <span className="v8-pennant-body">
-                <span className="v8-pennant-head">
-                  <strong>{info.name}</strong>
-                  {badge && <em className={`v8-wax-chip ${badge.tone}`}>{badge.text}</em>}
-                </span>
-                <small>{info.subtitle}</small>
-              </span>
-            </button>
+            />
           );
         })}
 
-        <button
-          type="button"
-          className="v8-heraldic-pennant expedition"
+        <div className="zen-action-sep" aria-hidden="true" />
+
+        <FramelessActionItem
+          primary
+          icon={<MedievalGlyph kind="map" size={19} />}
+          title="启程出城 · 展开舆图"
+          meta={`${adjacent.length} 条北境古道`}
+          metaTone="gold"
           onClick={() => onOpenMap?.()}
-        >
-          <span className="v8-pennant-crest">
-            <MedievalGlyph kind="map" size={20} />
-          </span>
-          <span className="v8-pennant-body">
-            <span className="v8-pennant-head">
-              <strong>启程出城 · 展开舆图</strong>
-            </span>
-            <small>{adjacent.length} 条北境古道待行军</small>
-          </span>
-        </button>
+        />
       </div>
 
       {renderFacilityStage()}

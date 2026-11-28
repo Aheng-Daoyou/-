@@ -123,6 +123,32 @@
     }
   },
   {
+    "id": "quest_clear_gorge_road",
+    "name": "紧急委托：疏通赤铁商路",
+    "factionId": "faction_astral_ring",
+    "regionId": "region_red_iron_gorge",
+    "category": "ROAD_CLEARANCE",
+    "repeatable": true,
+    "initialStatus": "LOCKED",
+    "triggerCondition": {
+      "type": "EDGE_DISRUPTED",
+      "edgeId": "edge_greythorn_gorge_entrance"
+    },
+    "description": "赤铁矿谷的「赤爪岩蜥」群逼近旧矿道口导致矿谷商路受阻！立刻击杀 4 只赤爪岩蜥以恢复灰棘堡矿道通行。",
+    "objectives": [
+      {
+        "type": "KILL_MONSTER",
+        "monsterId": "mon_red_claw_lizard",
+        "count": 4
+      }
+    ],
+    "rewards": {
+      "copper": 240,
+      "exp": 115,
+      "reputation": 85
+    }
+  },
+  {
     "id": "quest_rime_wolf_cull",
     "name": "霜星边防：猎杀霜刃苍狼",
     "factionId": "faction_astral_ring",

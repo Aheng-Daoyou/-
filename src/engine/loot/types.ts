@@ -1,5 +1,5 @@
 import type { PityTracker, RngState } from '../rng.ts';
-import type { FactEvent } from '../types.ts';
+import type { EquipmentInstance, FactEvent } from '../types.ts';
 
 export type LootSlotKind = 'A' | 'B' | 'C';
 
@@ -30,6 +30,7 @@ export interface LootResult {
   readonly expReward: number;
   readonly copperReward: number;
   readonly drops: readonly LootDropItem[];
+  readonly equipmentDrops?: readonly EquipmentInstance[];
   readonly slotBEmptyRemoved: boolean;
   readonly slotBRolledEmpty: boolean;
   readonly slotCDetails: readonly SlotCResolutionDetail[];

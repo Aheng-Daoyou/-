@@ -212,13 +212,13 @@ export function SystemOptionsDrawer({
               </button>
             </div>
             <label style={{ display: 'flex', flexDirection: 'column', gap: 4, fontSize: '0.74rem', color: 'var(--ink-dim)' }}>
-              <span>DeepSeek API Key（可选；留空时自动使用服务端 .env 中的 DEEPSEEK_API_KEY）</span>
+              <span>DeepSeek API Key（可选，仅保存于本机浏览器；需开发服 /api/deepseek 代理或自建反向代理，静态托管无代理时自动降级本地模板）</span>
               <input
                 type="password"
                 className="v4-input"
                 value={aiSettings.apiKey}
                 onChange={(e) => setDeepseekApiKey(e.target.value)}
-                placeholder="sk-...（仅经本地 /api/deepseek 代理转发，严禁浏览器直连）"
+                placeholder="sk-...（仅经同源 /api/deepseek 代理转发，严禁浏览器直连）"
                 autoComplete="off"
               />
             </label>

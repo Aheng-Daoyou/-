@@ -18,6 +18,11 @@
         "affinityDelta": 0,
         "grantMaterialId": "mat_tough_moss_shell",
         "grantMaterialQty": 2,
+        "grantEquipmentChest": {
+          "regionId": "region_moss_trail",
+          "minRarity": "UNCOMMON",
+          "maxRarity": "RARE"
+        },
         "triggerCombatMonsterId": null
       },
       {
@@ -170,6 +175,11 @@
         "affinityDelta": 8,
         "grantMaterialId": "mat_refined_iron_ingot",
         "grantMaterialQty": 1,
+        "grantEquipmentChest": {
+          "regionId": "region_red_iron_gorge",
+          "minRarity": "UNCOMMON",
+          "maxRarity": "LEGENDARY"
+        },
         "triggerCombatMonsterId": null
       },
       {
@@ -322,6 +332,11 @@
         "affinityDelta": 8,
         "grantMaterialId": "mat_froststar_shard",
         "grantMaterialQty": 2,
+        "grantEquipmentChest": {
+          "regionId": "region_froststar_rift",
+          "minRarity": "RARE",
+          "maxRarity": "LEGENDARY"
+        },
         "triggerCombatMonsterId": null
       },
       {

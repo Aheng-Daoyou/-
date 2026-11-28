@@ -3,7 +3,9 @@ import {
   computePlayerStats,
   getBaseClasses,
   getClassSkills,
+  getEquippedIdList,
   getMaterialById,
+  getStarterEquippedForClass,
   type SkillTag,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
@@ -42,8 +44,9 @@ export default function CharacterCreateScreen({
   const [busy, setBusy] = useState(false);
 
   const cls = BASE_CLASSES[selectedIdx] ?? BASE_CLASSES[0];
-  const lv1Stats = computePlayerStats(cls.id, 1, []);
-  const lv6Stats = computePlayerStats(cls.id, 6, []);
+  const starterEquippedIds = getEquippedIdList(getStarterEquippedForClass(cls.id));
+  const lv1Stats = computePlayerStats(cls.id, 1, starterEquippedIds);
+  const lv6Stats = computePlayerStats(cls.id, 6, starterEquippedIds);
   const skills = getClassSkills(cls.id);
   const activeSkill = skills[Math.min(selectedSkillIdx, skills.length - 1)] ?? skills[0];
 

@@ -1,18 +1,22 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import {
   canExecuteAction,
   CONSUMABLES_DATA,
+  formatInstanceDisplayName,
   getClassSkills,
   getCompanionById,
   getEffectivePlayerDef,
+  getEquipmentById,
   getMaterialById,
   getMonsterById,
+  getRarityConfig,
   type CombatAction,
   type SkillData,
   type SkillTag,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import portraitMedallionUrl from '../art/ui/ui_portrait_medallion.webp';
+import { playCombatSfx } from '../audio/soundEngine.ts';
 import { ART_ASSET_OVERRIDES, getItemIconUrl } from '../components/ArtSlot.tsx';
 import { ArmorCrystalRow, MedievalGlyph } from '../components/ChronicleOrnament.tsx';
 import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
@@ -38,14 +42,46 @@ const INTENT_NAMES: Record<string, string> = {
 
 type StrikeVfxKind = 'slash' | 'break' | 'arcane' | 'counter' | 'heal';
 
+function getSkillCounterHint(
+  skill: SkillData,
+  intentType: string | undefined,
+  enemyArmorStacks: number,
+  enemyBrokenTurns: number,
+  enemyBurrowed: boolean,
+): { readonly label: string; readonly tone: 'gold' | 'crimson' | 'emerald' } | null {
+  if ((intentType === 'CHARGE' || intentType === 'HEAVY_ATTACK') && skill.tags.includes('ARMOR_BREAK')) {
+    return { label: '可破甲打断', tone: 'crimson' };
+  }
+  if ((intentType === 'HEAVY_ATTACK' || intentType === 'ATTACK' || intentType === 'DEBUFF_ATTACK') && skill.tags.includes('COUNTER')) {
+    return { label: '可架势反击', tone: 'emerald' };
+  }
+  if (enemyBurrowed && (skill.tags.includes('DOMAIN') || skill.tags.includes('ENCHANT'))) {
+    return { label: '克制钻地', tone: 'gold' };
+  }
+  if ((intentType === 'BUFF_ARMOR' || enemyArmorStacks > 0) && skill.tags.includes('ARMOR_BREAK')) {
+    return { label: '削减岩甲', tone: 'gold' };
+  }
+  if (enemyBrokenTurns > 0 && (skill.powerMultiplier ?? 0) >= 1.2) {
+    return { label: '破防增伤', tone: 'crimson' };
+  }
+  return null;
+}
+
+type TurnPhase = 'IDLE' | 'PLAYER_TURN' | 'ENEMY_TURN' | 'COUNTER_BEAT';
+
 interface CombatFxState {
   key: number;
   vfxKind: StrikeVfxKind;
+  castName: string;
+  enemyActionName: string;
   playerDmg: number;
   enemyDmg: number;
+  healAmt: number;
   armorBroken: boolean;
+  interrupted: boolean;
   evaded: boolean;
   countered: boolean;
+  playerFirst: boolean;
   label: string;
 }
 
@@ -155,27 +191,64 @@ export default function CombatModule() {
   const combatAction = useGameStore((s) => s.combatAction);
   const dismissCombat = useGameStore((s) => s.dismissCombat);
   const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
+  const voiceEnabled = useUiSettingsStore((s) => s.voiceEnabled);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
   const [targetIdx, setTargetIdx] = useState(0);
   const [preferReagent, setPreferReagent] = useState(false);
   const [showLog, setShowLog] = useState(false);
   const [hitFx, setHitFx] = useState<CombatFxState | null>(null);
-  const [fxPlaying, setFxPlaying] = useState(false);
+  const [turnPhase, setTurnPhase] = useState<TurnPhase>('IDLE');
   const [canConfirmSettlement, setCanConfirmSettlement] = useState(false);
+  const fxTimersRef = useRef<number[]>([]);
+
+  const playerPhase = turnPhase === 'PLAYER_TURN';
+  const enemyPhase = turnPhase === 'ENEMY_TURN';
+  const counterPhase = turnPhase === 'COUNTER_BEAT';
+  const isTurnBusy = turnPhase !== 'IDLE';
 
   const combat = gameState?.activeCombat ?? null;
   const classSkills = combat ? getClassSkills(combat.player.classId) : [];
+
+  const enemiesForTrail = combat ? (combat.enemies && combat.enemies.length > 0 ? combat.enemies : [combat.enemy]) : [];
+  const trailTargetIdx =
+    enemiesForTrail[targetIdx] && enemiesForTrail[targetIdx].hp > 0
+      ? targetIdx
+      : Math.max(0, enemiesForTrail.findIndex((e) => e.hp > 0));
+  const curEnemyHpPct = combat
+    ? Math.min(100, Math.round(((enemiesForTrail[trailTargetIdx] ?? combat.enemy).hp / Math.max(1, (enemiesForTrail[trailTargetIdx] ?? combat.enemy).maxHp)) * 100))
+    : 100;
+  const curPlayerHpPct = combat
+    ? Math.min(100, Math.round((combat.player.hp / Math.max(1, combat.player.maxHp)) * 100))
+    : 100;
+
+  const [enemyHpTrail, setEnemyHpTrail] = useState(curEnemyHpPct);
+  const [playerHpTrail, setPlayerHpTrail] = useState(curPlayerHpPct);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setEnemyHpTrail(curEnemyHpPct), 220);
+    return () => window.clearTimeout(t);
+  }, [curEnemyHpPct]);
+
+  useEffect(() => {
+    const t = window.setTimeout(() => setPlayerHpTrail(curPlayerHpPct), 380);
+    return () => window.clearTimeout(t);
+  }, [curPlayerHpPct]);
 
   useEffect(() => {
     if (!combat || combat.status === 'ONGOING') {
       setCanConfirmSettlement(false);
       return;
     }
+    if (combat.status === 'VICTORY') {
+      playCombatSfx('victory', voiceEnabled);
+    } else if (combat.status === 'DEFEAT') {
+      playCombatSfx('defeat', voiceEnabled);
+    }
     setCanConfirmSettlement(false);
     const guardTimer = window.setTimeout(() => setCanConfirmSettlement(true), 380);
     return () => window.clearTimeout(guardTimer);
-  }, [combat?.status]);
+  }, [combat?.status, voiceEnabled]);
 
   useEffect(() => {
     if (!combat || combat.status === 'ONGOING' || !canConfirmSettlement) return;
@@ -190,15 +263,30 @@ export default function CombatModule() {
   }, [combat?.status, canConfirmSettlement, dismissCombat]);
 
   useEffect(() => {
-    if (!hitFx) return;
-    setFxPlaying(true);
-    const timer = window.setTimeout(() => setFxPlaying(false), 780);
-    return () => window.clearTimeout(timer);
-  }, [hitFx?.key]);
+    return () => {
+      fxTimersRef.current.forEach((id) => window.clearTimeout(id));
+    };
+  }, []);
 
   const executeTurn = (act: CombatAction) => {
-    if (!combat) return;
+    if (!combat || isTurnBusy) return;
     const prevLen = combat.log.length;
+    const prevPlayerHp = combat.player.hp;
+    const activeTargetBefore =
+      (combat.enemies && combat.enemies.length > 0 ? combat.enemies[trailTargetIdx] : combat.enemy) ?? combat.enemy;
+    const playerFirst = combat.player.spd >= activeTargetBefore.spd;
+    const enemyIntentLabel =
+      (combat.nextEnemyIntents?.[trailTargetIdx] ?? combat.nextEnemyIntent)?.label ?? '猛击';
+
+    let castName = '';
+    if (act.type === 'USE_SKILL') {
+      castName = classSkills.find((s) => s.id === act.skillId)?.name ?? '';
+    } else if (act.type === 'RELEASE_CHANT') {
+      castName = combat.player.chanting?.skillName ?? '星素解放';
+    } else if (act.type === 'USE_CONSUMABLE') {
+      castName = CONSUMABLES_DATA.find((c) => c.id === act.consumableId)?.name ?? '使用药剂';
+    }
+
     combatAction(act);
     const updated = useGameStore.getState().gameState?.activeCombat;
     if (!updated || updated.log.length <= prevLen) return;
@@ -209,9 +297,14 @@ export default function CombatModule() {
     const enemyDmg = newEvents
       .filter((e) => e.type === 'DAMAGE_DEALT' && e.actor === 'ENEMY')
       .reduce((acc, e) => acc + (typeof e.payload.damage === 'number' ? e.payload.damage : 0), 0);
+    const healAmt = Math.max(0, updated.player.hp - prevPlayerHp + enemyDmg);
     const armorBroken = newEvents.some((e) => e.type === 'ARMOR_BROKEN');
+    const interrupted = newEvents.some((e) => e.type === 'ENEMY_CHARGE_INTERRUPTED');
     const evaded = newEvents.some((e) => e.type === 'ATTACK_EVADED' && e.actor === 'PLAYER');
     const countered = newEvents.some((e) => e.type === 'COUNTER_TRIGGERED');
+    const enemyActed =
+      enemyDmg > 0 ||
+      newEvents.some((e) => e.actor === 'ENEMY' && !['ENEMY_CHARGE_INTERRUPTED'].includes(e.type));
 
     let vfxKind: StrikeVfxKind = 'slash';
     if (act.type === 'USE_CONSUMABLE') {
@@ -234,24 +327,80 @@ export default function CombatModule() {
 
     const notable = newEvents.find((e) =>
       [
-        'ARMOR_BROKEN',
         'ENEMY_CHARGE_INTERRUPTED',
+        'ARMOR_BROKEN',
         'COUNTER_TRIGGERED',
         'ATTACK_EVADED',
         'CHANT_STARTED',
         'SHIELD_GAINED',
       ].includes(e.type),
     );
+
+    // 严格按先攻顺序进行交替回合演出（先手行动 → 结算停顿 → 后手反击 → 反击追击 → 回到玩家回合）
+    fxTimersRef.current.forEach((id) => window.clearTimeout(id));
+    fxTimersRef.current = [];
+
     setHitFx({
       key: updated.log.length,
       vfxKind,
+      castName,
+      enemyActionName: enemyIntentLabel,
       playerDmg,
       enemyDmg,
+      healAmt,
       armorBroken,
+      interrupted,
       evaded,
       countered,
+      playerFirst,
       label: notable?.message ?? newEvents[0]?.message ?? '',
     });
+
+    const playPlayerSfx = () => {
+      if (evaded) playCombatSfx('evade', voiceEnabled);
+      else if (armorBroken || interrupted) playCombatSfx('break', voiceEnabled);
+      else playCombatSfx(vfxKind, voiceEnabled);
+    };
+
+    if (playerFirst || !enemyActed) {
+      // 玩家先手
+      setTurnPhase('PLAYER_TURN');
+      playPlayerSfx();
+
+      if (enemyActed && updated.status === 'ONGOING') {
+        const tEnemy = window.setTimeout(() => {
+          setTurnPhase('ENEMY_TURN');
+          playCombatSfx(enemyDmg > 0 ? 'enemy_hit' : 'counter', voiceEnabled);
+        }, 680);
+        fxTimersRef.current.push(tEnemy);
+
+        if (countered) {
+          const tCounter = window.setTimeout(() => {
+            setTurnPhase('COUNTER_BEAT');
+            playCombatSfx('slash', voiceEnabled);
+          }, 1260);
+          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1820);
+          fxTimersRef.current.push(tCounter, tDone);
+        } else {
+          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1320);
+          fxTimersRef.current.push(tDone);
+        }
+      } else {
+        const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 760);
+        fxTimersRef.current.push(tDone);
+      }
+    } else {
+      // 敌方先手 → 敌方出手 → 玩家接招反打
+      setTurnPhase('ENEMY_TURN');
+      playCombatSfx(enemyDmg > 0 ? 'enemy_hit' : 'counter', voiceEnabled);
+
+      const tPlayer = window.setTimeout(() => {
+        setTurnPhase('PLAYER_TURN');
+        playPlayerSfx();
+      }, 640);
+      const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1360);
+      fxTimersRef.current.push(tPlayer, tDone);
+    }
   };
 
   useEffect(() => {
@@ -350,10 +499,74 @@ export default function CombatModule() {
   return (
     <section
       className={`v17-combat-shell ${
-        fxPlaying && combatShakeEnabled && hitFx?.armorBroken ? 'v14-stage-break-shake' : ''
+        combatShakeEnabled && playerPhase && hitFx?.armorBroken
+          ? 'cbt-break-quake'
+          : combatShakeEnabled && (playerPhase && hitFx && hitFx.playerDmg > 0)
+            ? 'cbt-hit-shake'
+            : combatShakeEnabled && enemyPhase && hitFx && hitFx.enemyDmg > 0
+              ? 'cbt-hurt-shake'
+              : ''
       }`}
-      aria-label="星辉曜蓝无框战术战台"
+      aria-label="战术战斗舞台"
     >
+      {/* 全屏打击反馈光效层：破防金闪 / 受击绯红边缘闪 / 招式斩击宣名 */}
+      {playerPhase && hitFx?.armorBroken && (
+        <div key={`brk-${hitFx.key}`} className="cbt-break-flash" aria-hidden="true" />
+      )}
+      {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
+        <div key={`hrt-${hitFx.key}`} className="cbt-hurt-vignette" aria-hidden="true" />
+      )}
+      {/* 顶部清晰回合阶段横幅（明确交代「你的回合 / 玩家出招 / 敌方回合 / 反击触发」，告别各打各的） */}
+      {ongoing && (
+        <div
+          key={`phase-${turnPhase}-${hitFx?.key ?? 0}`}
+          className={`cbt-phase-banner phase-${turnPhase.toLowerCase()}`}
+          aria-live="polite"
+        >
+          <span className="cbt-phase-diamond" aria-hidden="true" />
+          <strong>
+            {turnPhase === 'IDLE'
+              ? `第 ${combat.turn} 回合 · 你的回合`
+              : turnPhase === 'PLAYER_TURN'
+                ? `${gameState.player.name} · ${hitFx?.castName || '发起攻击'}`
+                : turnPhase === 'COUNTER_BEAT'
+                  ? `精准格挡 · 迎击反斩！`
+                  : `敌方回合 · ${enemy.name}「${hitFx?.enemyActionName || '反击'}」`}
+          </strong>
+          {turnPhase === 'IDLE' && intent && (
+            <small>敌方下回合将发动「{intent.label}」· 请见招拆招</small>
+          )}
+        </div>
+      )}
+
+      {/* 左侧战场实景主角立绘（真正站上战场与右侧魔物面对面对峙、冲锋斩击与受击后退！） */}
+      <div
+        className={`cbt-hero-arena-figure ${
+          playerPhase || counterPhase ? 'is-lunging' : ''
+        } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'is-hit' : ''} ${
+          turnPhase === 'IDLE' ? 'is-active-turn' : ''
+        }`}
+        aria-hidden="true"
+      >
+        <div className="cbt-hero-ground-shadow" />
+        <img
+          src={ART_ASSET_OVERRIDES[player.classId]}
+          alt={player.className}
+          className="cbt-hero-arena-img"
+        />
+        {(playerPhase || enemyPhase || counterPhase) && hitFx && (
+          <HeroAuraVfx kind={hitFx.vfxKind} tookHit={enemyPhase && hitFx.enemyDmg > 0} />
+        )}
+        {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
+          <div className="cbt-hero-dmg-pop">−{hitFx.enemyDmg}</div>
+        )}
+        {playerPhase && hitFx && hitFx.healAmt > 0 && (
+          <div className="cbt-hero-heal-pop">+{hitFx.healAmt}</div>
+        )}
+        {counterPhase && (
+          <div className="cbt-break-callout">COUNTER! 迎击反斩</div>
+        )}
+      </div>
       {/* 1. 顶部极简星辉丝带回合序 + 战报圆章（零泥褐、零方块） */}
       <div className="v17-top-bar">
         <div className="v17-top-left">
@@ -472,37 +685,48 @@ export default function CombatModule() {
         )}
 
         <div
-          key={fxPlaying && hitFx ? `enemy-fx-${hitFx.key}` : 'enemy-idle'}
+          key={playerPhase && hitFx ? `enemy-fx-${hitFx.key}` : enemyPhase && hitFx ? `enemy-lunge-${hitFx.key}` : 'enemy-idle'}
           className={`v16-enemy-figure ${ongoing ? 'v14-grounded-breath' : 'v10-enemy-defeated'} ${
             isBoss ? 'boss' : ''
           } ${
-            fxPlaying && combatShakeEnabled && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken)
-              ? 'v16-enemy-hit'
+            playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken)
+              ? 'cbt-enemy-hit-flash'
               : ''
-          } ${fxPlaying && hitFx && hitFx.evaded ? 'v16-enemy-evade' : ''} ${
-            fxPlaying && hitFx && hitFx.enemyDmg > 0 ? 'v16-enemy-lunge-left' : ''
+          } ${playerPhase && hitFx && hitFx.evaded ? 'v16-enemy-evade' : ''} ${
+            enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'cbt-enemy-lunge' : ''
           }`}
         >
           <div className={`v14-ground-shadow ${isBoss ? 'boss' : ''}`} aria-hidden="true" />
           <img src={ART_ASSET_OVERRIDES[enemy.monsterId]} alt={enemy.name} className="v16-enemy-img" />
 
-          {fxPlaying && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken) && (
-            <TargetStrikeVfx kind={hitFx.vfxKind} armorBroken={hitFx.armorBroken} />
+          {playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken) && (
+            <>
+              <div className={`cbt-shockwave ${hitFx.armorBroken ? 'is-break' : ''}`} aria-hidden="true" />
+              <TargetStrikeVfx kind={hitFx.vfxKind} armorBroken={hitFx.armorBroken} />
+            </>
           )}
-          {fxPlaying && hitFx && hitFx.playerDmg > 0 && (
-            <div key={`dmg-${hitFx.key}`} className={`v14-float-dmg ${hitFx.armorBroken ? 'break' : ''}`}>
+          {playerPhase && hitFx && hitFx.playerDmg > 0 && (
+            <div key={`dmg-${hitFx.key}`} className={`cbt-dmg-pop ${hitFx.armorBroken ? 'is-break' : ''}`}>
               −{hitFx.playerDmg}
             </div>
           )}
-          {fxPlaying && hitFx && hitFx.armorBroken && (
-            <div className="v14-float-status break">BREAK! 破防</div>
+          {playerPhase && hitFx && hitFx.armorBroken && (
+            <div className="cbt-break-callout">
+              {hitFx.interrupted ? 'INTERRUPT! 打断蓄力' : 'BREAK! 破防'}
+            </div>
           )}
-          {fxPlaying && hitFx && hitFx.evaded && (
+          {counterPhase && hitFx && (
+            <>
+              <div className="cbt-shockwave" aria-hidden="true" />
+              <TargetStrikeVfx kind="slash" armorBroken={false} />
+            </>
+          )}
+          {playerPhase && hitFx && hitFx.evaded && (
             <div className="v14-float-status evade">MISS · 闪避</div>
           )}
         </div>
 
-        {/* 魔物脚下无框悬浮刃形血条 + 黄金护甲菱晶 */}
+        {/* 魔物脚下无框悬浮刃形血条（带受击延迟追赶白金拖尾）+ 黄金护甲菱晶 */}
         <div className={`v17-enemy-gauge ${isBoss ? 'boss' : ''}`}>
           <div className="v17-enemy-head">
             <span className={`v17-shield-diamond v10-num ${enemy.brokenTurns > 0 ? 'broken' : ''}`} title="重岩护甲层数">
@@ -516,8 +740,9 @@ export default function CombatModule() {
           </div>
 
           <div className="v8-blade-bar hp">
-            <div className="v8-blade-track" style={{ width: '100%', height: 10 }}>
-              <div className="v8-blade-fill hp" style={{ width: `${enemyHpPct}%` }} />
+            <div className="v8-blade-track cbt-trail-track" style={{ width: '100%', height: 11 }}>
+              <div className="cbt-hp-ghost" style={{ width: `${enemyHpTrail}%` }} />
+              <div className="v8-blade-fill hp" style={{ width: `${enemyHpPct}%`, position: 'relative', zIndex: 2 }} />
             </div>
           </div>
 
@@ -600,6 +825,13 @@ export default function CombatModule() {
                     const skillArtUrl = getItemIconUrl(sk.id);
                     const toneCls = getSkillToneClass(sk);
                     const primaryTag = sk.tags[0] ? TAG_NAMES[sk.tags[0]] : null;
+                    const counterHint = getSkillCounterHint(
+                      sk,
+                      intent?.type,
+                      enemy.armorStacks,
+                      enemy.brokenTurns,
+                      enemy.burrowed,
+                    );
 
                     return (
                       <button
@@ -607,13 +839,23 @@ export default function CombatModule() {
                         type="button"
                         role="radio"
                         aria-checked={isSel}
-                        className={`v18-gbf-plate ${toneCls} ${isSel ? 'selected' : ''} ${!usable ? 'lacking' : ''}`}
-                        onClick={() => setSelectedIdx(idx)}
-                        onDoubleClick={() => {
-                          setSelectedIdx(idx);
-                          if (usable) executeTurn(testAct);
+                        disabled={isTurnBusy}
+                        className={`v18-gbf-plate ${toneCls} ${isSel ? 'selected' : ''} ${!usable ? 'lacking' : ''} ${
+                          counterHint ? `is-counter-match tone-${counterHint.tone}` : ''
+                        }`}
+                        onClick={() => {
+                          if (isSel && usable && !isTurnBusy) {
+                            executeTurn(testAct);
+                          } else {
+                            setSelectedIdx(idx);
+                          }
                         }}
                       >
+                        {counterHint && (
+                          <span className={`cbt-counter-tip tone-${counterHint.tone}`}>
+                            ★ {counterHint.label}
+                          </span>
+                        )}
                         <span className="v18-plate-frame">
                           <span className="v18-plate-accent" aria-hidden="true" />
                           {skillArtUrl ? (
@@ -681,14 +923,22 @@ export default function CombatModule() {
                 <button
                   type="button"
                   className="v17-blade-cast-btn v18-cast-btn"
-                  disabled={!actionCheck.ok}
+                  disabled={!actionCheck.ok || isTurnBusy}
                   onClick={() => executeTurn(pendingAction)}
                 >
                   <span className="v17-blade-cast-inner">
                     <MedievalGlyph kind="sword" size={17} />
                     <span>
-                      <strong>{player.chanting ? '释放咏唱' : `施放「${activeSkill.name}」`}</strong>
-                      <small>{actionCheck.ok ? 'Enter 出招' : actionCheck.reason}</small>
+                      <strong>
+                        {isTurnBusy
+                          ? turnPhase === 'ENEMY_TURN'
+                            ? '敌方行动中…'
+                            : '招式结算中…'
+                          : player.chanting
+                            ? '释放咏唱'
+                            : `施放「${activeSkill.name}」`}
+                      </strong>
+                      <small>{isTurnBusy ? '请观战回合交锋' : actionCheck.ok ? '再次点击技能或 Enter 出招' : actionCheck.reason}</small>
                     </span>
                   </span>
                 </button>
@@ -700,10 +950,10 @@ export default function CombatModule() {
         {/* 左下角：放大版城镇同款雕金圆形主角勋章 + 原版高清二次元主角立绘 + 刃形血蓝条 */}
         <div className="v16-hero-hud v17-hero-hud" aria-label="开拓者雕金战斗状态">
           <div
-            key={fxPlaying && hitFx ? `medallion-fx-${hitFx.key}` : 'medallion-idle'}
+            key={enemyPhase && hitFx ? `medallion-hurt-${hitFx.key}` : playerPhase && hitFx ? `medallion-act-${hitFx.key}` : 'medallion-idle'}
             className={`v16-hero-medallion ${
-              fxPlaying && hitFx && hitFx.enemyDmg > 0 ? 'hurt' : ''
-            } ${fxPlaying && hitFx && (hitFx.vfxKind === 'heal' || hitFx.vfxKind === 'counter') ? 'buff' : ''}`}
+              enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'cbt-hero-hurt' : ''
+            } ${playerPhase && hitFx && (hitFx.vfxKind === 'heal' || hitFx.vfxKind === 'counter') ? 'buff' : ''}`}
           >
             <div className="v16-medallion-mask v17-medallion-mask">
               <img
@@ -720,15 +970,20 @@ export default function CombatModule() {
             />
             <span className="v16-level-wax v10-num">{gameState.player.level}</span>
 
-            {fxPlaying && hitFx && (
-              <HeroAuraVfx kind={hitFx.vfxKind} tookHit={hitFx.enemyDmg > 0} />
+            {(playerPhase || enemyPhase) && hitFx && (
+              <HeroAuraVfx kind={hitFx.vfxKind} tookHit={enemyPhase && hitFx.enemyDmg > 0} />
             )}
-            {fxPlaying && hitFx && hitFx.enemyDmg > 0 && (
-              <div className="v13-hero-dmg-pop" aria-hidden="true">
+            {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
+              <div className="cbt-hero-dmg-pop" aria-hidden="true">
                 −{hitFx.enemyDmg}
               </div>
             )}
-            {fxPlaying && hitFx && hitFx.countered && (
+            {playerPhase && hitFx && hitFx.healAmt > 0 && (
+              <div className="cbt-hero-heal-pop" aria-hidden="true">
+                +{hitFx.healAmt}
+              </div>
+            )}
+            {enemyPhase && hitFx && hitFx.countered && (
               <div className="v13-hero-counter-pop" aria-hidden="true">
                 反击!
               </div>
@@ -743,8 +998,9 @@ export default function CombatModule() {
             </div>
 
             <div className="v8-blade-bar hp">
-              <div className="v8-blade-track v16-hp-track">
-                <div className="v8-blade-fill hp" style={{ width: `${playerHpPct}%` }} />
+              <div className="v8-blade-track v16-hp-track cbt-trail-track">
+                <div className="cbt-hp-ghost" style={{ width: `${playerHpTrail}%` }} />
+                <div className="v8-blade-fill hp" style={{ width: `${playerHpPct}%`, position: 'relative', zIndex: 2 }} />
               </div>
               <span className="v8-blade-val v10-num">{player.hp}/{player.maxHp}</span>
             </div>
@@ -879,6 +1135,40 @@ export default function CombatModule() {
 
                   <div className="v10-loot-shelf">
                     <div className="v10-loot-shelf-label">战利品收获（已自动收入行囊）</div>
+                    {lastLoot && lastLoot.equipmentDrops && lastLoot.equipmentDrops.length > 0 && (
+                      <div className="v10-loot-grid" style={{ marginBottom: 10 }}>
+                        {lastLoot.equipmentDrops.map((inst) => {
+                          const tpl = getEquipmentById(inst.templateId);
+                          const rCfg = getRarityConfig(inst.rarity);
+                          const ic = getItemIconUrl(inst.templateId);
+                          const hasGreater = inst.rolledAffixes.some((a) => a.isGreater);
+                          return (
+                            <div
+                              key={inst.instanceId}
+                              className="v10-loot-tile rare"
+                              style={{
+                                borderColor: rCfg.colorHex,
+                                boxShadow: `0 0 12px ${rCfg.colorHex}33`,
+                              }}
+                            >
+                              {ic && <img src={ic} alt={tpl.name} />}
+                              <div style={{ minWidth: 0 }}>
+                                <strong style={{ color: rCfg.colorHex }}>
+                                  {formatInstanceDisplayName(inst)}
+                                </strong>
+                                <small>
+                                  {rCfg.label}装备
+                                  {inst.rolledAffixes.length > 0
+                                    ? ` · ${inst.rolledAffixes.map((a) => `${a.isGreater ? '★' : ''}${a.name}`).join('/')}`
+                                    : ' · 底材成品'}
+                                  {hasGreater ? ' · 太古!' : ''}
+                                </small>
+                              </div>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
                     {lastLoot && lastLoot.drops.length > 0 ? (
                       <div className="v10-loot-grid">
                         {lastLoot.drops.map((d, idx) => {

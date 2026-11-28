@@ -3,6 +3,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   acceptQuest,
   craftRecipe,
+  createCombatState,
   createNewGameState,
   CURRENT_SCHEMA_VERSION,
   equipItem,
@@ -354,5 +355,94 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     expect(migratedV3.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
     expect(migratedV3.story.unlockedChapterIds).toContain('ch1_greythorn_arrival');
     expect(migratedV3.npcBonds['npc_erin'].affinity).toBe(0);
+  });
+
+  it('语义强校验：严格拦截幽灵 ID、越界等级/生命/铜币、孤儿装备引用与损坏战斗快照', () => {
+    const base = buildProgressedState();
+    const clone = () => JSON.parse(JSON.stringify(base)) as Record<string, any>;
+
+    const badMutations: Array<[string, (s: Record<string, any>) => void]> = [
+      ['未知材料 ID', (s) => (s.player.inventory.materials['mat_ghost'] = 3)],
+      ['未知消耗品 ID', (s) => (s.player.inventory.consumables['cons_ghost'] = 2)],
+      ['未知职业 ID', (s) => (s.player.classId = 'class_ghost')],
+      ['等级越界 999', (s) => (s.player.level = 999)],
+      ['生命超过上限 99999', (s) => (s.player.hp = 99999)],
+      ['铜币越界 1e12', (s) => (s.player.copper = 1e12)],
+      ['未知节点 ID', (s) => (s.world.currentNodeId = 'nowhere')],
+      ['未知委托 ID', (s) => (s.quests['quest_ghost'] = { questId: 'quest_ghost', status: 'ACTIVE', killProgress: {}, completedCount: 0 })],
+      ['已穿戴实例指向缺失', (s) => (s.player.equippedInstances.WEAPON = 'eq_99999')],
+      [
+        '装备实例模板不存在',
+        (s) => {
+          const firstId = Object.keys(s.player.equipmentInstances)[0]!;
+          s.player.equipmentInstances[firstId].templateId = 'equip_ghost';
+        },
+      ],
+      ['空战斗快照', (s) => (s.activeCombat = {})],
+      ['未知荒野奇遇 ID', (s) => (s.pendingWildEvent = { eventId: 'evt_ghost', nodeId: 'moss_camp', triggeredDay: 1 })],
+      ['未知主线章节 ID', (s) => s.story.completedChapterIds.push('ch_ghost')],
+      ['未知酒馆同伴 ID', (s) => (s.activeCompanion = { companionId: 'comp_ghost', remainingDays: 3, hiredOnDay: 1 })],
+      [
+        '非法战斗状态值',
+        (s) =>
+          (s.activeCombat = {
+            status: 'INVALID_STATUS',
+            turn: 1,
+            player: { hp: 50, maxHp: 100 },
+            enemy: { monsterId: 'mon_rock_hare' },
+          }),
+      ],
+    ];
+
+    for (const [label, mutate] of badMutations) {
+      const candidate = clone();
+      mutate(candidate);
+      expect(() => migrateAndValidateGameState(candidate), `应拦截：${label}`).toThrow(
+        /存档(?: Schema |语义)校验失败/,
+      );
+    }
+
+    // 针对 activeCombat 内部深层字段（反击/领域/构装/enemies[]/意图数组）进行篡改，必须全部拦截
+    const realCombat = createCombatState({
+      classId: base.player.classId,
+      level: base.player.level,
+      monsterId: 'mon_rock_hare',
+      extraMonsterIds: ['mon_moss_beetle'],
+      initialCopper: base.player.copper,
+    });
+    const combatMutations: Array<[string, (c: Record<string, any>) => void]> = [
+      ['enemies[1] 缺失 hp', (c) => delete c.enemies[1].hp],
+      ['activeDomain 结构残缺', (c) => (c.activeDomain = { skillId: 'skill_astral_domain' })],
+      [
+        'counterStance 未知技能',
+        (c) =>
+          (c.player.counterStance = {
+            skillId: 'skill_ghost',
+            skillName: '幽灵反击',
+            damageReduction: 0.5,
+            counterMultiplier: 1.2,
+          }),
+      ],
+      ['selectedTargetIndex 越界', (c) => (c.selectedTargetIndex = 9)],
+      ['nextEnemyIntents 长度不匹配', (c) => (c.nextEnemyIntents = [c.nextEnemyIntents[0]])],
+      ['combat.player.classId 非法', (c) => (c.player.classId = 'class_ghost')],
+    ];
+    for (const [label, mutateCombat] of combatMutations) {
+      const cand = clone();
+      cand.activeCombat = JSON.parse(JSON.stringify(realCombat));
+      mutateCombat(cand.activeCombat);
+      expect(() => migrateAndValidateGameState(cand), `应拦截战斗快照缺陷：${label}`).toThrow(
+        /存档(?: Schema |语义)校验失败/,
+      );
+    }
+
+    // 确认完整的 ENEMY_FLED 战斗快照可通过 Schema 与语义校验
+    const fledSave = clone();
+    fledSave.activeCombat = {
+      ...JSON.parse(JSON.stringify(realCombat)),
+      status: 'ENEMY_FLED',
+      turn: 3,
+    };
+    expect(() => migrateAndValidateGameState(fledSave)).not.toThrow();
   });
 });

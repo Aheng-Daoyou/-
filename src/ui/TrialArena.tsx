@@ -1,25 +1,31 @@
 import { useMemo, useState } from 'react';
 import {
   canExecuteAction,
+  CLASSES_DATA,
+  computeEquipmentInstanceStats,
   computePlayerStats,
   CONSUMABLES_DATA,
   createCombatState,
   createPityTracker,
   createRngState,
   EQUIPMENT_DATA,
+  formatInstanceDisplayName,
   getAllPityProgress,
-  getBaseClasses,
   getClassSkills,
   getEffectivePlayerDef,
   getMaterialById,
   getMonsterById,
+  getRarityConfig,
   isEquipmentAllowedForClass,
   MONSTERS_DATA,
   resolveCombatTurn,
   resolveLoot,
+  rollEquipmentInstance,
   type CombatAction,
   type CombatState,
   type EquipmentData,
+  type EquipmentInstance,
+  type EquipmentRarity,
   type FactEvent,
   type LootResult,
   type PityTracker,
@@ -29,8 +35,10 @@ import {
 import ArtSlot from './components/ArtSlot.tsx';
 import './trialArena.css';
 
-const BASE_CLASSES = getBaseClasses();
-const LEVELS = [1, 2, 3, 4, 5, 6] as const;
+const TIER1_CLASSES = CLASSES_DATA.filter((c) => c.tier === 1);
+const TIER2_CLASSES = CLASSES_DATA.filter((c) => c.tier === 2);
+const LEVELS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
+const TRIAL_RARITIES: readonly EquipmentRarity[] = ['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY'];
 
 const TAG_LABELS: Record<SkillTag, string> = {
   ARMOR_BREAK: '[破甲]',
@@ -97,11 +105,24 @@ function getLogClass(event: FactEvent): string {
   }
 }
 
+function formatInstanceStats(inst: EquipmentInstance): string {
+  const stats = computeEquipmentInstanceStats(inst);
+  const parts: string[] = [];
+  if (stats.atk) parts.push(`ATK +${stats.atk}`);
+  if (stats.matk) parts.push(`MATK +${stats.matk}`);
+  if (stats.def) parts.push(`DEF +${stats.def}`);
+  if (stats.spd) parts.push(`SPD +${stats.spd}`);
+  if (stats.maxHp) parts.push(`HP +${stats.maxHp}`);
+  if (stats.etherRegenPerTurn) parts.push(`星素/回合 +${stats.etherRegenPerTurn}`);
+  return parts.join(' / ');
+}
+
 function createInitialFight(params: {
   classId: string;
   level: number;
   monsterId: string;
   equippedIds: readonly string[];
+  equippedInstances: readonly EquipmentInstance[];
   copper: number;
 }): CombatState {
   return createCombatState({
@@ -109,6 +130,7 @@ function createInitialFight(params: {
     level: params.level,
     monsterId: params.monsterId,
     equippedIds: params.equippedIds,
+    equippedInstances: params.equippedInstances,
     initialCopper: params.copper,
     consumables: {
       cons_hemostatic_salve: 3,
@@ -122,20 +144,45 @@ function createInitialFight(params: {
 }
 
 export default function TrialArena() {
-  const [selectedClassId, setSelectedClassId] = useState<string>(BASE_CLASSES[0].id);
+  const [selectedClassId, setSelectedClassId] = useState<string>(TIER1_CLASSES[0].id);
   const [selectedLevel, setSelectedLevel] = useState<number>(1);
   const [selectedMonsterId, setSelectedMonsterId] = useState<string>(MONSTERS_DATA[0].id);
   const [equippedIds, setEquippedIds] = useState<string[]>([]);
+  const [selectedRarity, setSelectedRarity] = useState<EquipmentRarity>('RARE');
+  const [affixRollNonce, setAffixRollNonce] = useState<number>(1);
   const [seedText, setSeedText] = useState<string>('kalain-m2-001');
   const [initialCopper, setInitialCopper] = useState<number>(200);
   const [preferReagent, setPreferReagent] = useState<boolean>(false);
 
+  const equippedInstances = useMemo<readonly EquipmentInstance[]>(() => {
+    let rollRng = createRngState(`trial-eq-${seedText}-${selectedRarity}-${affixRollNonce}`);
+    return equippedIds.map((templateId, idx) => {
+      const [inst, nextRng] = rollEquipmentInstance(
+        {
+          templateId,
+          rarity: selectedRarity,
+          source: 'CRAFT',
+          instanceId: `trial_eq_${idx + 1}`,
+        },
+        rollRng,
+      );
+      rollRng = nextRng;
+      return inst;
+    });
+  }, [equippedIds, selectedRarity, seedText, affixRollNonce]);
+
+  const equippedInstanceMap = useMemo(
+    () => new Map(equippedInstances.map((inst) => [inst.templateId, inst])),
+    [equippedInstances],
+  );
+
   const [combatState, setCombatState] = useState<CombatState>(() =>
     createInitialFight({
-      classId: BASE_CLASSES[0].id,
+      classId: TIER1_CLASSES[0].id,
       level: 1,
       monsterId: MONSTERS_DATA[0].id,
       equippedIds: [],
+      equippedInstances: [],
       copper: 200,
     }),
   );
@@ -146,8 +193,8 @@ export default function TrialArena() {
   const [simBreakKill, setSimBreakKill] = useState<boolean>(false);
 
   const previewStats = useMemo(
-    () => computePlayerStats(selectedClassId, selectedLevel, equippedIds),
-    [selectedClassId, selectedLevel, equippedIds],
+    () => computePlayerStats(selectedClassId, selectedLevel, equippedInstances),
+    [selectedClassId, selectedLevel, equippedInstances],
   );
 
   const classSkills = useMemo(
@@ -192,6 +239,7 @@ export default function TrialArena() {
       level: selectedLevel,
       monsterId: selectedMonsterId,
       equippedIds,
+      equippedInstances,
       copper: initialCopper,
     });
     setCombatState(nextCombat);
@@ -271,9 +319,9 @@ export default function TrialArena() {
     <div className="arena-root">
       <header className="arena-header">
         <div>
-          <h1>卡莱恩编年史 — M2 纯规则战斗与三层掉落试炼场</h1>
+          <h1>卡莱恩编年史 — 纯规则战斗与实例化装备试炼场</h1>
           <div className="arena-subtitle">
-            确定性 Mulberry32 PRNG · 纯回合制 + 意图预告 · 破甲 / 咏唱 / 附魔 / 反击 / 领域 · Slot A/B/C 保底验证
+            全 9 职业（Lv.1–10）· 确定性 Mulberry32 PRNG · 品阶/太古随机词条 · 破甲 / 咏唱 / 附魔 / 反击 / 构装 / 领域 · Slot A/B/C 保底验证
           </div>
         </div>
         <div className="arena-subtitle">
@@ -284,8 +332,22 @@ export default function TrialArena() {
       {/* 顶部配置面板 */}
       <section className="panel controls-grid">
         <div className="control-row">
-          <span className="control-label">基础职业</span>
-          {BASE_CLASSES.map((cls) => (
+          <span className="control-label">一转职业</span>
+          {TIER1_CLASSES.map((cls) => (
+            <button
+              key={cls.id}
+              type="button"
+              className={`chip-btn ${selectedClassId === cls.id ? 'active' : ''}`}
+              onClick={() => handleSelectClass(cls.id)}
+            >
+              {cls.name}（{cls.role}）
+            </button>
+          ))}
+        </div>
+
+        <div className="control-row">
+          <span className="control-label">二转进阶</span>
+          {TIER2_CLASSES.map((cls) => (
             <button
               key={cls.id}
               type="button"
@@ -315,32 +377,69 @@ export default function TrialArena() {
           </span>
         </div>
 
+        <div className="control-row">
+          <span className="control-label">装备品阶</span>
+          {TRIAL_RARITIES.map((rar) => {
+            const cfg = getRarityConfig(rar);
+            return (
+              <button
+                key={rar}
+                type="button"
+                className={`chip-btn ${selectedRarity === rar ? 'active' : ''}`}
+                style={{ borderColor: selectedRarity === rar ? cfg.colorHex : undefined, color: cfg.colorHex }}
+                onClick={() => setSelectedRarity(rar)}
+              >
+                {cfg.label}（{cfg.affixCount} 词条 · ×{cfg.statMultiplier}）
+              </button>
+            );
+          })}
+          <button
+            type="button"
+            className="secondary-btn"
+            onClick={() => setAffixRollNonce((n) => n + 1)}
+          >
+            🎲 重掷随机词条
+          </button>
+        </div>
+
         <div className="control-row" style={{ alignItems: 'flex-start' }}>
           <span className="control-label" style={{ paddingTop: 6 }}>
-            MVP 装备
+            实例化装备
           </span>
           <div className="equip-grid">
             {EQUIPMENT_DATA.map((eq) => {
               const allowed = isEquipmentAllowedForClass(eq, selectedClassId);
-              const isEquipped = equippedIds.includes(eq.itemId);
+              const activeInst = equippedInstanceMap.get(eq.itemId);
+              const isEquipped = Boolean(activeInst);
+              const rCfg = activeInst ? getRarityConfig(activeInst.rarity) : null;
               return (
                 <button
                   key={eq.itemId}
                   type="button"
                   disabled={!allowed}
                   className={`equip-card ${isEquipped ? 'equipped' : ''}`}
+                  style={rCfg ? { borderColor: rCfg.colorHex } : undefined}
                   onClick={() => handleToggleEquipment(eq)}
                   title={allowed ? eq.affix.description : '当前职业不可穿戴此装备'}
                 >
                   <div className="equip-card-top">
-                    <span>
+                    <span style={rCfg ? { color: rCfg.colorHex } : undefined}>
                       {isEquipped ? '✅ ' : ''}
-                      {eq.name}
+                      {activeInst ? formatInstanceDisplayName(activeInst) : eq.name}
                     </span>
                     <span className="muted">{SLOT_LABELS[eq.slot]}</span>
                   </div>
-                  <div className="equip-card-desc">{formatEquipmentStats(eq)}</div>
+                  <div className="equip-card-desc">
+                    {activeInst ? formatInstanceStats(activeInst) : formatEquipmentStats(eq)}
+                  </div>
                   <div className="equip-card-desc">{eq.affix.description}</div>
+                  {activeInst && activeInst.rolledAffixes.length > 0 && (
+                    <div className="equip-card-desc" style={{ color: '#f5dfaa' }}>
+                      {activeInst.rolledAffixes
+                        .map((a) => `${a.isGreater ? '★' : '◇'}${a.description}`)
+                        .join(' ｜ ')}
+                    </div>
+                  )}
                 </button>
               );
             })}
@@ -413,7 +512,7 @@ export default function TrialArena() {
               </span>
             </div>
 
-            {/* 战场领域栏 */}
+            {/* 战场领域与构装栏 */}
             <div className="domain-banner" style={{ marginBottom: 10 }}>
               {combatState.activeDomain ? (
                 <>
@@ -428,6 +527,11 @@ export default function TrialArena() {
                 </>
               ) : (
                 <span className="muted">🌐 当前战场领域：无（同时最多仅存 1 个领域）</span>
+              )}
+              {combatState.activeConstruct && (
+                <span className="badge shield">
+                  ⚙️ 构装炮台：{combatState.activeConstruct.skillName}（余 {combatState.activeConstruct.remainingTurns} 回合）
+                </span>
               )}
             </div>
 

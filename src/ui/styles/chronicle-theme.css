@@ -1302,6 +1302,9 @@ select:focus-visible {
 .v7-atlas-region-script.gorge {
   color: rgba(110, 38, 28, 0.84);
 }
+.v7-atlas-region-script.frost {
+  color: rgba(36, 74, 112, 0.84);
+}
 
 .v7-wax-node {
   position: absolute;

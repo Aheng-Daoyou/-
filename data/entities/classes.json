@@ -14,16 +14,16 @@
       "skill_acid_blade"
     ],
     "levelGrowth": [
-      { "level": 1, "expRequired": 0, "maxHp": 105, "maxEther": 16, "atk": 15, "matk": 6, "def": 10, "spd": 9 },
-      { "level": 2, "expRequired": 60, "maxHp": 125, "maxEther": 18, "atk": 18, "matk": 7, "def": 12, "spd": 10 },
-      { "level": 3, "expRequired": 150, "maxHp": 148, "maxEther": 20, "atk": 21, "matk": 8, "def": 14, "spd": 11 },
-      { "level": 4, "expRequired": 280, "maxHp": 174, "maxEther": 22, "atk": 25, "matk": 9, "def": 17, "spd": 11 },
-      { "level": 5, "expRequired": 460, "maxHp": 204, "maxEther": 25, "atk": 29, "matk": 10, "def": 20, "spd": 12 },
-      { "level": 6, "expRequired": 700, "maxHp": 238, "maxEther": 28, "atk": 34, "matk": 11, "def": 23, "spd": 13 },
-      { "level": 7, "expRequired": 1020, "maxHp": 276, "maxEther": 31, "atk": 39, "matk": 12, "def": 27, "spd": 14 },
-      { "level": 8, "expRequired": 1420, "maxHp": 318, "maxEther": 34, "atk": 45, "matk": 13, "def": 31, "spd": 15 },
-      { "level": 9, "expRequired": 1920, "maxHp": 364, "maxEther": 37, "atk": 51, "matk": 14, "def": 35, "spd": 16 },
-      { "level": 10, "expRequired": 2550, "maxHp": 414, "maxEther": 40, "atk": 58, "matk": 15, "def": 40, "spd": 17 }
+      { "level": 1, "expRequired": 0, "maxHp": 95, "maxEther": 16, "atk": 11, "matk": 6, "def": 7, "spd": 9 },
+      { "level": 2, "expRequired": 80, "maxHp": 115, "maxEther": 18, "atk": 14, "matk": 7, "def": 9, "spd": 10 },
+      { "level": 3, "expRequired": 210, "maxHp": 138, "maxEther": 20, "atk": 17, "matk": 8, "def": 11, "spd": 11 },
+      { "level": 4, "expRequired": 410, "maxHp": 164, "maxEther": 22, "atk": 21, "matk": 9, "def": 14, "spd": 11 },
+      { "level": 5, "expRequired": 700, "maxHp": 194, "maxEther": 25, "atk": 25, "matk": 10, "def": 17, "spd": 12 },
+      { "level": 6, "expRequired": 1080, "maxHp": 228, "maxEther": 28, "atk": 30, "matk": 11, "def": 20, "spd": 13 },
+      { "level": 7, "expRequired": 1560, "maxHp": 266, "maxEther": 31, "atk": 35, "matk": 12, "def": 24, "spd": 14 },
+      { "level": 8, "expRequired": 2160, "maxHp": 308, "maxEther": 34, "atk": 41, "matk": 13, "def": 28, "spd": 15 },
+      { "level": 9, "expRequired": 2900, "maxHp": 354, "maxEther": 37, "atk": 47, "matk": 14, "def": 32, "spd": 16 },
+      { "level": 10, "expRequired": 3800, "maxHp": 404, "maxEther": 40, "atk": 54, "matk": 15, "def": 37, "spd": 17 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -44,16 +44,16 @@
       "skill_greythorn_snare"
     ],
     "levelGrowth": [
-      { "level": 1, "expRequired": 0, "maxHp": 90, "maxEther": 18, "atk": 16, "matk": 8, "def": 7, "spd": 14 },
-      { "level": 2, "expRequired": 60, "maxHp": 106, "maxEther": 20, "atk": 19, "matk": 9, "def": 9, "spd": 16 },
-      { "level": 3, "expRequired": 150, "maxHp": 125, "maxEther": 23, "atk": 23, "matk": 10, "def": 11, "spd": 18 },
-      { "level": 4, "expRequired": 280, "maxHp": 146, "maxEther": 26, "atk": 27, "matk": 12, "def": 13, "spd": 20 },
-      { "level": 5, "expRequired": 460, "maxHp": 170, "maxEther": 29, "atk": 31, "matk": 13, "def": 15, "spd": 22 },
-      { "level": 6, "expRequired": 700, "maxHp": 198, "maxEther": 32, "atk": 36, "matk": 15, "def": 17, "spd": 24 },
-      { "level": 7, "expRequired": 1020, "maxHp": 228, "maxEther": 35, "atk": 41, "matk": 17, "def": 20, "spd": 26 },
-      { "level": 8, "expRequired": 1420, "maxHp": 262, "maxEther": 39, "atk": 47, "matk": 19, "def": 23, "spd": 29 },
-      { "level": 9, "expRequired": 1920, "maxHp": 298, "maxEther": 43, "atk": 54, "matk": 21, "def": 26, "spd": 32 },
-      { "level": 10, "expRequired": 2550, "maxHp": 338, "maxEther": 47, "atk": 61, "matk": 24, "def": 30, "spd": 35 }
+      { "level": 1, "expRequired": 0, "maxHp": 80, "maxEther": 18, "atk": 12, "matk": 8, "def": 5, "spd": 12 },
+      { "level": 2, "expRequired": 80, "maxHp": 96, "maxEther": 20, "atk": 15, "matk": 9, "def": 7, "spd": 14 },
+      { "level": 3, "expRequired": 210, "maxHp": 115, "maxEther": 23, "atk": 19, "matk": 10, "def": 9, "spd": 16 },
+      { "level": 4, "expRequired": 410, "maxHp": 136, "maxEther": 26, "atk": 23, "matk": 12, "def": 11, "spd": 18 },
+      { "level": 5, "expRequired": 700, "maxHp": 160, "maxEther": 29, "atk": 27, "matk": 13, "def": 13, "spd": 20 },
+      { "level": 6, "expRequired": 1080, "maxHp": 188, "maxEther": 32, "atk": 32, "matk": 15, "def": 15, "spd": 22 },
+      { "level": 7, "expRequired": 1560, "maxHp": 218, "maxEther": 35, "atk": 37, "matk": 17, "def": 18, "spd": 24 },
+      { "level": 8, "expRequired": 2160, "maxHp": 252, "maxEther": 39, "atk": 43, "matk": 19, "def": 21, "spd": 27 },
+      { "level": 9, "expRequired": 2900, "maxHp": 288, "maxEther": 43, "atk": 50, "matk": 21, "def": 24, "spd": 30 },
+      { "level": 10, "expRequired": 3800, "maxHp": 328, "maxEther": 47, "atk": 57, "matk": 24, "def": 28, "spd": 33 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -74,16 +74,16 @@
       "skill_starmoss_infusion"
     ],
     "levelGrowth": [
-      { "level": 1, "expRequired": 0, "maxHp": 82, "maxEther": 26, "atk": 8, "matk": 17, "def": 6, "spd": 10 },
-      { "level": 2, "expRequired": 60, "maxHp": 96, "maxEther": 30, "atk": 9, "matk": 21, "def": 7, "spd": 11 },
-      { "level": 3, "expRequired": 150, "maxHp": 112, "maxEther": 34, "atk": 10, "matk": 25, "def": 9, "spd": 12 },
-      { "level": 4, "expRequired": 280, "maxHp": 130, "maxEther": 39, "atk": 11, "matk": 30, "def": 11, "spd": 13 },
-      { "level": 5, "expRequired": 460, "maxHp": 152, "maxEther": 44, "atk": 12, "matk": 35, "def": 13, "spd": 14 },
-      { "level": 6, "expRequired": 700, "maxHp": 176, "maxEther": 50, "atk": 13, "matk": 41, "def": 15, "spd": 15 },
-      { "level": 7, "expRequired": 1020, "maxHp": 202, "maxEther": 56, "atk": 14, "matk": 47, "def": 17, "spd": 17 },
-      { "level": 8, "expRequired": 1420, "maxHp": 230, "maxEther": 63, "atk": 15, "matk": 54, "def": 20, "spd": 18 },
-      { "level": 9, "expRequired": 1920, "maxHp": 260, "maxEther": 70, "atk": 16, "matk": 61, "def": 23, "spd": 20 },
-      { "level": 10, "expRequired": 2550, "maxHp": 294, "maxEther": 78, "atk": 18, "matk": 69, "def": 26, "spd": 22 }
+      { "level": 1, "expRequired": 0, "maxHp": 72, "maxEther": 26, "atk": 8, "matk": 12, "def": 4, "spd": 10 },
+      { "level": 2, "expRequired": 80, "maxHp": 86, "maxEther": 30, "atk": 9, "matk": 16, "def": 5, "spd": 11 },
+      { "level": 3, "expRequired": 210, "maxHp": 102, "maxEther": 34, "atk": 10, "matk": 20, "def": 7, "spd": 12 },
+      { "level": 4, "expRequired": 410, "maxHp": 120, "maxEther": 39, "atk": 11, "matk": 25, "def": 9, "spd": 13 },
+      { "level": 5, "expRequired": 700, "maxHp": 142, "maxEther": 44, "atk": 12, "matk": 30, "def": 11, "spd": 14 },
+      { "level": 6, "expRequired": 1080, "maxHp": 166, "maxEther": 50, "atk": 13, "matk": 36, "def": 13, "spd": 15 },
+      { "level": 7, "expRequired": 1560, "maxHp": 192, "maxEther": 56, "atk": 14, "matk": 42, "def": 15, "spd": 17 },
+      { "level": 8, "expRequired": 2160, "maxHp": 220, "maxEther": 63, "atk": 15, "matk": 49, "def": 18, "spd": 18 },
+      { "level": 9, "expRequired": 2900, "maxHp": 250, "maxEther": 70, "atk": 16, "matk": 56, "def": 21, "spd": 20 },
+      { "level": 10, "expRequired": 3800, "maxHp": 284, "maxEther": 78, "atk": 18, "matk": 64, "def": 24, "spd": 22 }
     ],
     "promotionRequirements": null,
     "promotionBonus": null,
@@ -95,13 +95,14 @@
     "englishName": "Vanguard Knight",
     "tier": 2,
     "parentClassId": "class_squire",
-    "role": "反击联动破甲、前排铁壁",
-    "description": "见习剑士通过星环公会与铁砧工艺双重试炼后的进阶职业，可将反击直接化为震荡破甲。",
+    "role": "铁壁反击 · 蓄盾爆甲终结",
+    "description": "见习剑士通过星环公会与铁砧工艺双重试炼后铸就的钢铁堡垒，专精巨盾迎击、反击震甲与护盾转化真伤。",
     "skillIds": [
       "skill_diagonal_slash",
       "skill_shield_breaker",
       "skill_counter_stance",
       "skill_acid_blade",
+      "skill_aegis_bulwark",
       "skill_ironwall_charge"
     ],
     "levelGrowth": [],
@@ -117,11 +118,11 @@
       ]
     },
     "promotionBonus": {
-      "maxHp": 35,
-      "maxEther": 4,
-      "atk": 5,
+      "maxHp": 75,
+      "maxEther": 6,
+      "atk": 8,
       "matk": 0,
-      "def": 6,
+      "def": 14,
       "spd": 1
     },
     "passives": [
@@ -130,23 +131,87 @@
         "name": "震荡还击",
         "trigger": "ON_COUNTER_SUCCESS",
         "armorBreakBonus": 1,
-        "description": "每次成功触发 [反击] 时，自动对攻击者额外施加 1 层 [破甲]。"
+        "description": "开战自带铁壁护盾；每次触发 [反击] 额外施加 1 层 [破甲] 并立刻凝聚铁壁护盾。"
+      },
+      {
+        "id": "passive_iron_resolve",
+        "name": "重铠威压",
+        "trigger": "WHILE_SHIELDED",
+        "shieldedDamageBonusRatio": 0.2,
+        "shieldedDamageReductionRatio": 0.15,
+        "description": "持有护盾期间，物理攻击伤害额外 +20%，且受到的敌方伤害额外降低 15%。"
+      }
+    ]
+  },
+  {
+    "id": "class_crimson_blademaster",
+    "name": "猩红剑圣",
+    "englishName": "Crimson Blademaster",
+    "tier": 2,
+    "parentClassId": "class_squire",
+    "role": "弃盾极速连斩 · 嗜血残血处决",
+    "description": "舍弃笨重巨盾、将一切托付于锋刃与身法的极攻剑道宗师，凭借凌厉连斩吸血续航并以绝命拔刀斩杀残血强敌。",
+    "skillIds": [
+      "skill_diagonal_slash",
+      "skill_shield_breaker",
+      "skill_counter_stance",
+      "skill_acid_blade",
+      "skill_crimson_flurry",
+      "skill_judgment_iaido"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_ancient_forge_shard", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 35,
+      "maxEther": 6,
+      "atk": 18,
+      "matk": 0,
+      "def": 3,
+      "spd": 8
+    },
+    "passives": [
+      {
+        "id": "passive_crimson_lifesteal",
+        "name": "剑意嗜血",
+        "trigger": "ON_PHYSICAL_HIT",
+        "lifestealRatio": 0.18,
+        "description": "每次物理攻击命中敌方时，将造成伤害的 18% 转化为自身生命回复。"
+      },
+      {
+        "id": "passive_blade_execution",
+        "name": "绝命剑心",
+        "trigger": "ON_LOW_HP_TARGET",
+        "executeThresholdRatio": 0.5,
+        "executeBonusDamageRatio": 0.3,
+        "flatCritBonus": 0.15,
+        "description": "所有物理攻击暴击率恒定 +15%；对生命值低于 50% 的目标伤害额外 +30%。"
       }
     ]
   },
   {
     "id": "class_star_stalker",
-    "name": "星影追猎者",
-    "englishName": "Star Stalker",
+    "name": "狙翎",
+    "englishName": "Sniper",
     "tier": 2,
     "parentClassId": "class_ranger",
-    "role": "高速破甲收割、星陨多段齐射",
-    "description": "林地游侠历经赤铁领主讨伐试炼后觉醒的星辉猎手，擅长精准猎杀已破防的巨型异化体。",
+    "role": "极速穿甲狙杀 · 破防暴击处决",
+    "description": "林地游侠历经赤铁领主讨伐试炼后觉醒的狙翎，擅长极速先攻、无视重甲并以星陨齐射瞬间处决破防巨兽。",
     "skillIds": [
       "skill_gale_volley",
       "skill_gap_snipe",
       "skill_acid_arrow",
       "skill_greythorn_snare",
+      "skill_shadow_mark",
       "skill_starfall_salvo"
     ],
     "levelGrowth": [],
@@ -162,12 +227,12 @@
       ]
     },
     "promotionBonus": {
-      "maxHp": 28,
-      "maxEther": 6,
-      "atk": 6,
+      "maxHp": 40,
+      "maxEther": 8,
+      "atk": 14,
       "matk": 2,
-      "def": 3,
-      "spd": 5
+      "def": 4,
+      "spd": 11
     },
     "passives": [
       {
@@ -175,23 +240,86 @@
         "name": "猎手印记",
         "trigger": "ON_ARMOR_BREAK",
         "description": "攻击处于 [破防] 状态的敌方目标时，暴击率额外 +25% 且伤害额外 +20%。"
+      },
+      {
+        "id": "passive_star_pierce",
+        "name": "星矢贯甲",
+        "trigger": "ALWAYS_ACTIVE",
+        "ignoreDefBonusRatio": 0.2,
+        "description": "战斗首回合必获先攻暴击 +25%；所有物理攻击额外无视目标 20% 防御。"
+      }
+    ]
+  },
+  {
+    "id": "class_verdant_warden",
+    "name": "风行者",
+    "englishName": "Wind Walker",
+    "tier": 2,
+    "parentClassId": "class_ranger",
+    "role": "腐毒削攻消耗 · 古森荆棘领域",
+    "description": "深谙青苔古林毒理与星苔藤阵的风行者，以灵动游击与翠绿剧毒削弱强敌攻势，并借助荆棘领域构筑攻防一体的致命陷阱。",
+    "skillIds": [
+      "skill_gale_volley",
+      "skill_gap_snipe",
+      "skill_acid_arrow",
+      "skill_greythorn_snare",
+      "skill_venom_barrage",
+      "skill_ancient_bramble"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_thorn_antler_branch", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 60,
+      "maxEther": 12,
+      "atk": 8,
+      "matk": 12,
+      "def": 8,
+      "spd": 7
+    },
+    "passives": [
+      {
+        "id": "passive_venom_bloom",
+        "name": "腐毒蔓延",
+        "trigger": "ON_ENEMY_DOT",
+        "dotBonusDamage": 12,
+        "dotEnemyAtkReductionRatio": 0.15,
+        "description": "敌方处于腐蚀掉血状态时，每回合额外承受 12 点腐毒伤害，且其造成的攻击伤害降低 15%。"
+      },
+      {
+        "id": "passive_thorn_sanctuary",
+        "name": "荆棘共生",
+        "trigger": "ON_DOMAIN_ACTIVE",
+        "domainDamageBonusRatio": 0.6,
+        "domainTurnShieldGain": 12,
+        "description": "己方 [领域] 生效期间，领域触发伤害额外 +60%，且每回合初为自身凝聚 12 点荆棘护盾。"
       }
     ]
   },
   {
     "id": "class_leyline_artificer",
-    "name": "地脉构装师",
-    "englishName": "Leyline Artificer",
+    "name": "魔导工匠",
+    "englishName": "Arcane Artificer",
     "tier": 2,
     "parentClassId": "class_arcanist",
-    "role": "魔导构装炮台、持续压制与护壁",
-    "description": "星素学徒融合古代锻炉秘术与纯星铁砂后晋升的奥术工匠，可当场展开自动追击的星素构装炮台。",
+    "role": "魔导炮台矩阵 · 稳健阵地护壁",
+    "description": "星素学徒融合古代锻炉秘术与纯星铁砂后晋升的魔导工匠，通过部署持久自动炮台与构装障壁牢牢掌控中长线战局。",
     "skillIds": [
       "skill_ether_bolt",
       "skill_leyline_converge",
       "skill_starlight_aegis",
       "skill_starmoss_infusion",
-      "skill_leyline_turret"
+      "skill_leyline_turret",
+      "skill_overload_nova"
     ],
     "levelGrowth": [],
     "promotionRequirements": {
@@ -206,12 +334,12 @@
       ]
     },
     "promotionBonus": {
-      "maxHp": 24,
-      "maxEther": 10,
-      "atk": 1,
-      "matk": 7,
-      "def": 4,
-      "spd": 2
+      "maxHp": 55,
+      "maxEther": 16,
+      "atk": 2,
+      "matk": 11,
+      "def": 12,
+      "spd": 3
     },
     "passives": [
       {
@@ -220,6 +348,69 @@
         "trigger": "ON_CONSTRUCT_ACTIVE",
         "armorBreakBonus": 1,
         "description": "展开 [构装] 炮台时，炮台每次自动齐射额外削减目标 1 层护甲且伤害 +25%。"
+      },
+      {
+        "id": "passive_construct_ward",
+        "name": "构装障壁",
+        "trigger": "ON_CONSTRUCT_ACTIVE",
+        "constructTurnShieldGain": 16,
+        "constructBonusTurns": 1,
+        "description": "构装炮台基础持续时间 +1 回合；炮台在场时每回合初自动为自身凝聚 16 点魔导护盾。"
+      }
+    ]
+  },
+  {
+    "id": "class_astral_archmage",
+    "name": "大魔导师",
+    "englishName": "Archmage",
+    "tier": 2,
+    "parentClassId": "class_arcanist",
+    "role": "霸体禁忌咏唱 · 毁灭星陨核爆",
+    "description": "窥破星辉秘典终极奥义的大魔导师，以不可打断的星界咏唱引动星穹坠落，用纯粹法术洪流碾碎一切重甲壁垒。",
+    "skillIds": [
+      "skill_ether_bolt",
+      "skill_leyline_converge",
+      "skill_starlight_aegis",
+      "skill_starmoss_infusion",
+      "skill_astral_meteor",
+      "skill_ether_shatter"
+    ],
+    "levelGrowth": [],
+    "promotionRequirements": {
+      "minLevel": 5,
+      "factionId": "faction_astral_ring",
+      "minReputationRank": "BRONZE",
+      "requiredKills": [
+        { "monsterId": "mon_ironclad_bear", "count": 1 }
+      ],
+      "requiredMaterials": [
+        { "materialId": "mat_pure_star_iron_sand", "qty": 1 }
+      ]
+    },
+    "promotionBonus": {
+      "maxHp": 25,
+      "maxEther": 22,
+      "atk": 0,
+      "matk": 20,
+      "def": 3,
+      "spd": 6
+    },
+    "passives": [
+      {
+        "id": "passive_astral_focus",
+        "name": "星界专注",
+        "trigger": "ON_CHANT",
+        "chantInterruptImmune": true,
+        "chantShieldBonus": 22,
+        "description": "[咏唱] 蓄力期间绝对免疫重击打断，且进入咏唱瞬间自动展开 22 点星穹护壁。"
+      },
+      {
+        "id": "passive_supernova_echo",
+        "name": "超新星回响",
+        "trigger": "ON_MAGIC_BURST",
+        "magicBurstBonusRatio": 0.28,
+        "magicBurstArmorBreakBonus": 1,
+        "description": "消耗星素的法术伤害额外 +28%，且每次释放法术冲击时额外削减目标 1 层护甲。"
       }
     ]
   }

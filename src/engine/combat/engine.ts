@@ -4,9 +4,11 @@ import {
   getClassById,
   getCompanionById,
   getConsumableById,
+  getEquipmentById,
   getMaterialById,
   getMonsterById,
   getSkillById,
+  hasEquipment,
 } from '../data.ts';
 import {
   nextRangeFloat,
@@ -77,7 +79,7 @@ interface MutablePlayer extends Omit<PlayerCombatState, 'consumables' | 'reagent
   openingCritAvailable: boolean;
 }
 
-interface MutableEnemy extends EnemyCombatState {
+interface MutableEnemy extends Omit<EnemyCombatState, 'intentUseCounts' | 'intentCooldowns'> {
   hp: number;
   armorStacks: number;
   brokenTurns: number;
@@ -87,6 +89,10 @@ interface MutableEnemy extends EnemyCombatState {
   chargedInterruptible: boolean;
   dot: ActiveDot | null;
   intentIndex: number;
+  intentUseCounts: Record<string, number>;
+  intentCooldowns: Record<string, number>;
+  fled: boolean;
+  wasBreakKilled: boolean;
 }
 
 function clonePlayer(player: PlayerCombatState): MutablePlayer {
@@ -104,11 +110,30 @@ function cloneEnemy(enemy: EnemyCombatState): MutableEnemy {
   return {
     ...enemy,
     dot: enemy.dot ? { ...enemy.dot } : null,
+    intentUseCounts: { ...(enemy.intentUseCounts ?? {}) },
+    intentCooldowns: { ...(enemy.intentCooldowns ?? {}) },
+    fled: Boolean(enemy.fled),
+    wasBreakKilled: Boolean(enemy.wasBreakKilled),
   };
 }
 
 function hasAffix(player: PlayerCombatState, affixId: string): boolean {
   return player.affixIds.includes(affixId);
+}
+
+function findEquippedNameByAffix(
+  player: PlayerCombatState,
+  affixIds: readonly string[],
+  fallback: string,
+): string {
+  for (const eqId of player.equippedIds) {
+    if (!hasEquipment(eqId)) continue;
+    const eq = getEquipmentById(eqId);
+    if (affixIds.includes(eq.affix.id)) {
+      return eq.name;
+    }
+  }
+  return fallback;
 }
 
 function isBasicAttackSkill(skill: SkillData): boolean {
@@ -153,16 +178,18 @@ export function resolveDefeatRescue(
 /**
  * 创建初始战斗状态（纯函数，读取 data/ JSON 数据）。
  */
-function buildEnemyCombatUnit(monster: MonsterData): EnemyCombatState {
+function buildEnemyCombatUnit(monster: MonsterData, isNightAmbush = false): EnemyCombatState {
+  const atk = isNightAmbush ? Math.max(1, Math.round(monster.stats.atk * 1.1)) : monster.stats.atk;
+  const spd = isNightAmbush ? monster.stats.spd + 2 : monster.stats.spd;
   return {
     monsterId: monster.id,
     name: monster.name,
     nicheLabel: monster.nicheLabel,
     hp: monster.stats.hp,
     maxHp: monster.stats.hp,
-    atk: monster.stats.atk,
+    atk,
     def: monster.stats.def,
-    spd: monster.stats.spd,
+    spd,
     armorStacks: monster.initialArmorStacks,
     initialArmorStacks: monster.initialArmorStacks,
     brokenTurns: 0,
@@ -172,22 +199,31 @@ function buildEnemyCombatUnit(monster: MonsterData): EnemyCombatState {
     chargedInterruptible: false,
     dot: null,
     intentIndex: 0,
+    intentUseCounts: {},
+    intentCooldowns: {},
+    fled: false,
+    wasBreakKilled: false,
   };
 }
 
 export function createCombatState(config: CreateCombatConfig): CombatState {
   const cls = getClassById(config.classId);
   const monster = getMonsterById(config.monsterId);
-  const computed = computePlayerStats(config.classId, config.level, config.equippedIds ?? []);
+  const equipmentInput =
+    config.equippedInstances && config.equippedInstances.length > 0
+      ? config.equippedInstances
+      : (config.equippedIds ?? []);
+  const computed = computePlayerStats(config.classId, config.level, equipmentInput);
 
   const maxHp = computed.maxHp;
   const maxEther = computed.maxEther;
   const startHp =
     config.initialHp !== undefined ? Math.max(1, Math.min(maxHp, Math.floor(config.initialHp))) : maxHp;
-  const startEther =
+  const rawStartEther =
     config.initialEther !== undefined
       ? Math.max(0, Math.min(maxEther, Math.floor(config.initialEther)))
       : maxEther;
+  const startEther = config.isFatigued ? Math.floor(rawStartEther * 0.65) : rawStartEther;
 
   const defaultConsumables: Record<string, number> = config.consumables
     ? { ...config.consumables }
@@ -198,12 +234,26 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
 
   const defaultReagents: Record<string, number> = config.reagents ? { ...config.reagents } : {};
 
-  const startShield =
+  const startShieldRaw =
     config.initialShield !== undefined
       ? Math.max(0, Math.floor(config.initialShield))
       : cls.id === 'class_vanguard_knight'
         ? Math.max(VANGUARD_MIN_SHIELD, Math.round(computed.def * VANGUARD_BASE_SHIELD_DEF_RATIO))
         : 0;
+  const maxStartShield = Math.max(100, Math.round(maxHp * 0.85));
+  const startShield = Math.min(
+    maxStartShield,
+    config.initialShield !== undefined
+      ? startShieldRaw
+      : Math.round(startShieldRaw * (1 + computed.rolledModifiers.shieldPowerRatio)),
+  );
+
+  const acidResistCharges = computed.affixIds.includes('affix_frost_veil')
+    ? 2
+    : computed.affixIds.includes('affix_acid_resist_once') ||
+        computed.affixIds.includes('affix_gale_evasion')
+      ? 1
+      : 0;
 
   const player: PlayerCombatState = {
     classId: cls.id,
@@ -222,6 +272,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     copper: Math.max(0, Math.floor(config.initialCopper ?? 200)),
     equippedIds: computed.equippedItems.map((e) => e.itemId),
     affixIds: [...computed.affixIds],
+    rolledModifiers: computed.rolledModifiers,
     passives: [...computed.passives],
     consumables: defaultConsumables,
     reagents: defaultReagents,
@@ -230,16 +281,19 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     counterStance: null,
     corrodedTurns: 0,
     corrodedJustApplied: false,
-    acidResistCharges: computed.affixIds.includes('affix_acid_resist_once') ? 1 : 0,
+    acidResistCharges,
     openingCritAvailable:
       computed.affixIds.includes('affix_opening_crit') ||
-      computed.affixIds.includes('affix_starfall_pierce'),
+      computed.affixIds.includes('affix_starfall_pierce') ||
+      computed.affixIds.includes('affix_glacier_snipe') ||
+      computed.passives.some((p) => p.id === 'passive_star_pierce'),
     rescueCostDiscountRatio: config.rescueCostDiscountRatio ?? 0,
   };
 
-  const primaryEnemy = buildEnemyCombatUnit(monster);
+  const isNightAmbush = Boolean(config.isNightAmbush);
+  const primaryEnemy = buildEnemyCombatUnit(monster, isNightAmbush);
   const extraEnemies = (config.extraMonsterIds ?? []).map((id) =>
-    buildEnemyCombatUnit(getMonsterById(id)),
+    buildEnemyCombatUnit(getMonsterById(id), isNightAmbush),
   );
   const enemies: EnemyCombatState[] = [primaryEnemy, ...extraEnemies];
   const nextEnemyIntents = enemies.map((e) =>
@@ -248,10 +302,12 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
   const enemy = enemies[0];
   const nextEnemyIntent = nextEnemyIntents[0]!;
 
+  const nightSuffix = isNightAmbush ? '（🌙 深夜险境：敌方攻速小幅提升，稀有掉落概率 +10%）' : '';
+  const fatigueSuffix = config.isFatigued ? '（⚠️ 精力枯竭：开战初始星素下降）' : '';
   const startMessage =
     enemies.length > 1
-      ? `遭遇 ${enemies.length} 名敌手：${enemies.map((e) => `${e.name}(HP ${e.maxHp})`).join(' 与 ')}！首要目标下回合意图：${nextEnemyIntent.label}。`
-      : `遭遇 ${monster.name}（${monster.nicheLabel}，HP ${monster.stats.hp}${monster.initialArmorStacks > 0 ? `，护甲 ${monster.initialArmorStacks} 层` : ''}）！下回合意图：${nextEnemyIntent.label}。`;
+      ? `遭遇 ${enemies.length} 名敌手：${enemies.map((e) => `${e.name}(HP ${e.maxHp})`).join(' 与 ')}！首要目标下回合意图：${nextEnemyIntent.label}。${nightSuffix}${fatigueSuffix}`
+      : `遭遇 ${monster.name}（${monster.nicheLabel}，HP ${monster.stats.hp}${monster.initialArmorStacks > 0 ? `，护甲 ${monster.initialArmorStacks} 层` : ''}）！下回合意图：${nextEnemyIntent.label}。${nightSuffix}${fatigueSuffix}`;
 
   const startEvent: FactEvent = {
     turn: 1,
@@ -265,6 +321,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
       enemyIds: enemies.map((e) => e.monsterId),
       initialArmorStacks: monster.initialArmorStacks,
       nextIntentId: nextEnemyIntent.intentId,
+      isNightAmbush,
     },
   };
 
@@ -283,6 +340,7 @@ export function createCombatState(config: CreateCombatConfig): CombatState {
     triggeredBreakKill: false,
     totalBreaksTriggered: 0,
     defeatRescue: null,
+    isNightAmbush,
     log: [startEvent],
   };
 }
@@ -414,8 +472,114 @@ export function resolveCombatTurn(
     events.push({ turn, ...event });
   };
 
+  const maxPlayerShield = Math.max(100, Math.round(player.maxHp * 0.85));
+  const shieldPowerRatio = player.rolledModifiers?.shieldPowerRatio ?? 0;
+  const addPlayerShield = (amount: number): number => {
+    if (amount <= 0) return 0;
+    const boosted = shieldPowerRatio > 0 ? Math.max(1, Math.round(amount * (1 + shieldPowerRatio))) : amount;
+    const before = player.shield;
+    player.shield = Math.min(maxPlayerShield, before + boosted);
+    return player.shield - before;
+  };
+
+  const applyEnemyDot = (newDot: ActiveDot, message: string) => {
+    // 防低伤覆盖高伤：若目标已有更高单跳伤害的腐蚀，则仅在同源或伤害 >= 原值时覆盖/刷新
+    if (
+      enemy.dot &&
+      enemy.dot.remainingTurns > 0 &&
+      enemy.dot.sourceSkillId !== newDot.sourceSkillId &&
+      newDot.damagePerTurn < enemy.dot.damagePerTurn
+    ) {
+      return;
+    }
+    enemy.dot = newDot;
+    pushEvent({
+      type: 'DEBUFF_APPLIED',
+      actor: 'PLAYER',
+      message,
+      payload: {
+        target: 'ENEMY',
+        debuff: 'ACID_DOT',
+        damagePerTurn: newDot.damagePerTurn,
+        duration: newDot.remainingTurns,
+      },
+    });
+  };
+
+  const tryInterruptEnemyCharge = (viaArmorBreak: boolean) => {
+    if (!rules.armorBreak.interruptsEnemyCharge) return;
+    const currentIntent = getCurrentEnemyIntent(enemy, monster);
+    const prefix = viaArmorBreak ? '⚡ 破防' : '⚡ 破甲震荡';
+    if (enemy.isCharged && enemy.chargedInterruptible) {
+      enemy.isCharged = false;
+      enemy.chargedInterruptible = false;
+      if (!enemyActedFlags[activeIdx]) {
+        enemyInterruptedFlags[activeIdx] = true;
+        enemy.intentIndex = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
+        pushEvent({
+          type: 'ENEMY_CHARGE_INTERRUPTED',
+          actor: 'PLAYER',
+          message: `${prefix}打断了 ${enemy.name} 的蓄力招式「${currentIntent.label}」！`,
+          payload: {
+            interruptedIntentId: currentIntent.id,
+            interruptedIntentLabel: currentIntent.label,
+          },
+        });
+      } else {
+        const upcomingRelease = getCurrentEnemyIntent(enemy, monster);
+        enemy.intentIndex = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
+        pushEvent({
+          type: 'ENEMY_CHARGE_INTERRUPTED',
+          actor: 'PLAYER',
+          message: `${prefix}震散了 ${enemy.name} 的蓄力，取消了「${upcomingRelease.label}」！`,
+          payload: {
+            interruptedIntentId: upcomingRelease.id,
+            interruptedIntentLabel: upcomingRelease.label,
+          },
+        });
+      }
+    } else if (
+      !enemyActedFlags[activeIdx] &&
+      currentIntent.type === 'CHARGE' &&
+      (currentIntent.interruptible ?? true)
+    ) {
+      enemyInterruptedFlags[activeIdx] = true;
+      enemy.isCharged = false;
+      enemy.chargedInterruptible = false;
+      const nextIdx = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
+      const nextIntent = monster.intentPattern[nextIdx];
+      const skipSteps =
+        nextIntent &&
+        (nextIntent.type === 'HEAL' ||
+          nextIntent.type === 'HEAVY_ATTACK' ||
+          nextIntent.type === 'DEBUFF_ATTACK')
+          ? 2
+          : 1;
+      enemy.intentIndex = advanceIntentIndex(
+        enemy.intentIndex,
+        skipSteps,
+        monster.intentPattern.length,
+      );
+      pushEvent({
+        type: 'ENEMY_CHARGE_INTERRUPTED',
+        actor: 'PLAYER',
+        message: `${prefix}直接打断了 ${enemy.name} 的蓄力意图「${currentIntent.label}」！`,
+        payload: {
+          interruptedIntentId: currentIntent.id,
+          interruptedIntentLabel: currentIntent.label,
+        },
+      });
+    }
+  };
+
   const applyArmorBreakToEnemy = (breakAmount: number, sourceName: string): boolean => {
-    if (breakAmount <= 0 || enemy.armorStacks <= 0) {
+    if (breakAmount <= 0) {
+      return false;
+    }
+
+    // 关键修复：若目标护甲已为 0（已裸露弱点），带 [破甲] 的招式仍可直接震荡打断蓄力！
+    if (enemy.armorStacks <= 0) {
+      tryInterruptEnemyCharge(false);
       return false;
     }
 
@@ -451,73 +615,7 @@ export function resolveCombatTurn(
         },
       });
 
-      if (rules.armorBreak.interruptsEnemyCharge) {
-        const currentIntent = getCurrentEnemyIntent(enemy, monster);
-        if (enemy.isCharged && enemy.chargedInterruptible) {
-          enemy.isCharged = false;
-          enemy.chargedInterruptible = false;
-          if (!enemyActedFlags[activeIdx]) {
-            // 敌方上回合蓄力完成，本回合原本要释放蓄力大招 -> 立即打断并跳过
-            enemyInterruptedFlags[activeIdx] = true;
-            enemy.intentIndex = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
-            pushEvent({
-              type: 'ENEMY_CHARGE_INTERRUPTED',
-              actor: 'PLAYER',
-              message: `⚡ 破防打断了 ${enemy.name} 的蓄力招式「${currentIntent.label}」！`,
-              payload: {
-                interruptedIntentId: currentIntent.id,
-                interruptedIntentLabel: currentIntent.label,
-              },
-            });
-          } else {
-            // 敌方本回合刚刚蓄力 -> 清除蓄力并跳过下回合的大招
-            const upcomingRelease = getCurrentEnemyIntent(enemy, monster);
-            enemy.intentIndex = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
-            pushEvent({
-              type: 'ENEMY_CHARGE_INTERRUPTED',
-              actor: 'PLAYER',
-              message: `⚡ 破防震散了 ${enemy.name} 的蓄力，取消了「${upcomingRelease.label}」！`,
-              payload: {
-                interruptedIntentId: upcomingRelease.id,
-                interruptedIntentLabel: upcomingRelease.label,
-              },
-            });
-          }
-        } else if (
-          !enemyActedFlags[activeIdx] &&
-          currentIntent.type === 'CHARGE' &&
-          (currentIntent.interruptible ?? true)
-        ) {
-          enemyInterruptedFlags[activeIdx] = true;
-          enemy.isCharged = false;
-          enemy.chargedInterruptible = false;
-          // 跳过 CHARGE 及其紧随其后的释放招式（如果存在）
-          const nextIdx = advanceIntentIndex(enemy.intentIndex, 1, monster.intentPattern.length);
-          const nextIntent = monster.intentPattern[nextIdx];
-          const skipSteps =
-            nextIntent &&
-            (nextIntent.type === 'HEAL' ||
-              nextIntent.type === 'HEAVY_ATTACK' ||
-              nextIntent.type === 'DEBUFF_ATTACK')
-              ? 2
-              : 1;
-          enemy.intentIndex = advanceIntentIndex(
-            enemy.intentIndex,
-            skipSteps,
-            monster.intentPattern.length,
-          );
-          pushEvent({
-            type: 'ENEMY_CHARGE_INTERRUPTED',
-            actor: 'PLAYER',
-            message: `⚡ 破防直接打断了 ${enemy.name} 的蓄力意图「${currentIntent.label}」！`,
-            payload: {
-              interruptedIntentId: currentIntent.id,
-              interruptedIntentLabel: currentIntent.label,
-            },
-          });
-        }
-      }
-
+      tryInterruptEnemyCharge(true);
       return true;
     }
 
@@ -527,23 +625,31 @@ export function resolveCombatTurn(
   const checkEnemyDefeated = (brokeOnThisHit: boolean) => {
     if (enemy.hp <= 0 && status === 'ONGOING') {
       enemy.hp = 0;
-      const allDead = enemies.every((e) => e.hp <= 0);
-      if (allDead) {
-        status = 'VICTORY';
-        triggeredBreakKill = brokeOnThisHit || enemy.brokenTurns > 0;
-        const defeatedNames = enemies.map((e) => e.name).join(' 与 ');
-        pushEvent({
-          type: 'COMBAT_VICTORY',
-          actor: 'SYSTEM',
-          message: `🏆 击败了 ${defeatedNames}！${triggeredBreakKill ? '（触发「破防击杀」，Slot B 移除空槽！）' : ''}`,
-          payload: {
-            monsterId: enemy.monsterId,
-            monsterIds: enemies.map((e) => e.monsterId),
-            triggeredBreakKill,
-            totalBreaksTriggered,
-            turns: turn,
-          },
-        });
+      if (!enemy.fled && !enemy.wasBreakKilled && (brokeOnThisHit || enemy.brokenTurns > 0)) {
+        enemy.wasBreakKilled = true;
+      }
+      const allGone = enemies.every((e) => e.hp <= 0 || e.fled);
+      if (allGone) {
+        const defeatedList = enemies.filter((e) => !e.fled);
+        if (defeatedList.length === 0) {
+          status = 'ENEMY_FLED';
+        } else {
+          status = 'VICTORY';
+          triggeredBreakKill = defeatedList.some((e) => e.wasBreakKilled);
+          const defeatedNames = defeatedList.map((e) => e.name).join(' 与 ');
+          pushEvent({
+            type: 'COMBAT_VICTORY',
+            actor: 'SYSTEM',
+            message: `🏆 击败了 ${defeatedNames}！${triggeredBreakKill ? '（触发「破防击杀」，Slot B 移除空槽！）' : ''}`,
+            payload: {
+              monsterId: defeatedList[0]!.monsterId,
+              monsterIds: defeatedList.map((e) => e.monsterId),
+              triggeredBreakKill,
+              totalBreaksTriggered,
+              turns: turn,
+            },
+          });
+        }
       } else if (!fallenNotified[activeIdx]) {
         fallenNotified[activeIdx] = true;
         pushEvent({
@@ -634,29 +740,56 @@ export function resolveCombatTurn(
 
     // 3. 计算破甲层数
     let armorBreakAmount = options.overrideArmorBreak ?? (skill.armorBreak ?? 0);
-    if (
-      !isCounter &&
-      skill.tags.includes('ARMOR_BREAK') &&
-      (hasAffix(player, 'affix_extra_armor_break') || hasAffix(player, 'affix_starsteel_bastion'))
-    ) {
-      armorBreakAmount += 1;
+    if (!isCounter && skill.tags.includes('ARMOR_BREAK')) {
+      if (
+        hasAffix(player, 'affix_extra_armor_break') ||
+        hasAffix(player, 'affix_starsteel_bastion') ||
+        hasAffix(player, 'affix_rime_breaker')
+      ) {
+        armorBreakAmount += 1;
+      }
+      const rolledBreak = player.rolledModifiers?.armorBreakBonus ?? 0;
+      if (rolledBreak > 0) {
+        armorBreakAmount += rolledBreak;
+      }
     }
     if (
       !isCounter &&
       skill.tags.includes('ARMOR_BREAK') &&
-      hasAffix(player, 'affix_starsteel_bastion') &&
+      (hasAffix(player, 'affix_starsteel_bastion') || hasAffix(player, 'affix_rime_breaker')) &&
       (options.hitIndex ?? 0) === 0
     ) {
-      player.shield += 10;
-      pushEvent({
-        type: 'SHIELD_GAINED',
-        actor: 'PLAYER',
-        message: `🛡️ 「星钢破阵大剑」共鸣，凝聚 10 点铁壁护盾（当前护盾 ${player.shield}）。`,
-        payload: { amount: 10, shieldAfter: player.shield, source: 'affix_starsteel_bastion' },
-      });
+      const isRime = hasAffix(player, 'affix_rime_breaker');
+      const shieldReq = isRime ? 14 : 10;
+      const gained = addPlayerShield(shieldReq);
+      const weaponName = findEquippedNameByAffix(
+        player,
+        ['affix_rime_breaker', 'affix_starsteel_bastion'],
+        isRime ? '霜牙破冰戟' : '星钢破阵大剑',
+      );
+      if (gained > 0) {
+        pushEvent({
+          type: 'SHIELD_GAINED',
+          actor: 'PLAYER',
+          message: `🛡️ 「${weaponName}」共鸣，凝聚 ${gained} 点铁壁护盾（当前护盾 ${player.shield}）。`,
+          payload: {
+            amount: gained,
+            shieldAfter: player.shield,
+            source: isRime ? 'affix_rime_breaker' : 'affix_starsteel_bastion',
+          },
+        });
+      }
     }
     if (isBasic && player.enchant?.effect.basicAttackArmorBreak) {
       armorBreakAmount += player.enchant.effect.basicAttackArmorBreak;
+    }
+    // 星陨大贤者被动「超新星回响」：消耗星素的法术爆发额外破甲
+    if (!isCounter && skill.damageType === 'MAGICAL' && skill.etherCost > 0) {
+      const magicBreakBonus = player.passives.reduce(
+        (sum, p) => sum + (p.magicBurstArmorBreakBonus ?? 0),
+        0,
+      );
+      armorBreakAmount += magicBreakBonus;
     }
 
     // 4. 计算伤害
@@ -681,9 +814,18 @@ export function resolveCombatTurn(
         const magicDefFactor = skill.ignoresPhysicalArmor ? 0.25 : 0.35;
         defReduction = enemy.def * magicDefFactor;
       } else {
-        const extraIgnore =
-          skill.tags.includes('ARMOR_BREAK') && hasAffix(player, 'affix_starfall_pierce') ? 0.25 : 0;
-        const effectiveIgnore = Math.min(1, (skill.ignoreDefRatio ?? 0) + extraIgnore);
+        const extraIgnore = skill.tags.includes('ARMOR_BREAK')
+          ? hasAffix(player, 'affix_glacier_snipe')
+            ? 0.3
+            : hasAffix(player, 'affix_starfall_pierce')
+              ? 0.25
+              : 0
+          : 0;
+        const passiveIgnore = player.passives.reduce(
+          (sum, p) => sum + (p.ignoreDefBonusRatio ?? 0),
+          0,
+        );
+        const effectiveIgnore = Math.min(1, (skill.ignoreDefRatio ?? 0) + extraIgnore + passiveIgnore);
         const effectiveEnemyDef = enemy.def * (1 - effectiveIgnore);
         defReduction = effectiveEnemyDef * 0.5;
       }
@@ -699,7 +841,55 @@ export function resolveCombatTurn(
         base *= 1 - armorMitigation;
       }
 
-      // 目标处于破防状态：受 combat_rules.json brokenBonusDamageRatio (+35%) 易伤
+      // 重装破阵骑士被动「重铠威压」：持有护盾期间物理攻击伤害额外加成
+      if (skill.damageType === 'PHYSICAL' && player.shield > 0) {
+        const shieldDmgRatio = player.passives.reduce(
+          (sum, p) => sum + (p.shieldedDamageBonusRatio ?? 0),
+          0,
+        );
+        if (shieldDmgRatio > 0) {
+          base *= 1 + shieldDmgRatio;
+        }
+      }
+
+      // 猩红剑圣被动「绝命剑心」+ 绯红赤铁太刀词缀：敌方低血量时触发残血处决增伤
+      const enemyHpRatio = enemy.hp / Math.max(1, enemy.maxHp);
+      for (const p of player.passives) {
+        if (
+          p.executeThresholdRatio &&
+          p.executeBonusDamageRatio &&
+          enemyHpRatio < p.executeThresholdRatio
+        ) {
+          base *= 1 + p.executeBonusDamageRatio;
+        }
+      }
+      if (skill.damageType === 'PHYSICAL' && hasAffix(player, 'affix_crimson_edge') && enemyHpRatio < 0.5) {
+        base *= 1.15;
+      }
+
+      // 星陨大贤者被动「超新星回响」+ 霜星秘典法杖/霜星星盘圣徽：耗蓝技能增伤
+      if (skill.damageType === 'MAGICAL' && skill.etherCost > 0) {
+        const magicBurstRatio = player.passives.reduce(
+          (sum, p) => sum + (p.magicBurstBonusRatio ?? 0),
+          0,
+        );
+        if (magicBurstRatio > 0) {
+          base *= 1 + magicBurstRatio;
+        }
+        if (hasAffix(player, 'affix_froststar_cataclysm')) {
+          base *= 1.15;
+        }
+      }
+      if (skill.etherCost > 0 && hasAffix(player, 'affix_astrolabe_harmony')) {
+        base *= 1.1;
+      }
+
+      // 构装联动技能（如「过载星爆」）：场上存在炮台时获得高额伤害加成
+      if (skill.constructSynergyBonusRatio && activeConstruct && activeConstruct.remainingTurns > 0) {
+        base *= 1 + skill.constructSynergyBonusRatio;
+      }
+
+      // 目标处于破防状态：受 combat_rules.json brokenBonusDamageRatio (+35%) 易伤 + 装备词条趁虚加成
       const hasPredatorMark = player.passives.some((p) => p.id === 'passive_predator_mark');
       if (wasAlreadyBroken) {
         base *= 1 + rules.armorBreak.brokenBonusDamageRatio;
@@ -709,22 +899,38 @@ export function resolveCombatTurn(
         if (hasPredatorMark) {
           base *= 1.2;
         }
+        if (hasAffix(player, 'affix_rime_breaker')) {
+          base *= 1.15;
+        }
+        const rolledBrokenBonus = player.rolledModifiers?.brokenDamageBonus ?? 0;
+        if (rolledBrokenBonus > 0) {
+          base *= 1 + rolledBrokenBonus;
+        }
       }
 
-      // 暴击判定（豺筋短弓/星陨反曲弓首击 +25% 暴击率；星影追猎者对破防目标 +25% 暴击率）
-      let critChance = BASE_CRIT_CHANCE;
+      // 暴击判定（首击暴击 / 破防印记 / 绝命剑心 / 装备暴击词缀 / 通用随机暴击词条 / 断罪居合残血必暴）
+      let critChance = BASE_CRIT_CHANCE + (player.rolledModifiers?.critChanceBonus ?? 0);
+      if (skill.damageType === 'PHYSICAL') {
+        critChance += player.passives.reduce((sum, p) => sum + (p.flatCritBonus ?? 0), 0);
+        if (hasAffix(player, 'affix_hunter_focus')) critChance += 0.08;
+        if (hasAffix(player, 'affix_crimson_edge')) critChance += 0.1;
+        if (hasAffix(player, 'affix_frost_frenzy')) critChance += 0.15;
+      }
       if (player.openingCritAvailable && turn === 1) {
-        critChance += OPENING_CRIT_BONUS;
+        critChance += hasAffix(player, 'affix_glacier_snipe') ? 0.3 : OPENING_CRIT_BONUS;
         player.openingCritAvailable = false;
       }
       if (wasAlreadyBroken && hasPredatorMark) {
         critChance += 0.25;
       }
-      const [critHit, rngAfterCrit] = rollChance(currentRng, critChance);
+      if (skill.executeCritThresholdRatio && enemyHpRatio < skill.executeCritThresholdRatio) {
+        critChance = 1;
+      }
+      const [critHit, rngAfterCrit] = rollChance(currentRng, Math.min(1, critChance));
       currentRng = rngAfterCrit;
       if (critHit) {
         isCrit = true;
-        base *= CRIT_MULTIPLIER;
+        base *= CRIT_MULTIPLIER + (player.rolledModifiers?.critDamageBonus ?? 0);
       }
 
       // 确定性 RNG 浮动（0.95 ~ 1.05）
@@ -767,6 +973,60 @@ export function resolveCombatTurn(
       },
     });
 
+    // 4b. 生命汲取：被动「剑意嗜血」+ 寒霜绯刃词缀（物理）+ 装备随机词条「嗜血」（全伤害生效）
+    if (finalDamage > 0 && player.hp < player.maxHp) {
+      const passiveLifesteal =
+        skill.damageType === 'PHYSICAL'
+          ? player.passives.reduce((sum, p) => sum + (p.lifestealRatio ?? 0), 0)
+          : 0;
+      const affixLifesteal =
+        skill.damageType === 'PHYSICAL' && hasAffix(player, 'affix_frost_frenzy') ? 0.08 : 0;
+      const rolledLifesteal = player.rolledModifiers?.lifestealRatio ?? 0;
+      const lifestealRatio = Math.min(0.35, passiveLifesteal + affixLifesteal + rolledLifesteal);
+      if (lifestealRatio > 0) {
+        const healAmt = Math.max(1, Math.round(finalDamage * lifestealRatio));
+        const beforeHp = player.hp;
+        player.hp = Math.min(player.maxHp, player.hp + healAmt);
+        const actualHeal = player.hp - beforeHp;
+        if (actualHeal > 0) {
+          const sourceLabel =
+            passiveLifesteal > 0
+              ? '「剑意嗜血」'
+              : affixLifesteal > 0
+                ? '「寒霜绯刃」'
+                : '「装备嗜血」';
+          pushEvent({
+            type: 'HEAL_APPLIED',
+            actor: 'PLAYER',
+            message: `🩸 ${sourceLabel}汲取生命，回复 ${actualHeal} 点生命（当前 ${player.hp}/${player.maxHp}）。`,
+            payload: {
+              healed: actualHeal,
+              playerHpAfter: player.hp,
+              source:
+                passiveLifesteal > 0
+                  ? 'passive_crimson_lifesteal'
+                  : affixLifesteal > 0
+                    ? 'affix_frost_frenzy'
+                    : 'mod_lifesteal',
+            },
+          });
+        }
+      }
+    }
+
+    // 4c. 技能直接施加持续腐蚀（如幽林陷阵师「蚀骨毒雨」）
+    if (skill.directDotDamage && skill.directDotTurns && enemy.hp > 0 && (options.hitIndex ?? 0) === 0) {
+      applyEnemyDot(
+        {
+          sourceSkillId: skill.id,
+          sourceName: skill.name,
+          damagePerTurn: skill.directDotDamage,
+          remainingTurns: skill.directDotTurns,
+        },
+        `🧪 「${skill.name}」令 ${enemy.name} 陷入剧毒腐蚀（每回合基础 ${skill.directDotDamage} 伤害，持续 ${skill.directDotTurns} 回合）！`,
+      );
+    }
+
     // 5. 结算破甲（只在最后一次命中或每次技能命中时结算：多段技能若带 armorBreak 只在第一段结算）
     let brokeOnThisHit = false;
     if (armorBreakAmount > 0 && (options.hitIndex ?? 0) === 0) {
@@ -781,6 +1041,42 @@ export function resolveCombatTurn(
             : `${skill.name}（反击）`
           : `「${skill.name}」`,
       );
+      if (brokeOnThisHit && skill.onBreakEtherGain && player.ether < player.maxEther) {
+        const beforeEther = player.ether;
+        player.ether = Math.min(player.maxEther, player.ether + skill.onBreakEtherGain);
+        const actualGain = player.ether - beforeEther;
+        if (actualGain > 0) {
+          pushEvent({
+            type: 'ETHER_CHANGED',
+            actor: 'PLAYER',
+            message: `✦ 「${skill.name}」破甲回响回复 ${actualGain} 点星素！`,
+            payload: { delta: actualGain, etherAfter: player.ether, source: skill.id },
+          });
+        }
+      }
+    }
+
+    // 5b. 构装延续效果（如「过载星爆」在炮台存在时延长炮台持续回合）
+    if (
+      skill.constructExtendTurns &&
+      activeConstruct &&
+      activeConstruct.remainingTurns > 0 &&
+      (options.hitIndex ?? 0) === 0
+    ) {
+      activeConstruct = {
+        ...activeConstruct,
+        remainingTurns: activeConstruct.remainingTurns + skill.constructExtendTurns,
+      };
+      pushEvent({
+        type: 'CONSTRUCT_DEPLOYED',
+        actor: 'PLAYER',
+        message: `⚙️ 「${skill.name}」过载充能，使「${activeConstruct.skillName}」持续回合延长 +${skill.constructExtendTurns}（剩余 ${activeConstruct.remainingTurns} 回合）！`,
+        payload: {
+          skillId: activeConstruct.skillId,
+          extendedBySkillId: skill.id,
+          remainingTurns: activeConstruct.remainingTurns,
+        },
+      });
     }
 
     // 6. 附魔附加效果（星苔回能 / 酸液涂箭持续腐蚀 DoT）
@@ -804,23 +1100,15 @@ export function resolveCombatTurn(
         player.enchant.effect.applyDotTurns &&
         enemy.hp > 0
       ) {
-        enemy.dot = {
-          sourceSkillId: player.enchant.skillId,
-          sourceName: player.enchant.skillName,
-          damagePerTurn: player.enchant.effect.applyDotDamage,
-          remainingTurns: player.enchant.effect.applyDotTurns,
-        };
-        pushEvent({
-          type: 'DEBUFF_APPLIED',
-          actor: 'PLAYER',
-          message: `「${player.enchant.skillName}」使 ${enemy.name} 陷入腐蚀掉血（每回合 ${enemy.dot.damagePerTurn} 伤害，持续 ${enemy.dot.remainingTurns} 回合）。`,
-          payload: {
-            target: 'ENEMY',
-            debuff: 'ACID_DOT',
-            damagePerTurn: enemy.dot.damagePerTurn,
-            duration: enemy.dot.remainingTurns,
+        applyEnemyDot(
+          {
+            sourceSkillId: player.enchant.skillId,
+            sourceName: player.enchant.skillName,
+            damagePerTurn: player.enchant.effect.applyDotDamage,
+            remainingTurns: player.enchant.effect.applyDotTurns,
           },
-        });
+          `「${player.enchant.skillName}」使 ${enemy.name} 陷入腐蚀掉血（每回合 ${player.enchant.effect.applyDotDamage} 伤害，持续 ${player.enchant.effect.applyDotTurns} 回合）。`,
+        );
       }
     }
 
@@ -942,34 +1230,102 @@ export function resolveCombatTurn(
       pushEvent({
         type: 'CHANT_STARTED',
         actor: 'PLAYER',
-        message: `🔮 开始咏唱「${skill.name}」，蓄力 ${player.chanting.remainingTurns} 回合（期间受重击有 ${Math.round(rules.chant.interruptChanceOnHeavyHit * 100)}% 概率被打断）。`,
+        message: `🔮 开始咏唱「${skill.name}」，蓄力 ${player.chanting.remainingTurns} 回合（受重击且护盾被击穿时有 ${Math.round(rules.chant.interruptChanceOnHeavyHit * 100)}% 概率被打断）。`,
         payload: {
           skillId: skill.id,
           chantTurns: player.chanting.remainingTurns,
         },
       });
 
-      if (hasAffix(player, 'affix_chant_shield') || hasAffix(player, 'affix_conduit_overcharge')) {
-        const shieldAmt = hasAffix(player, 'affix_conduit_overcharge') ? 20 : CHANT_SHIELD_AFFIX_VALUE;
-        player.shield += shieldAmt;
-        pushEvent({
-          type: 'SHIELD_GAINED',
-          actor: 'PLAYER',
-          message: `法杖共鸣触发，咏唱时获得 ${shieldAmt} 点临时护盾（当前护盾 ${player.shield}）。`,
-          payload: {
-            amount: shieldAmt,
-            shieldAfter: player.shield,
-            source: hasAffix(player, 'affix_conduit_overcharge')
-              ? 'affix_conduit_overcharge'
-              : 'affix_chant_shield',
-          },
-        });
+      const chantShieldPassive = player.passives.find((p) => (p.chantShieldBonus ?? 0) > 0);
+      const passiveChantShield = player.passives.reduce(
+        (sum, p) => sum + (p.chantShieldBonus ?? 0),
+        0,
+      );
+      if (passiveChantShield > 0) {
+        const gained = addPlayerShield(passiveChantShield);
+        if (gained > 0) {
+          pushEvent({
+            type: 'SHIELD_GAINED',
+            actor: 'PLAYER',
+            message: `✨ 「${chantShieldPassive?.name ?? '星界护壁'}」触发，咏唱时自动展开 ${gained} 点星穹护壁（当前护盾 ${player.shield}）。`,
+            payload: {
+              amount: gained,
+              shieldAfter: player.shield,
+              source: chantShieldPassive?.id ?? 'passive_chant_shield',
+            },
+          });
+        }
+      }
+
+      if (
+        hasAffix(player, 'affix_chant_shield') ||
+        hasAffix(player, 'affix_conduit_overcharge') ||
+        hasAffix(player, 'affix_froststar_cataclysm')
+      ) {
+        const isCataclysm = hasAffix(player, 'affix_froststar_cataclysm');
+        const isConduit = hasAffix(player, 'affix_conduit_overcharge');
+        const shieldReq = isCataclysm ? 24 : isConduit ? 20 : CHANT_SHIELD_AFFIX_VALUE;
+        const gained = addPlayerShield(shieldReq);
+        const staffName = findEquippedNameByAffix(
+          player,
+          ['affix_froststar_cataclysm', 'affix_conduit_overcharge', 'affix_chant_shield'],
+          '法杖',
+        );
+        if (gained > 0) {
+          pushEvent({
+            type: 'SHIELD_GAINED',
+            actor: 'PLAYER',
+            message: `「${staffName}」共鸣触发，咏唱时获得 ${gained} 点临时护盾（当前护盾 ${player.shield}）。`,
+            payload: {
+              amount: gained,
+              shieldAfter: player.shield,
+              source: isCataclysm
+                ? 'affix_froststar_cataclysm'
+                : isConduit
+                  ? 'affix_conduit_overcharge'
+                  : 'affix_chant_shield',
+            },
+          });
+        }
+      }
+
+      if (hasAffix(player, 'affix_arcane_ward')) {
+        const gained = addPlayerShield(14);
+        const robeName = findEquippedNameByAffix(player, ['affix_arcane_ward'], '星铁织法袍');
+        if (gained > 0) {
+          pushEvent({
+            type: 'SHIELD_GAINED',
+            actor: 'PLAYER',
+            message: `🛡️ 「${robeName}」法障触发，咏唱时额外凝聚 ${gained} 点星素护盾（当前护盾 ${player.shield}）。`,
+            payload: { amount: gained, shieldAfter: player.shield, source: 'affix_arcane_ward' },
+          });
+        }
       }
       return;
     }
 
-    // 2. [反击] 技能：进入本回合反击架势
+    // 2. [反击] 技能：进入本回合反击架势（支持附带瞬时铁壁护盾，如「圣盾壁垒」）
     if (skill.tags.includes('COUNTER')) {
+      if (skill.selfShieldDefRatio || skill.selfShieldMin) {
+        const shieldGain = Math.max(
+          skill.selfShieldMin ?? 0,
+          Math.round(player.def * (skill.selfShieldDefRatio ?? 0)),
+        );
+        const gained = addPlayerShield(shieldGain);
+        if (gained > 0) {
+          pushEvent({
+            type: 'SHIELD_GAINED',
+            actor: 'PLAYER',
+            message: `🛡️ 「${skill.name}」凝聚了 ${gained} 点铁壁护盾（当前护盾 ${player.shield}）！`,
+            payload: {
+              amount: gained,
+              shieldAfter: player.shield,
+              source: skill.id,
+            },
+          });
+        }
+      }
       const baseReduction = skill.stanceDamageReduction ?? 0.35;
       const bonusReduction = hasAffix(player, 'affix_counter_fortify')
         ? COUNTER_FORTIFY_REDUCTION_BONUS
@@ -994,11 +1350,19 @@ export function resolveCombatTurn(
       return;
     }
 
-    // 3. [附魔] 技能：赋予武器持续效果（受棘角共鸣护符 +1 回合加成）
+    // 3. [附魔] 技能：赋予武器持续效果（受护符/圣徽 +1 回合加成）
     if (skill.tags.includes('ENCHANT') && skill.enchantEffect) {
       const baseDuration = skill.enchantDurationTurns ?? rules.enchant.defaultDurationTurns;
-      const extended = hasAffix(player, 'affix_enchant_extend') ? 1 : 0;
+      const extended =
+        hasAffix(player, 'affix_enchant_extend') || hasAffix(player, 'affix_astrolabe_harmony')
+          ? 1
+          : 0;
       const totalDuration = baseDuration + extended;
+      const amuletName = findEquippedNameByAffix(
+        player,
+        ['affix_astrolabe_harmony', 'affix_enchant_extend'],
+        '共鸣护符',
+      );
       player.enchant = {
         skillId: skill.id,
         skillName: skill.name,
@@ -1009,7 +1373,7 @@ export function resolveCombatTurn(
       pushEvent({
         type: 'ENCHANT_APPLIED',
         actor: 'PLAYER',
-        message: `✨ 武器附魔「${skill.name}」生效，持续 ${totalDuration} 回合${extended > 0 ? '（棘角共鸣护符 +1 回合）' : ''}！`,
+        message: `✨ 武器附魔「${skill.name}」生效，持续 ${totalDuration} 回合${extended > 0 ? `（${amuletName} +1 回合）` : ''}！`,
         payload: {
           skillId: skill.id,
           duration: totalDuration,
@@ -1056,42 +1420,53 @@ export function resolveCombatTurn(
         });
       }
 
-      // 护盾类领域在展开当回合立刻提供首回合护盾
-      if (skill.domainEffect.turnStartShieldGain) {
-        const gain = skill.domainEffect.turnStartShieldGain;
-        player.shield += gain;
+      // 护盾类领域在展开当回合立刻提供首回合护盾；幽林陷阵师「荆棘共生」亦在展开领域时凝聚护盾
+      const domainPassiveShield = player.passives.reduce(
+        (sum, p) => sum + (p.domainTurnShieldGain ?? 0),
+        0,
+      );
+      const initialDomainShield = (skill.domainEffect.turnStartShieldGain ?? 0) + domainPassiveShield;
+      const gainedDomainShield = addPlayerShield(initialDomainShield);
+      if (gainedDomainShield > 0) {
         pushEvent({
           type: 'SHIELD_GAINED',
           actor: 'DOMAIN',
-          message: `「${skill.name}」为己方注入 ${gain} 点星素护盾（当前护盾 ${player.shield}）。`,
+          message: `「${skill.name}」为己方凝聚 ${gainedDomainShield} 点领域护盾（当前护盾 ${player.shield}）。`,
           payload: {
-            amount: gain,
+            amount: gainedDomainShield,
             shieldAfter: player.shield,
             source: skill.id,
           },
         });
       }
+
+      // 展开瞬间附带破甲的领域（如幽林陷阵师「古森绞杀阵」）
+      if (skill.domainDeployArmorBreak && skill.domainDeployArmorBreak > 0 && enemy.hp > 0) {
+        const broke = applyArmorBreakToEnemy(skill.domainDeployArmorBreak, `「${skill.name}」`);
+        checkEnemyDefeated(broke);
+      }
       return;
     }
 
-    // 4b. [构装] 技能：部署持续炮台，每回合结束时自动轰击目标
+    // 4b. [构装] 技能：部署持续炮台，每回合结束时自动轰击目标（受地脉构装师「构装障壁」延长基础回合）
     if (skill.tags.includes('CONSTRUCT')) {
-      const duration = skill.constructDurationTurns ?? 3;
+      const bonusTurns = player.passives.reduce((sum, p) => sum + (p.constructBonusTurns ?? 0), 0);
+      const duration = (skill.constructDurationTurns ?? 3) + bonusTurns;
       const mult = skill.constructDamageMultiplier ?? 0.75;
-      const deployShield = skill.constructDeployShield ?? 0;
+      const deployShield = (skill.constructDeployShield ?? 0) + (hasAffix(player, 'affix_arcane_ward') ? 14 : 0);
       activeConstruct = {
         skillId: skill.id,
         skillName: skill.name,
         remainingTurns: duration,
         damageMultiplier: mult,
       };
-      if (deployShield > 0) {
-        player.shield += deployShield;
+      const gainedConstructShield = addPlayerShield(deployShield);
+      if (gainedConstructShield > 0) {
         pushEvent({
           type: 'SHIELD_GAINED',
           actor: 'PLAYER',
-          message: `🛡️ 部署「${skill.name}」同时展开 ${deployShield} 点星素护盾（当前护盾 ${player.shield}）。`,
-          payload: { amount: deployShield, shieldAfter: player.shield, source: skill.id },
+          message: `🛡️ 部署「${skill.name}」同时展开 ${gainedConstructShield} 点星素护盾（当前护盾 ${player.shield}）。`,
+          payload: { amount: gainedConstructShield, shieldAfter: player.shield, source: skill.id },
         });
       }
       pushEvent({
@@ -1129,21 +1504,46 @@ export function resolveCombatTurn(
 
     enemyActedFlags[activeIdx] = true;
 
-    // 1. 长耳岩兔残血逃跑判定
+    // 1. 长耳岩兔残血逃跑判定（多目标下仅该单位撤离，不吞掉已击杀敌手）
     if (isFleeWarningActive(enemy, monster)) {
       const [fled, nextRng] = rollChance(currentRng, HARE_FLEE_CHANCE);
       currentRng = nextRng;
       if (fled) {
-        status = 'ENEMY_FLED';
+        const hpBeforeFlee = enemy.hp;
+        enemy.fled = true;
+        enemy.hp = 0;
+        fallenNotified[activeIdx] = true;
         pushEvent({
           type: 'ENEMY_FLED',
           actor: 'ENEMY',
           message: `💨 ${enemy.name} 见伤势过重，一个折返窜入岩缝逃跑了！`,
           payload: {
             monsterId: enemy.monsterId,
-            hpRemaining: enemy.hp,
+            hpRemaining: hpBeforeFlee,
           },
         });
+        const allGone = enemies.every((e) => e.hp <= 0 || e.fled);
+        if (allGone) {
+          const defeatedList = enemies.filter((e) => !e.fled);
+          if (defeatedList.length === 0) {
+            status = 'ENEMY_FLED';
+          } else {
+            status = 'VICTORY';
+            triggeredBreakKill = defeatedList.some((e) => e.wasBreakKilled);
+            pushEvent({
+              type: 'COMBAT_VICTORY',
+              actor: 'SYSTEM',
+              message: `🏆 击败了 ${defeatedList.map((e) => e.name).join(' 与 ')}！`,
+              payload: {
+                monsterId: defeatedList[0]!.monsterId,
+                monsterIds: defeatedList.map((e) => e.monsterId),
+                triggeredBreakKill,
+                totalBreaksTriggered,
+                turns: turn,
+              },
+            });
+          }
+        }
         return;
       }
     }
@@ -1161,9 +1561,15 @@ export function resolveCombatTurn(
       });
     }
 
-    // 2. 活跃领域在敌方行动时触发（如「灰棘陷阵」固定 12 点真实伤害，克制钻地目标）
+    // 2. 活跃领域在敌方行动时触发（受幽林陷阵师「荆棘共生」+ 蚀毒棘藤长弓加成）
     if (activeDomain?.effect.enemyActionFixedDamage) {
-      const domainDmg = activeDomain.effect.enemyActionFixedDamage;
+      const domainDmgBonus =
+        player.passives.reduce((sum, p) => sum + (p.domainDamageBonusRatio ?? 0), 0) +
+        (hasAffix(player, 'affix_venom_resonance') ? 0.2 : 0);
+      const domainDmg = Math.max(
+        1,
+        Math.round(activeDomain.effect.enemyActionFixedDamage * (1 + domainDmgBonus)),
+      );
       enemy.hp = Math.max(0, enemy.hp - domainDmg);
       pushEvent({
         type: 'DOMAIN_TICK',
@@ -1176,9 +1582,15 @@ export function resolveCombatTurn(
         },
       });
       checkEnemyDefeated(false);
-      if (status !== 'ONGOING') {
+      if (status !== 'ONGOING' || enemy.hp <= 0) {
         return;
       }
+    }
+
+    // 记录意图使用次数与冷却（供 maxUses / cooldownTurns 确定性限制）
+    enemy.intentUseCounts[intent.id] = (enemy.intentUseCounts[intent.id] ?? 0) + 1;
+    if (intent.cooldownTurns && intent.cooldownTurns > 0) {
+      enemy.intentCooldowns[intent.id] = intent.cooldownTurns;
     }
 
     // 3. 结算意图
@@ -1215,31 +1627,39 @@ export function resolveCombatTurn(
             enemyHpAfter: enemy.hp,
           },
         });
-        if (intent.armorGain && intent.armorGain > 0) {
-          enemy.armorStacks += intent.armorGain;
-          pushEvent({
-            type: 'ARMOR_GAINED',
-            actor: 'ENEMY',
-            message: `${enemy.name} 额外凝结了 ${intent.armorGain} 层护甲（当前 ${enemy.armorStacks} 层）。`,
-            payload: {
-              armorGain: intent.armorGain,
-              armorAfter: enemy.armorStacks,
-            },
-          });
+        if (intent.armorGain && intent.armorGain > 0 && enemy.brokenTurns <= 0) {
+          const armorCap = intent.maxArmorStacks ?? Math.max(2, monster.initialArmorStacks);
+          const beforeArmor = enemy.armorStacks;
+          enemy.armorStacks = Math.min(armorCap, beforeArmor + intent.armorGain);
+          const actualGain = enemy.armorStacks - beforeArmor;
+          if (actualGain > 0) {
+            pushEvent({
+              type: 'ARMOR_GAINED',
+              actor: 'ENEMY',
+              message: `${enemy.name} 额外凝结了 ${actualGain} 层护甲（当前 ${enemy.armorStacks} 层）。`,
+              payload: {
+                armorGain: actualGain,
+                armorAfter: enemy.armorStacks,
+              },
+            });
+          }
         }
         break;
       }
 
       case 'BUFF_ARMOR': {
         const gain = intent.armorGain ?? 1;
-        enemy.armorStacks += gain;
+        const armorCap = intent.maxArmorStacks ?? Math.max(2, monster.initialArmorStacks);
+        const beforeArmor = enemy.armorStacks;
+        enemy.armorStacks = Math.min(armorCap, beforeArmor + gain);
+        const actualGain = enemy.armorStacks - beforeArmor;
         pushEvent({
           type: 'ARMOR_GAINED',
           actor: 'ENEMY',
-          message: `🛡️ ${enemy.name} 发动「${intent.label}」，获得 ${gain} 层护甲（当前 ${enemy.armorStacks} 层）。`,
+          message: `🛡️ ${enemy.name} 发动「${intent.label}」，获得 ${actualGain} 层护甲（当前 ${enemy.armorStacks} 层）。`,
           payload: {
             intentId: intent.id,
-            armorGain: gain,
+            armorGain: actualGain,
             armorAfter: enemy.armorStacks,
           },
         });
@@ -1273,6 +1693,17 @@ export function resolveCombatTurn(
           attackPower *= LOW_DEF_BONUS_MULTIPLIER;
         }
 
+        // 幽林陷阵师被动「腐毒蔓延」：处于腐蚀状态的敌方造成的攻击力降低
+        if (enemy.dot && enemy.dot.remainingTurns > 0) {
+          const dotAtkRed = player.passives.reduce(
+            (sum, p) => sum + (p.dotEnemyAtkReductionRatio ?? 0),
+            0,
+          );
+          if (dotAtkRed > 0) {
+            attackPower *= Math.max(0.2, 1 - dotAtkRed);
+          }
+        }
+
         const [variance, rngAfterVar] = nextRangeFloat(
           currentRng,
           DAMAGE_VARIANCE_MIN,
@@ -1287,6 +1718,24 @@ export function resolveCombatTurn(
         if (physical && player.counterStance) {
           reducedByCounter = true;
           rawDamage = Math.max(1, Math.round(rawDamage * (1 - player.counterStance.damageReduction)));
+        }
+
+        // 重装破阵骑士被动「重铠威压」：持有护盾期间受到伤害额外减免
+        if (player.shield > 0) {
+          const shieldMit = player.passives.reduce(
+            (sum, p) => sum + (p.shieldedDamageReductionRatio ?? 0),
+            0,
+          );
+          if (shieldMit > 0) {
+            rawDamage = Math.max(1, Math.round(rawDamage * (1 - Math.min(0.5, shieldMit))));
+          }
+        }
+        // 霜鳞斗篷词缀「极北冰丝护幕」+ 装备随机词条「铁幕」减伤
+        const veilMit = hasAffix(player, 'affix_frost_veil') ? 0.08 : 0;
+        const rolledMit = Math.min(0.35, player.rolledModifiers?.damageReductionRatio ?? 0);
+        const gearMit = Math.min(0.4, veilMit + rolledMit);
+        if (gearMit > 0) {
+          rawDamage = Math.max(1, Math.round(rawDamage * (1 - gearMit)));
         }
 
         // 先扣护盾再扣血
@@ -1311,11 +1760,13 @@ export function resolveCombatTurn(
           },
         });
 
-        // 检查咏唱重击打断（受重击且造成实际生命伤害时）
+        // 检查咏唱重击打断（星陨大贤者被动「星界专注」绝对免疫打断）
+        const chantImmune = player.passives.some((p) => p.chantInterruptImmune);
         if (
           player.hp > 0 &&
           player.chanting &&
           hpDamage > 0 &&
+          !chantImmune &&
           (intent.type === 'HEAVY_ATTACK' || hpDamage >= Math.ceil(player.maxHp * 0.25))
         ) {
           const [interrupted, rngAfterChant] = rollChance(
@@ -1346,13 +1797,22 @@ export function resolveCombatTurn(
           const duration = intent.debuff === 'CORRODED' ? 2 : 1;
           if (player.acidResistCharges > 0) {
             player.acidResistCharges -= 1;
+            const armorName = findEquippedNameByAffix(
+              player,
+              ['affix_frost_veil', 'affix_gale_evasion', 'affix_acid_resist_once'],
+              '防具',
+            );
             pushEvent({
               type: 'DEBUFF_RESISTED',
               actor: 'PLAYER',
-              message: `🛡️ 「苔壳皮甲」抵御了 ${enemy.name} 的腐蚀降防效果（本场免疫次数已耗尽）！`,
+              message: `🛡️ 「${armorName}」抵御了 ${enemy.name} 的腐蚀降防效果（剩余免疫 ${player.acidResistCharges} 次）！`,
               payload: {
                 debuff: 'CORRODED',
-                source: 'affix_acid_resist_once',
+                source: hasAffix(player, 'affix_frost_veil')
+                  ? 'affix_frost_veil'
+                  : hasAffix(player, 'affix_gale_evasion')
+                    ? 'affix_gale_evasion'
+                    : 'affix_acid_resist_once',
               },
             });
           } else {
@@ -1404,21 +1864,23 @@ export function resolveCombatTurn(
 
           // 重装破阵骑士反击成功后凝聚铁壁护盾，供下回合发动「铁壁突进」消耗转化真实破甲伤害
           if (player.classId === 'class_vanguard_knight' && player.hp > 0 && status === 'ONGOING') {
-            const shieldGain = Math.max(
+            const shieldReq = Math.max(
               VANGUARD_COUNTER_SHIELD_MIN,
               Math.round(player.def * VANGUARD_BASE_SHIELD_DEF_RATIO),
             );
-            player.shield += shieldGain;
-            pushEvent({
-              type: 'SHIELD_GAINED',
-              actor: 'PLAYER',
-              message: `🛡️ 重装反击蓄势！凝聚 ${shieldGain} 点铁壁护盾（当前护盾 ${player.shield}，可用于「铁壁突进」）。`,
-              payload: {
-                amount: shieldGain,
-                shieldAfter: player.shield,
-                source: 'passive_concussive_counter',
-              },
-            });
+            const shieldGain = addPlayerShield(shieldReq);
+            if (shieldGain > 0) {
+              pushEvent({
+                type: 'SHIELD_GAINED',
+                actor: 'PLAYER',
+                message: `🛡️ 重装反击蓄势！凝聚 ${shieldGain} 点铁壁护盾（当前护盾 ${player.shield}，可用于「铁壁突进」）。`,
+                payload: {
+                  amount: shieldGain,
+                  shieldAfter: player.shield,
+                  source: 'passive_concussive_counter',
+                },
+              });
+            }
           }
         }
 
@@ -1449,20 +1911,23 @@ export function resolveCombatTurn(
     }
   };
 
-  const executeEnemyAction = () => {
-    for (let eIdx = 0; eIdx < enemies.length; eIdx += 1) {
+  const executeEnemyIndices = (indices: readonly number[]) => {
+    for (const eIdx of indices) {
       if (status !== 'ONGOING') break;
-      if (enemies[eIdx].hp <= 0 || enemyInterruptedFlags[eIdx]) continue;
+      if (enemies[eIdx].hp <= 0 || enemies[eIdx].fled || enemyInterruptedFlags[eIdx]) continue;
       selectEnemyContext(eIdx);
       executeSingleEnemyTurn();
     }
-    const firstAlive = enemies.findIndex((e) => e.hp > 0);
-    if (firstAlive >= 0) {
-      selectEnemyContext(firstAlive);
+    const preferredAlive =
+      enemies[targetIdx] && enemies[targetIdx].hp > 0 && !enemies[targetIdx].fled
+        ? targetIdx
+        : enemies.findIndex((e) => e.hp > 0 && !e.fled);
+    if (preferredAlive >= 0) {
+      selectEnemyContext(preferredAlive);
     }
   };
 
-  // === 决定本回合行动先后手 ===
+  // === 决定本回合行动先后手（多目标按每只怪独立速度混排） ===
   const playerHasPriority =
     action.type === 'USE_CONSUMABLE' ||
     ((action.type === 'RELEASE_CHANT' || Boolean(player.chanting)) &&
@@ -1471,29 +1936,64 @@ export function resolveCombatTurn(
       (getSkillById(action.skillId).tags.includes('COUNTER') ||
         getSkillById(action.skillId).tags.includes('DOMAIN')));
 
-  const playerEffectiveSpd =
-    player.spd + (turn === 1 && hasAffix(player, 'affix_opening_crit') ? OPENING_SPD_BONUS : 0);
-  const playerGoesFirst = playerHasPriority || playerEffectiveSpd >= enemy.spd;
+  const hasOpeningSpdBoost =
+    hasAffix(player, 'affix_opening_crit') ||
+    hasAffix(player, 'affix_starfall_pierce') ||
+    hasAffix(player, 'affix_glacier_snipe') ||
+    player.passives.some((p) => p.id === 'passive_star_pierce');
+  const openingSpdBonus =
+    turn === 1
+      ? (hasOpeningSpdBoost ? OPENING_SPD_BONUS : 0) +
+        (hasAffix(player, 'affix_gale_evasion') ? 6 : 0)
+      : 0;
+  const playerEffectiveSpd = player.spd + openingSpdBonus;
 
-  if (playerGoesFirst) {
+  const fastEnemyIndices: number[] = [];
+  const slowEnemyIndices: number[] = [];
+  for (let i = 0; i < enemies.length; i += 1) {
+    if (enemies[i].hp <= 0 || enemies[i].fled) continue;
+    if (!playerHasPriority && enemies[i].spd > playerEffectiveSpd) {
+      fastEnemyIndices.push(i);
+    } else {
+      slowEnemyIndices.push(i);
+    }
+  }
+
+  if (fastEnemyIndices.length > 0) {
+    executeEnemyIndices(fastEnemyIndices);
+  }
+  if (status === 'ONGOING') {
+    if (!enemies[targetIdx] || enemies[targetIdx].hp <= 0 || enemies[targetIdx].fled) {
+      const nextAliveTarget = enemies.findIndex((e) => e.hp > 0 && !e.fled);
+      if (nextAliveTarget >= 0) {
+        targetIdx = nextAliveTarget;
+        selectEnemyContext(targetIdx);
+      }
+    }
     executePlayerAction();
-    if (status === 'ONGOING') {
-      executeEnemyAction();
-    }
-  } else {
-    executeEnemyAction();
-    if (status === 'ONGOING') {
-      executePlayerAction();
-    }
+  }
+  if (status === 'ONGOING' && slowEnemyIndices.length > 0) {
+    executeEnemyIndices(slowEnemyIndices);
   }
 
   // === 回合末 & 下一回合初状态结算（仅在战斗持续时） ===
   let nextTurn = turn;
+  const resolvePreferredAliveTargetIdx = (): number => {
+    if (enemies[targetIdx] && enemies[targetIdx].hp > 0 && !enemies[targetIdx].fled) {
+      return targetIdx;
+    }
+    return Math.max(0, enemies.findIndex((e) => e.hp > 0 && !e.fled));
+  };
+
   if (status === 'ONGOING' && activeConstruct && activeConstruct.remainingTurns > 0) {
-    const aliveIdx = Math.max(0, enemies.findIndex((e) => e.hp > 0));
+    const aliveIdx = resolvePreferredAliveTargetIdx();
     selectEnemyContext(aliveIdx);
     const constructPassive = player.passives.find((p) => p.trigger === 'ON_CONSTRUCT_ACTIVE');
-    const conduitMult = hasAffix(player, 'affix_conduit_overcharge') ? 1.25 : 1.0;
+    const conduitMult = hasAffix(player, 'affix_froststar_cataclysm')
+      ? 1.3
+      : hasAffix(player, 'affix_conduit_overcharge')
+        ? 1.25
+        : 1.0;
     const passiveMult = constructPassive ? 1.25 : 1.0;
     let barrageBase = Math.max(
       1,
@@ -1546,8 +2046,10 @@ export function resolveCombatTurn(
     const fx = comp.assistEffect;
     const assistNotes: string[] = [];
     if (fx.shieldGain > 0) {
-      player.shield += fx.shieldGain;
-      assistNotes.push(`护盾 +${fx.shieldGain}`);
+      const gained = addPlayerShield(fx.shieldGain);
+      if (gained > 0) {
+        assistNotes.push(`护盾 +${gained}`);
+      }
     }
     if (fx.healHp > 0) {
       const before = player.hp;
@@ -1561,7 +2063,7 @@ export function resolveCombatTurn(
     }
     let companionBroke = false;
     if (fx.bonusDamage > 0 || fx.armorBreak > 0) {
-      const aliveIdx = Math.max(0, enemies.findIndex((e) => e.hp > 0));
+      const aliveIdx = resolvePreferredAliveTargetIdx();
       selectEnemyContext(aliveIdx);
       if (fx.bonusDamage > 0) {
         enemy.hp = Math.max(0, enemy.hp - fx.bonusDamage);
@@ -1583,13 +2085,16 @@ export function resolveCombatTurn(
   }
 
   if (status === 'ONGOING') {
-    // 1. 敌方腐蚀 DoT 结算（遍历全部存活目标）
+    // 1. 敌方腐蚀 DoT 结算（遍历全部存活目标；幽林陷阵师「腐毒蔓延」+ 蚀毒棘藤长弓加深伤害）
+    const passiveDotBonus =
+      player.passives.reduce((sum, p) => sum + (p.dotBonusDamage ?? 0), 0) +
+      (hasAffix(player, 'affix_venom_resonance') ? 8 : 0);
     for (let eIdx = 0; eIdx < enemies.length; eIdx += 1) {
       if (status !== 'ONGOING') break;
       const curEnemy = enemies[eIdx]!;
-      if (curEnemy.hp <= 0 || !curEnemy.dot || curEnemy.dot.remainingTurns <= 0) continue;
+      if (curEnemy.hp <= 0 || curEnemy.fled || !curEnemy.dot || curEnemy.dot.remainingTurns <= 0) continue;
       selectEnemyContext(eIdx);
-      const dotDmg = enemy.dot!.damagePerTurn;
+      const dotDmg = enemy.dot!.damagePerTurn + passiveDotBonus;
       enemy.hp = Math.max(0, enemy.hp - dotDmg);
       const nextDotTurns = enemy.dot!.remainingTurns - 1;
       pushEvent({
@@ -1632,14 +2137,21 @@ export function resolveCombatTurn(
       }
     }
 
-    // 4. 破防回合递减（遍历全部存活目标）
+    // 4. 破防回合与敌方技能冷却递减（遍历全部存活目标）
     for (const curEnemy of enemies) {
-      if (curEnemy.hp <= 0) continue;
+      if (curEnemy.hp <= 0 || curEnemy.fled) continue;
       if (curEnemy.brokenTurns > 0) {
         if (curEnemy.brokenJustApplied) {
           curEnemy.brokenJustApplied = false;
         } else {
           curEnemy.brokenTurns = Math.max(0, curEnemy.brokenTurns - 1);
+        }
+      }
+      for (const [intentId, cd] of Object.entries(curEnemy.intentCooldowns)) {
+        if (cd > 1) {
+          curEnemy.intentCooldowns[intentId] = cd - 1;
+        } else {
+          delete curEnemy.intentCooldowns[intentId];
         }
       }
     }
@@ -1669,21 +2181,48 @@ export function resolveCombatTurn(
         activeDomain = null;
       } else {
         activeDomain = { ...activeDomain, remainingTurns: nextDomainTurns };
-        if (activeDomain.effect.turnStartShieldGain) {
-          const gain = activeDomain.effect.turnStartShieldGain;
-          player.shield += gain;
+        const domainPassiveShield = player.passives.reduce(
+          (sum, p) => sum + (p.domainTurnShieldGain ?? 0),
+          0,
+        );
+        const totalDomainShield =
+          (activeDomain.effect.turnStartShieldGain ?? 0) + domainPassiveShield;
+        const gainedDomain = addPlayerShield(totalDomainShield);
+        if (gainedDomain > 0) {
           events.push({
             turn: nextTurn,
             type: 'DOMAIN_TICK',
             actor: 'DOMAIN',
-            message: `🌐 「${activeDomain.skillName}」在第 ${nextTurn} 回合初为你恢复 ${gain} 点护盾（当前护盾 ${player.shield}）。`,
+            message: `🌐 「${activeDomain.skillName}」在第 ${nextTurn} 回合初为你凝聚 ${gainedDomain} 点护盾（当前护盾 ${player.shield}）。`,
             payload: {
               domainSkillId: activeDomain.skillId,
-              shieldGain: gain,
+              shieldGain: gainedDomain,
               shieldAfter: player.shield,
             },
           });
         }
+      }
+    }
+
+    // 地脉构装师被动「构装障壁」：场上存在构装炮台时每回合初自动凝聚魔导护盾
+    if (activeConstruct && activeConstruct.remainingTurns > 0) {
+      const constructTurnShield = player.passives.reduce(
+        (sum, p) => sum + (p.constructTurnShieldGain ?? 0),
+        0,
+      );
+      const gainedWard = addPlayerShield(constructTurnShield);
+      if (gainedWard > 0) {
+        events.push({
+          turn: nextTurn,
+          type: 'SHIELD_GAINED',
+          actor: 'PLAYER',
+          message: `🛡️ 「构装障壁」在第 ${nextTurn} 回合初为你凝聚 ${gainedWard} 点魔导护盾（当前护盾 ${player.shield}）。`,
+          payload: {
+            amount: gainedWard,
+            shieldAfter: player.shield,
+            source: 'passive_construct_ward',
+          },
+        });
       }
     }
 
@@ -1703,16 +2242,16 @@ export function resolveCombatTurn(
     }
   }
 
-  const firstAliveFinal = enemies.findIndex((e) => e.hp > 0);
+  const firstAliveFinal = enemies.findIndex((e) => e.hp > 0 && !e.fled);
   const finalTargetIdx =
     firstAliveFinal >= 0
-      ? enemies[targetIdx] && enemies[targetIdx].hp > 0
+      ? enemies[targetIdx] && enemies[targetIdx].hp > 0 && !enemies[targetIdx].fled
         ? targetIdx
         : firstAliveFinal
       : 0;
   const finalEnemy = enemies[finalTargetIdx]!;
   const nextEnemyIntents = enemies.map((e) =>
-    status === 'ONGOING' && e.hp > 0
+    status === 'ONGOING' && e.hp > 0 && !e.fled
       ? buildEnemyIntentPreview(player, e, getMonsterById(e.monsterId))
       : null,
   );
@@ -1733,6 +2272,7 @@ export function resolveCombatTurn(
     triggeredBreakKill,
     totalBreaksTriggered,
     defeatRescue,
+    isNightAmbush: state.isNightAmbush,
     log: [...state.log, ...events],
   };
 

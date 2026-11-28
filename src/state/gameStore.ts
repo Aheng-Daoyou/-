@@ -15,8 +15,11 @@ import {
   acceptQuest,
   advanceWorldDay,
   advanceWorldDays,
+  batchSalvageEquipmentByRarity,
   buyConsumableFromShop,
+  buyFeaturedEquipmentFromShop,
   buyMaterialFromShop,
+  buyMysteryEquipmentBox,
   completeQuest,
   craftRecipe,
   createNewGameState,
@@ -30,6 +33,7 @@ import {
   engageRoadBlockade,
   equipItem,
   exploreEncounter,
+  formatInstanceDisplayName,
   gatherAtCurrentNode,
   getMonsterById,
   hireTavernCompanion,
@@ -38,15 +42,18 @@ import {
   resolveStoryChoice,
   resolveWildEventChoice,
   restAtTavern,
+  salvageEquipmentInstance,
   sellConsumableToShop,
   sellEquipmentToShop,
   sellMaterialToShop,
+  toggleEquipmentLock,
   travelShortestPathToTown,
   travelToNode,
   unequipSlot,
   useExplorationConsumable,
   type CombatAction,
   type EngineActionOutcome,
+  type EquipmentRarity,
   type EquipmentSlot,
   type FacilityId,
   type FactEvent,
@@ -184,13 +191,18 @@ export interface GameStoreState {
   combatAction: (action: CombatAction) => void;
   dismissCombat: () => void;
   craft: (recipeId: string) => void;
-  equip: (equipmentId: string) => void;
+  equip: (idOrInstanceId: string) => void;
   unequip: (slot: EquipmentSlot) => void;
+  toggleEquipmentLock: (instanceId: string) => void;
+  salvageEquipment: (instanceId: string) => void;
+  batchSalvageEquipment: (maxRarity?: Exclude<EquipmentRarity, 'LEGENDARY' | 'RELIC'>) => void;
   buyMaterial: (materialId: string, qty: number) => void;
   buyConsumable: (consumableId: string, qty: number) => void;
+  buyFeaturedEquipment: (offerId: string) => void;
+  buyMysteryBox: () => void;
   sellMaterial: (materialId: string, qty: number) => void;
   sellConsumable: (consumableId: string, qty: number) => void;
-  sellEquipment: (equipmentId: string, qty?: number) => void;
+  sellEquipment: (idOrInstanceId: string, qty?: number) => void;
   acceptQuest: (questId: string) => void;
   completeQuest: (questId: string) => void;
   useConsumable: (consumableId: string) => void;
@@ -217,8 +229,25 @@ export interface GameStoreState {
 
 // 串行化持久化队列，避免高频连续点击时双槽写入竞态
 let persistQueue: Promise<void> = Promise.resolve();
-// 递增序列号防止乱序响应覆盖最新叙事
-let aiRequestSeq = 0;
+// 仅开发模式开放制作人调试动作，防止正式包被任意玩家触发调试刷资源
+const IS_DEV_MODE = Boolean((import.meta as unknown as { env?: { DEV?: boolean } }).env?.DEV);
+
+type AiSlotKey = 'tavernGossip' | 'questHandin' | 'victoryNarrative' | 'ecologyEvent';
+
+// 按槽位独立递增序号，防止同节点连点乱序或切换/新建存档后旧响应串台覆盖
+const aiSlotSeq: Record<AiSlotKey, number> = {
+  tavernGossip: 0,
+  questHandin: 0,
+  victoryNarrative: 0,
+  ecologyEvent: 0,
+};
+
+function invalidateAllAiRequests(): void {
+  aiSlotSeq.tavernGossip += 1;
+  aiSlotSeq.questHandin += 1;
+  aiSlotSeq.victoryNarrative += 1;
+  aiSlotSeq.ecologyEvent += 1;
+}
 
 function enqueuePersist(
   nextState: GameState,
@@ -263,15 +292,13 @@ function enqueuePersist(
   return task;
 }
 
-type AiSlotKey = 'tavernGossip' | 'questHandin' | 'victoryNarrative' | 'ecologyEvent';
-
 export const useGameStore = create<GameStoreState>((set, get) => {
   const triggerKeyNodeNarration = (
     slotKey: AiSlotKey,
     req: AiNarrationRequest,
     day: number,
   ) => {
-    const seq = ++aiRequestSeq;
+    const slotSeq = ++aiSlotSeq[slotKey];
     const settings = get().aiSettings;
 
     // 事实先行：先立即展示本地模板占位，保持 UI 零阻塞
@@ -301,7 +328,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         simulateFault: settings.simulateFault,
       })
       .then((res) => {
-        if (seq !== aiRequestSeq && get().aiNarrative[slotKey]?.intent !== req.intent) {
+        if (slotSeq !== aiSlotSeq[slotKey]) {
           return;
         }
         const settledSlot: AiNarrativeSlot = {
@@ -452,6 +479,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     },
 
     startNewGame: async (playerName, classId, seed) => {
+      invalidateAllAiRequests();
       const nextState = createNewGameState({
         playerName,
         classId,
@@ -471,7 +499,10 @@ export const useGameStore = create<GameStoreState>((set, get) => {
 
     setActiveFacility: (facility) => set({ activeFacility: facility }),
     setShowTrialArena: (show) => set({ showTrialArena: show }),
-    setShowDebugDrawer: (show) => set({ showDebugDrawer: show }),
+    setShowDebugDrawer: (show) => {
+      if (show && !IS_DEV_MODE) return;
+      set({ showDebugDrawer: show });
+    },
     clearNotice: () => set({ notice: null }),
 
     setAiEnabled: (enabled) => {
@@ -560,10 +591,14 @@ export const useGameStore = create<GameStoreState>((set, get) => {
       if (prevCombat?.status === 'VICTORY') {
         const dropText =
           prevLoot && prevLoot.drops.length > 0
-            ? ` · 战利品：${prevLoot.drops.map((d) => `${d.materialName}×${d.qty}`).join('、')}`
+            ? ` · 材料：${prevLoot.drops.map((d) => `${d.materialName}×${d.qty}`).join('、')}`
+            : '';
+        const gearText =
+          prevLoot?.equipmentDrops && prevLoot.equipmentDrops.length > 0
+            ? ` · 🎁 装备：${prevLoot.equipmentDrops.map((g) => formatInstanceDisplayName(g)).join('、')}`
             : '';
         summaryText = prevLoot
-          ? `讨伐「${prevCombat.enemy.name}」凯旋：经验 +${prevLoot.expReward} · 铜币 +${prevLoot.copperReward}${dropText}`
+          ? `讨伐「${prevCombat.enemy.name}」凯旋：经验 +${prevLoot.expReward} · 铜币 +${prevLoot.copperReward}${dropText}${gearText}`
           : `已讨伐「${prevCombat.enemy.name}」，继续探索北境。`;
       } else if (prevCombat?.status === 'DEFEAT' && prevCombat.defeatRescue) {
         summaryText = `星环救援队已将你护送回灰棘堡（支付救援费 ${prevCombat.defeatRescue.copperLost} 铜，装备与材料零损失）。`;
@@ -587,15 +622,33 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => out.events[0]?.message ?? null,
       ),
 
-    equip: (equipmentId) =>
+    equip: (idOrInstanceId) =>
       applyEngineAction(
-        (s) => equipItem(s, equipmentId),
+        (s) => equipItem(s, idOrInstanceId),
         (out) => out.events[0]?.message ?? null,
       ),
 
     unequip: (slot) =>
       applyEngineAction(
         (s) => unequipSlot(s, slot),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    toggleEquipmentLock: (instanceId) =>
+      applyEngineAction(
+        (s) => toggleEquipmentLock(s, instanceId),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    salvageEquipment: (instanceId) =>
+      applyEngineAction(
+        (s) => salvageEquipmentInstance(s, instanceId),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    batchSalvageEquipment: (maxRarity = 'UNCOMMON') =>
+      applyEngineAction(
+        (s) => batchSalvageEquipmentByRarity(s, maxRarity),
         (out) => out.events[0]?.message ?? null,
       ),
 
@@ -611,6 +664,18 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => out.events[0]?.message ?? null,
       ),
 
+    buyFeaturedEquipment: (offerId) =>
+      applyEngineAction(
+        (s) => buyFeaturedEquipmentFromShop(s, offerId),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
+    buyMysteryBox: () =>
+      applyEngineAction(
+        (s) => buyMysteryEquipmentBox(s),
+        (out) => out.events[0]?.message ?? null,
+      ),
+
     sellMaterial: (materialId, qty) =>
       applyEngineAction(
         (s) => sellMaterialToShop(s, materialId, qty),
@@ -623,9 +688,9 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => out.events[0]?.message ?? null,
       ),
 
-    sellEquipment: (equipmentId, qty = 1) =>
+    sellEquipment: (idOrInstanceId, qty = 1) =>
       applyEngineAction(
-        (s) => sellEquipmentToShop(s, equipmentId, qty),
+        (s) => sellEquipmentToShop(s, idOrInstanceId, qty),
         (out) => out.events[0]?.message ?? null,
       ),
 
@@ -711,7 +776,12 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     resolveWildEvent: (choiceId) =>
       applyEngineAction(
         (s) => resolveWildEventChoice(s, choiceId),
-        (out) => out.events[0]?.message ?? null,
+        (out) => {
+          const msgs = out.events
+            .filter((e) => e.type === 'WILD_EVENT_RESOLVED' || e.type === 'EQUIPMENT_DROPPED')
+            .map((e) => e.message);
+          return msgs.length > 0 ? msgs.join(' ') : null;
+        },
       ),
 
     advanceDay: () =>
@@ -739,36 +809,46 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => maybeTriggerEcologyNarration(out.state, out.events),
       ),
 
-    debugCullPrey: (regionId, kills = 5) =>
+    debugCullPrey: (regionId, kills = 5) => {
+      if (!IS_DEV_MODE) return;
       applyEngineAction(
         (s) => debugSimulatePreyCull(s, regionId, kills),
         (out) => out.events[out.events.length - 1]?.message ?? null,
-      ),
+      );
+    },
 
-    debugSurgePredator: (regionId) =>
+    debugSurgePredator: (regionId) => {
+      if (!IS_DEV_MODE) return;
       applyEngineAction(
         (s) => debugSimulatePredatorSurge(s, regionId),
         (out) => out.events[out.events.length - 1]?.message ?? null,
         (out) => maybeTriggerEcologyNarration(out.state, out.events),
-      ),
+      );
+    },
 
-    debugClearPredators: (regionId, kills = 4) =>
+    debugClearPredators: (regionId, kills = 4) => {
+      if (!IS_DEV_MODE) return;
       applyEngineAction(
         (s) => debugSimulatePredatorClearance(s, regionId, kills),
         (out) => out.events[out.events.length - 1]?.message ?? null,
-      ),
+      );
+    },
 
-    debugPreparePromotion: () =>
+    debugPreparePromotion: () => {
+      if (!IS_DEV_MODE) return;
       applyEngineAction(
         (s) => debugPreparePromotionExam(s),
         (out) => out.events[out.events.length - 1]?.message ?? null,
-      ),
+      );
+    },
 
-    debugStartBoss: () =>
+    debugStartBoss: () => {
+      if (!IS_DEV_MODE) return;
       applyEngineAction(
         (s) => debugStartBossEncounter(s),
         (out) => out.events[out.events.length - 1]?.message ?? null,
-      ),
+      );
+    },
 
     exportSaveJson: async () => {
       const current = get().gameState;
@@ -786,6 +866,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     },
 
     importSaveJson: async (rawJson) => {
+      await persistQueue.catch(() => undefined);
       const res = await importSaveFromJson(kalainDb, rawJson);
       if (!res.ok) {
         set({
@@ -796,6 +877,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         });
         return false;
       }
+      invalidateAllAiRequests();
       set({
         gameState: res.state,
         aiNarrative: createInitialAiFeed(),
@@ -814,6 +896,7 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     },
 
     resetSaveToNewGame: async () => {
+      invalidateAllAiRequests();
       await persistQueue.catch(() => undefined);
       await clearAllSaves(kalainDb);
       set({

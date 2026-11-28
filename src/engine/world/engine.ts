@@ -22,6 +22,7 @@ import {
   getMonsterById,
   getNodeById,
   getRegionById,
+  getStarterEquippedForClass,
   getWildEventById,
   MARKET_RULES_DATA,
 } from '../data.ts';
@@ -38,6 +39,16 @@ import {
   isPredatorSpilloverActive,
 } from '../ecology/index.ts';
 import { createInitialMarketState, getMaterialMarketQuotes } from '../economy/index.ts';
+import {
+  addEquipmentInstancesToPlayer,
+  allocateNextEquipmentSeq,
+  buildInitialStarterEquipmentState,
+  formatInstanceDisplayName,
+  getEquippedInstanceList,
+  makeEquipmentInstanceId,
+  rollChestEquipment,
+  rollMonsterEquipmentDrop,
+} from '../equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import {
   resolveLoot,
@@ -55,7 +66,12 @@ import {
   selectTavernGossipSpec,
   syncStoryUnlocks,
 } from '../narrative/index.ts';
-import { applyExpAndLevelUp, addFactionReputation, meetsFactionRank } from '../progression/index.ts';
+import {
+  applyExpAndLevelUp,
+  addFactionReputation,
+  computeAdjustedMonsterExp,
+  meetsFactionRank,
+} from '../progression/index.ts';
 import {
   createInitialQuestStates,
   recordQuestMonsterKill,
@@ -72,8 +88,10 @@ import {
 import type {
   EdgeStatus,
   EngineActionOutcome,
+  EquipmentInstance,
   FactEvent,
   GameState,
+  PlayerState,
   WorldState,
 } from '../types.ts';
 import { advanceWorldDay, advanceWorldDays } from '../worldTick.ts';
@@ -90,6 +108,59 @@ import type {
 export const STARTING_NODE_ID = 'town_greythorn';
 export const STARTING_COPPER = 100;
 export const STARTING_HOUR = 8;
+export const MAX_DAILY_STAMINA = 12;
+export const NODE_DAILY_GATHER_FULL_QUOTA = 3;
+export const NODE_DAILY_GATHER_HARD_CAP = 5;
+export const MAX_DAILY_WILD_CHESTS = 1;
+
+export function isNightHour(hour: number): boolean {
+  return hour >= 22 || hour < 6;
+}
+
+export function getPlayerStamina(player: PlayerState): {
+  readonly stamina: number;
+  readonly maxStamina: number;
+  readonly fatigued: boolean;
+} {
+  const maxStamina = player.maxStamina ?? MAX_DAILY_STAMINA;
+  const stamina = Math.max(0, Math.min(maxStamina, Math.floor(player.stamina ?? maxStamina)));
+  return {
+    stamina,
+    maxStamina,
+    fatigued: stamina <= 0,
+  };
+}
+
+export function getNodeGatherQuotaStatus(
+  state: GameState,
+  nodeId: string,
+): {
+  readonly used: number;
+  readonly fullQuota: number;
+  readonly hardCap: number;
+  readonly remaining: number;
+  readonly depleted: boolean;
+  readonly exhausted: boolean;
+} {
+  const used = Math.max(0, Math.floor(state.world.nodeDailyGatherCounts?.[nodeId] ?? 0));
+  return {
+    used,
+    fullQuota: NODE_DAILY_GATHER_FULL_QUOTA,
+    hardCap: NODE_DAILY_GATHER_HARD_CAP,
+    remaining: Math.max(0, NODE_DAILY_GATHER_HARD_CAP - used),
+    depleted: used >= NODE_DAILY_GATHER_FULL_QUOTA && used < NODE_DAILY_GATHER_HARD_CAP,
+    exhausted: used >= NODE_DAILY_GATHER_HARD_CAP,
+  };
+}
+
+function consumePlayerStamina(player: PlayerState, cost: number): PlayerState {
+  const { stamina, maxStamina } = getPlayerStamina(player);
+  return {
+    ...player,
+    stamina: Math.max(0, stamina - Math.max(0, Math.floor(cost))),
+    maxStamina,
+  };
+}
 
 function advanceStateByHours(
   state: GameState,
@@ -151,7 +222,13 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     throw new Error(`开局只能选择基础职业，收到：${options.classId}`);
   }
 
-  const baseStats = computePlayerStats(cls.id, 1, []);
+  const starterEquipped = getStarterEquippedForClass(cls.id);
+  const starterInstState = buildInitialStarterEquipmentState(starterEquipped);
+  const baseStats = computePlayerStats(
+    cls.id,
+    1,
+    Object.values(starterInstState.equipmentInstances),
+  );
   const edgeStatuses: Record<string, EdgeStatus> = {};
   for (const edge of EDGES_DATA) {
     edgeStatuses[edge.id] = 'OPEN';
@@ -166,7 +243,7 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
     turn: 0,
     type: 'GAME_STARTED',
     actor: 'SYSTEM',
-    message: `欢迎来到灰棘堡，${trimmedName}（${cls.name} Lv.1）！星环公会已为你登记开拓者身份，行囊内配有基础补给与 ${STARTING_COPPER} 铜币旅费。`,
+    message: `欢迎来到灰棘堡，${trimmedName}（${cls.name} Lv.1）！星环公会已为你登记开拓者身份，配发基础兵甲与 ${STARTING_COPPER} 铜币旅费。`,
     payload: {
       playerName: trimmedName,
       classId: cls.id,
@@ -174,7 +251,10 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
   };
 
   const initialEcology = createInitialEcologyState();
-  const initialMarket = createInitialMarketState(1);
+  const initialMarket = createInitialMarketState(1, {
+    maxTier: 1,
+    playerClassId: cls.id,
+  });
   const initialWorld: WorldState = {
     day: 1,
     hour: STARTING_HOUR,
@@ -185,6 +265,8 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
       materials: {},
       consumables: {},
     },
+    nodeDailyGatherCounts: {},
+    dailyWildChestClaimedCount: 0,
   };
   const initialBriefings = generateDailyEcologyBriefings({
     world: initialWorld,
@@ -203,12 +285,16 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
       exp: 0,
       hp: baseStats.maxHp,
       ether: baseStats.maxEther,
+      stamina: MAX_DAILY_STAMINA,
+      maxStamina: MAX_DAILY_STAMINA,
       copper: STARTING_COPPER,
-      equipped: {
-        WEAPON: null,
-        ARMOR: null,
-        ACCESSORY: null,
-      },
+      forgeDust: 0,
+      nextEquipmentSeq: starterInstState.nextEquipmentSeq,
+      equipped: starterEquipped,
+      equippedInstances: starterInstState.equippedInstances,
+      equipmentInstances: starterInstState.equipmentInstances,
+      bagEquipmentInstanceIds: [],
+      unlockedAspects: {},
       inventory: {
         materials: {},
         consumables: {
@@ -241,6 +327,34 @@ export function createNewGameState(options: CreateNewGameOptions): GameState {
 
   const loggedState = appendFactLogs(initialState, [startEvent]);
   return syncStoryUnlocks(loggedState, { appendToLogs: true }).state;
+}
+
+function buildWildernessCombatState(
+  state: GameState,
+  config: {
+    readonly monsterId: string;
+    readonly extraMonsterIds?: readonly string[];
+    readonly isNightAmbush?: boolean;
+    readonly isFatigued?: boolean;
+  },
+) {
+  return createCombatState({
+    classId: state.player.classId,
+    level: state.player.level,
+    monsterId: config.monsterId,
+    extraMonsterIds: config.extraMonsterIds,
+    equippedIds: getEquippedIdList(state.player.equipped),
+    equippedInstances: getEquippedInstanceList(state.player),
+    initialCopper: state.player.copper,
+    initialHp: Math.max(1, state.player.hp),
+    initialEther: Math.max(0, state.player.ether),
+    consumables: state.player.inventory.consumables,
+    reagents: state.player.inventory.materials,
+    rescueCostDiscountRatio: getRescueDiscountRatio(state),
+    companionId: state.activeCompanion?.companionId ?? null,
+    isNightAmbush: config.isNightAmbush ?? isNightHour(state.world.hour),
+    isFatigued: config.isFatigued ?? getPlayerStamina(state.player).fatigued,
+  });
 }
 
 function getRescueDiscountRatio(state: GameState): number {
@@ -292,6 +406,7 @@ export function travelToNode(
   const visitedNodeIds = clockRes.state.visitedNodeIds.includes(toNode.id)
     ? clockRes.state.visitedNodeIds
     : [...clockRes.state.visitedNodeIds, toNode.id];
+  // 普通道路移动只推进小时（触发昼夜变化与警戒伏击），不消耗精力，避免长途远征霜星裂谷被跑图卡死
   let workingState: GameState = {
     ...clockRes.state,
     visitedNodeIds,
@@ -332,18 +447,8 @@ export function travelToNode(
       workingState = { ...workingState, rng: nextRng };
       if (ambushed) {
         const monster = getMonsterById(predatorId);
-        const combatState = createCombatState({
-          classId: workingState.player.classId,
-          level: workingState.player.level,
+        const combatState = buildWildernessCombatState(workingState, {
           monsterId: monster.id,
-          equippedIds: getEquippedIdList(workingState.player.equipped),
-          initialCopper: workingState.player.copper,
-          initialHp: Math.max(1, workingState.player.hp),
-          initialEther: Math.max(0, workingState.player.ether),
-          consumables: workingState.player.inventory.consumables,
-          reagents: workingState.player.inventory.materials,
-          rescueCostDiscountRatio: getRescueDiscountRatio(workingState),
-          companionId: workingState.activeCompanion?.companionId ?? null,
         });
         const ambushEvent: FactEvent = {
           turn: 0,
@@ -426,18 +531,8 @@ export function engageRoadBlockade(
   const region = getRegionById(edge.regionId);
   const clockRes = advanceStateByHours(state, 1);
 
-  const combatState = createCombatState({
-    classId: clockRes.state.player.classId,
-    level: clockRes.state.player.level,
+  const combatState = buildWildernessCombatState(clockRes.state, {
     monsterId: monster.id,
-    equippedIds: getEquippedIdList(clockRes.state.player.equipped),
-    initialCopper: clockRes.state.player.copper,
-    initialHp: Math.max(1, clockRes.state.player.hp),
-    initialEther: Math.max(0, clockRes.state.player.ether),
-    consumables: clockRes.state.player.inventory.consumables,
-    reagents: clockRes.state.player.inventory.materials,
-    rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
-    companionId: clockRes.state.activeCompanion?.companionId ?? null,
   });
 
   const encounterEvent: FactEvent = {
@@ -655,6 +750,16 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     return { ok: false, reason: `「${node.name}」没有可采集的矿脉或植物资源。`, state, events: [] };
   }
 
+  const quota = getNodeGatherQuotaStatus(state, node.id);
+  if (quota.exhausted) {
+    return {
+      ok: false,
+      reason: `「${node.name}」今日地脉采集储量已耗尽（${quota.used}/${quota.hardCap}），请次日再来或前往其他节点。`,
+      state,
+      events: [],
+    };
+  }
+
   const regionEco = state.ecology[node.regionId];
   const bountifulActive = (regionEco?.bountifulDaysLeft ?? 0) > 0;
   const verdantSilver = meetsFactionRank(
@@ -665,7 +770,13 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
   const gatherYieldBonus = verdantSilver
     ? (getFactionById('faction_verdant_root').perks['gatherYieldBonusRatio'] ?? 0.15)
     : 0;
-  const bountifulBonus = (bountifulActive ? 1.25 : 1.0) * (1 + gatherYieldBonus);
+  const staminaInfo = getPlayerStamina(state.player);
+  const ecoScarce = (regionEco?.density.prey ?? 50) < 30;
+  const depletionFactor = quota.depleted ? 0.5 : 1.0;
+  const ecoFactor = ecoScarce ? 0.65 : 1.0;
+  const fatigueFactor = staminaInfo.fatigued ? 0.6 : 1.0;
+  const bountifulBonus =
+    (bountifulActive ? 1.25 : 1.0) * (1 + gatherYieldBonus) * depletionFactor * ecoFactor * fatigueFactor;
 
   let currentRng = state.rng;
   let nextMaterials = state.player.inventory.materials;
@@ -711,23 +822,44 @@ export function gatherAtCurrentNode(state: GameState): EngineActionOutcome<Gathe
     });
   }
 
-  const clockRes = advanceStateByHours({ ...state, rng: currentRng }, 1);
+  const prevCounts = state.world.nodeDailyGatherCounts ?? {};
+  const nextCounts = {
+    ...prevCounts,
+    [node.id]: quota.used + 1,
+  };
+  const stateWithCount: GameState = {
+    ...state,
+    rng: currentRng,
+    player: consumePlayerStamina(state.player, 1),
+    world: {
+      ...state.world,
+      nodeDailyGatherCounts: nextCounts,
+    },
+  };
+  const clockRes = advanceStateByHours(stateWithCount, 1);
   const summaryText =
     drops.length > 0
       ? drops.map((d) => `${d.materialName}×${d.qty}`).join('、')
       : '未能发现成熟素材，空手而归';
-  const bountifulSuffix = bountifulActive ? '（🌿 丰饶期采集产出 +25%）' : '';
+  const noteParts: string[] = [];
+  if (bountifulActive) noteParts.push('🌿 丰饶+25%');
+  if (quota.depleted) noteParts.push('浅层枯竭×0.5');
+  if (ecoScarce) noteParts.push('生态稀薄×0.65');
+  if (staminaInfo.fatigued) noteParts.push('精力疲惫×0.6');
+  const statusSuffix = noteParts.length > 0 ? `（${noteParts.join(' · ')}）` : '';
 
   const event: FactEvent = {
     turn: 0,
     type: 'GATHER_EXECUTED',
     actor: 'PLAYER',
-    message: `在「${node.name}」采集 1 小时：${drops.length > 0 ? `收获 ${summaryText}` : summaryText}${bountifulSuffix}。`,
+    message: `在「${node.name}」采集 1 小时（今日 ${quota.used + 1}/${quota.hardCap}）：${drops.length > 0 ? `收获 ${summaryText}` : summaryText}${statusSuffix}。`,
     payload: {
       nodeId: node.id,
       drops,
       bountifulActive,
       bountifulBonusQty,
+      dailyUsed: quota.used + 1,
+      dailyCap: quota.hardCap,
     },
   };
 
@@ -799,7 +931,14 @@ export function exploreEncounter(
     }
     if (triggerEvent) {
       const [wildEvent, rngAfterPick] = pickWildEventForRegion(node.regionId, workingExploreRng);
-      const clockRes = advanceStateByHours({ ...state, rng: rngAfterPick }, 1);
+      const clockRes = advanceStateByHours(
+        {
+          ...state,
+          rng: rngAfterPick,
+          player: consumePlayerStamina(state.player, 1),
+        },
+        1,
+      );
       const eventFact: FactEvent = {
         turn: 0,
         type: 'WILD_EVENT_TRIGGERED',
@@ -832,6 +971,9 @@ export function exploreEncounter(
     ? (state.world.edgeStatuses[primaryEdgeId] ?? 'OPEN')
     : 'OPEN';
   const hazardMultiplier = regionRoadStatus === 'HAZARD' ? getEdgeEncounterMultiplier('HAZARD') : 1.0;
+  const isNight = isNightHour(state.world.hour);
+  const regionEco = state.ecology[node.regionId];
+  const preyScarce = (regionEco?.density.prey ?? 50) < 25;
 
   const candidates: WeightedCandidate<string>[] = [];
   for (const entry of node.encounterPool) {
@@ -839,7 +981,14 @@ export function exploreEncounter(
       continue;
     }
     const mon = getMonsterById(entry.monsterId);
-    const weightBoost = mon.niche === 'PREDATOR' ? hazardMultiplier : 1.0;
+    let weightBoost = mon.niche === 'PREDATOR' ? hazardMultiplier : 1.0;
+    if (isNight && mon.niche === 'PREDATOR') {
+      weightBoost *= 1.5;
+    }
+    if (preyScarce) {
+      if (mon.niche === 'PREY') weightBoost *= 0.5;
+      if (mon.niche === 'PREDATOR') weightBoost *= 1.35;
+    }
     candidates.push({
       item: entry.monsterId,
       weight: Math.max(1, Math.round(entry.weight * weightBoost)),
@@ -886,21 +1035,41 @@ export function exploreEncounter(
   let exploreRng = rngAfterPick;
   const extraMonsterIds: string[] = [];
 
+  // 修复双精英漏洞：仅普通魔物（非 LORD、非 APEX）允许在深层节点触发双怪遭遇；深夜双怪概率更高
   const MULTI_TARGET_NODES = new Set(['moss_ford', 'moss_hollow', 'gorge_vent', 'frost_glacier']);
-  if (node.type !== 'LAIR' && MULTI_TARGET_NODES.has(node.id) && monster.niche !== 'LORD') {
-    const [spawnSecond, rngAfterSecondRoll] = rollChance(exploreRng, 0.35);
+  if (
+    node.type !== 'LAIR' &&
+    MULTI_TARGET_NODES.has(node.id) &&
+    monster.niche !== 'LORD' &&
+    monster.niche !== 'APEX'
+  ) {
+    const multiChance = isNight ? 0.5 : 0.35;
+    const [spawnSecond, rngAfterSecondRoll] = rollChance(exploreRng, multiChance);
     exploreRng = rngAfterSecondRoll;
     if (spawnSecond) {
-      const nonLordCandidates = candidates.filter((c) => getMonsterById(c.item).niche !== 'LORD');
-      const [secondId, rngAfterSecondPick] = pickWeighted(exploreRng, nonLordCandidates);
-      exploreRng = rngAfterSecondPick;
-      if (secondId) {
-        extraMonsterIds.push(secondId);
+      const regularCandidates = candidates.filter((c) => {
+        const niche = getMonsterById(c.item).niche;
+        return niche !== 'LORD' && niche !== 'APEX';
+      });
+      if (regularCandidates.length > 0) {
+        const [secondId, rngAfterSecondPick] = pickWeighted(exploreRng, regularCandidates);
+        exploreRng = rngAfterSecondPick;
+        if (secondId) {
+          extraMonsterIds.push(secondId);
+        }
       }
     }
   }
 
-  const clockRes = advanceStateByHours({ ...state, rng: exploreRng }, 1);
+  const staminaBeforeExplore = getPlayerStamina(state.player);
+  const clockRes = advanceStateByHours(
+    {
+      ...state,
+      rng: exploreRng,
+      player: consumePlayerStamina(state.player, 1),
+    },
+    1,
+  );
   let nextCodex = recordMonsterEncounter(clockRes.state.codex, monster.id);
   for (const exId of extraMonsterIds) {
     nextCodex = recordMonsterEncounter(nextCodex, exId);
@@ -912,6 +1081,7 @@ export function exploreEncounter(
     monsterId: monster.id,
     extraMonsterIds,
     equippedIds: getEquippedIdList(clockRes.state.player.equipped),
+    equippedInstances: getEquippedInstanceList(clockRes.state.player),
     initialCopper: clockRes.state.player.copper,
     initialHp: Math.max(1, clockRes.state.player.hp),
     initialEther: Math.max(0, clockRes.state.player.ether),
@@ -919,6 +1089,8 @@ export function exploreEncounter(
     reagents: clockRes.state.player.inventory.materials,
     rescueCostDiscountRatio: getRescueDiscountRatio(clockRes.state),
     companionId: clockRes.state.activeCompanion?.companionId ?? null,
+    isNightAmbush: isNight,
+    isFatigued: staminaBeforeExplore.fatigued,
   });
 
   const extraNames = extraMonsterIds.map((id) => getMonsterById(id).name);
@@ -1001,10 +1173,11 @@ export function dispatchCombatAction(
   const globalNarrativeEvents: FactEvent[] = [];
 
   if (combatAfter.status === 'VICTORY') {
-    const defeatedMonsterIds =
+    const defeatedEnemies =
       combatAfter.enemies && combatAfter.enemies.length > 0
-        ? combatAfter.enemies.map((e) => e.monsterId)
-        : [combatAfter.enemy.monsterId];
+        ? combatAfter.enemies.filter((e) => !e.fled)
+        : [combatAfter.enemy];
+    const defeatedMonsterIds = defeatedEnemies.map((e) => e.monsterId);
     const primaryMonsterId = defeatedMonsterIds[0]!;
     const monster = getMonsterById(primaryMonsterId);
     const hasSilverAstralRank = meetsFactionRank(
@@ -1017,8 +1190,9 @@ export function dispatchCombatAction(
           'silverExtraLootRollChance'
         ] ?? 0.1)
       : 0;
+    const nightExtraLootRollChance = combatAfter.isNightAmbush ? 0.1 : 0;
 
-    // 汇总多目标战斗的全部掉落、经验与铜币（1v1 保持单只结算结果完全一致）
+    // 汇总多目标战斗的全部掉落、经验（含跨级衰减）与铜币
     let totalExp = 0;
     let totalCopper = 0;
     const mergedDropsMap = new Map<
@@ -1034,15 +1208,20 @@ export function dispatchCombatAction(
     >();
     const allLootEvents: FactEvent[] = [];
     const allSlotCDetails: SlotCResolutionDetail[] = [];
+    const droppedEquipments: EquipmentInstance[] = [];
+    let equipSeq = allocateNextEquipmentSeq(nextPlayer);
     let anySlotBRemoved = false;
     let allSlotBRolledEmpty = true;
 
-    for (const defId of defeatedMonsterIds) {
+    for (const defEnemy of defeatedEnemies) {
+      const defId = defEnemy.monsterId;
+      const defMonster = getMonsterById(defId);
+      const isBrokenKill = defEnemy.wasBreakKilled ?? combatAfter.triggeredBreakKill;
       const lootOutput = resolveLoot(
         defId,
         {
-          brokenKill: combatAfter.triggeredBreakKill,
-          extraSlotBRollChance: silverExtraLootRollChance,
+          brokenKill: isBrokenKill,
+          extraSlotBRollChance: Math.min(0.5, silverExtraLootRollChance + nightExtraLootRollChance),
         },
         nextPity,
         nextRng,
@@ -1050,7 +1229,7 @@ export function dispatchCombatAction(
       );
       nextRng = lootOutput.rng;
       nextPity = lootOutput.pityTracker;
-      totalExp += lootOutput.result.expReward;
+      totalExp += computeAdjustedMonsterExp(nextPlayer.level, defMonster);
       totalCopper += lootOutput.result.copperReward;
       anySlotBRemoved = anySlotBRemoved || lootOutput.result.slotBEmptyRemoved;
       allSlotBRolledEmpty = allSlotBRolledEmpty && lootOutput.result.slotBRolledEmpty;
@@ -1065,6 +1244,41 @@ export function dispatchCombatAction(
           mergedDropsMap.set(drop.materialId, { ...drop });
         }
       }
+
+      // Slot D：装备实例掉落判定
+      const [eqDrop, rngAfterEqDrop] = rollMonsterEquipmentDrop(
+        defMonster,
+        {
+          playerClassId: nextPlayer.classId,
+          isNightAmbush: combatAfter.isNightAmbush,
+          brokenKill: isBrokenKill,
+          instanceId: makeEquipmentInstanceId(equipSeq),
+        },
+        nextRng,
+      );
+      nextRng = rngAfterEqDrop;
+      if (eqDrop) {
+        equipSeq += 1;
+        droppedEquipments.push(eqDrop);
+        const dropName = formatInstanceDisplayName(eqDrop);
+        const eqDropEvent: FactEvent = {
+          turn: combatAfter.turn,
+          type: 'EQUIPMENT_DROPPED',
+          actor: 'SYSTEM',
+          message: `🎁 战利品掉出装备「${dropName}」！（已收入行囊）`,
+          payload: {
+            monsterId: defId,
+            instanceId: eqDrop.instanceId,
+            templateId: eqDrop.templateId,
+            rarity: eqDrop.rarity,
+            affixCount: eqDrop.rolledAffixes.length,
+            hasGreaterAffix: eqDrop.rolledAffixes.some((a) => a.isGreater),
+          },
+        };
+        allLootEvents.push(eqDropEvent);
+        globalNarrativeEvents.push(eqDropEvent);
+      }
+
       nextCodex = recordMonsterKill(nextCodex, defId);
     }
 
@@ -1076,6 +1290,7 @@ export function dispatchCombatAction(
       expReward: totalExp,
       copperReward: totalCopper,
       drops: mergedDrops,
+      equipmentDrops: droppedEquipments,
       slotBEmptyRemoved: anySlotBRemoved,
       slotBRolledEmpty: allSlotBRolledEmpty,
       slotCDetails: allSlotCDetails,
@@ -1094,6 +1309,9 @@ export function dispatchCombatAction(
         materials: nextMaterials,
       },
     };
+    if (droppedEquipments.length > 0) {
+      nextPlayer = addEquipmentInstancesToPlayer(nextPlayer, droppedEquipments, equipSeq);
+    }
 
     const levelResult = applyExpAndLevelUp(nextPlayer, totalExp);
     nextPlayer = levelResult.player;
@@ -1156,14 +1374,26 @@ export function dispatchCombatAction(
     collectedEvents.push(...allLootEvents, ...(isBoss ? [victoryNarrativeEvent] : []), ...levelResult.events);
   } else if (combatAfter.status === 'DEFEAT' && combatAfter.defeatRescue) {
     const rescue = combatAfter.defeatRescue;
+    const rescuePlan = findShortestPath(
+      state.world.currentNodeId,
+      rescue.returnNodeId,
+      state.world.edgeStatuses,
+    );
+    const rescueHours = Math.max(3, rescuePlan?.totalHours ?? 4);
+    const rescueClock = advanceStateByHours({ ...state, rng: nextRng }, rescueHours);
+    nextRng = rescueClock.state.rng;
+    collectedEvents.push(...rescueClock.events);
+
     nextPlayer = {
       ...nextPlayer,
       copper: rescue.copperAfter,
       hp: rescue.restoredHp,
       ether: rescue.restoredEther,
+      stamina: Math.max(0, (rescueClock.state.player.stamina ?? MAX_DAILY_STAMINA) - 2),
+      maxStamina: rescueClock.state.player.maxStamina ?? MAX_DAILY_STAMINA,
     };
     nextWorld = {
-      ...nextWorld,
+      ...rescueClock.state.world,
       currentNodeId: rescue.returnNodeId,
     };
 
@@ -1216,7 +1446,7 @@ export function dispatchCombatAction(
   if (combatAfter.status === 'VICTORY') {
     const defeatedMonsterIds =
       combatAfter.enemies && combatAfter.enemies.length > 0
-        ? combatAfter.enemies.map((e) => e.monsterId)
+        ? combatAfter.enemies.filter((e) => !e.fled).map((e) => e.monsterId)
         : [combatAfter.enemy.monsterId];
     for (const defId of defeatedMonsterIds) {
       const ecoUpdated = applyMonsterKillToEcology(nextState, defId);
@@ -1313,7 +1543,7 @@ export function useExplorationConsumable(
   const stats = computePlayerStats(
     state.player.classId,
     state.player.level,
-    getEquippedIdList(state.player.equipped),
+    getEquippedInstanceList(state.player),
   );
 
   let nextHp = state.player.hp;
@@ -1372,6 +1602,14 @@ export function useExplorationConsumable(
   };
 }
 
+export function getTavernRestCost(state: GameState): number {
+  const discountRatio = getRescueDiscountRatio(state);
+  return Math.max(
+    1,
+    Math.floor(MARKET_RULES_DATA.tavernRestCopperCost * (1 - discountRatio)),
+  );
+}
+
 /**
  * 在灰棘堡「断剑与麦酒」酒馆花费铜币休整：回满 HP 与星素，并推进至次日清晨 08:00，同时刷新商行每日限购库存。
  */
@@ -1385,11 +1623,7 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     return { ok: false, reason: '只有在灰棘堡「断剑与麦酒」酒馆才能休整过夜。', state, events: [] };
   }
 
-  const discountRatio = getRescueDiscountRatio(state);
-  const cost = Math.max(
-    1,
-    Math.floor(MARKET_RULES_DATA.tavernRestCopperCost * (1 - discountRatio)),
-  );
+  const cost = getTavernRestCost(state);
   if (state.player.copper < cost) {
     return {
       ok: false,
@@ -1402,7 +1636,7 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
   const stats = computePlayerStats(
     state.player.classId,
     state.player.level,
-    getEquippedIdList(state.player.equipped),
+    getEquippedInstanceList(state.player),
   );
   const nextDay = state.world.day + 1;
 
@@ -1410,7 +1644,7 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
     turn: 0,
     type: 'TAVERN_RESTED',
     actor: 'PLAYER',
-    message: `在「断剑与麦酒」酒馆支付 ${cost} 铜币安稳休整一夜，生命（${stats.maxHp}）与星素（${stats.maxEther}）全部回满，准备迎接第 ${nextDay} 日清晨。`,
+    message: `在「断剑与麦酒」酒馆支付 ${cost} 铜币安稳休整一夜，生命（${stats.maxHp}）、星素（${stats.maxEther}）与精力（${MAX_DAILY_STAMINA}/${MAX_DAILY_STAMINA}）全部回满，准备迎接第 ${nextDay} 日清晨。`,
     payload: {
       cost,
       dayAfter: nextDay,
@@ -1428,6 +1662,8 @@ export function restAtTavern(state: GameState): EngineActionOutcome {
         copper: state.player.copper - cost,
         hp: stats.maxHp,
         ether: stats.maxEther,
+        stamina: MAX_DAILY_STAMINA,
+        maxStamina: MAX_DAILY_STAMINA,
       },
     },
     [restEvent],
@@ -1607,10 +1843,19 @@ export function resolveWildEventChoice(
     return { ok: false, reason: `奇遇「${wildEvent.title}」不存在选项「${choiceId}」。`, state, events: [] };
   }
 
+  if (choice.copperDelta < 0 && state.player.copper < Math.abs(choice.copperDelta)) {
+    return {
+      ok: false,
+      reason: `铜币不足：需要 ${Math.abs(choice.copperDelta)} 铜，当前仅持有 ${state.player.copper} 铜。`,
+      state,
+      events: [],
+    };
+  }
+
   const stats = computePlayerStats(
     state.player.classId,
     state.player.level,
-    getEquippedIdList(state.player.equipped),
+    getEquippedInstanceList(state.player),
   );
 
   let nextMaterials = state.player.inventory.materials;
@@ -1621,6 +1866,75 @@ export function resolveWildEventChoice(
   const nextHp = Math.max(1, Math.min(stats.maxHp, state.player.hp + choice.hpDelta));
   const nextEther = Math.max(0, Math.min(stats.maxEther, state.player.ether + choice.etherDelta));
   const nextCopper = Math.max(0, state.player.copper + choice.copperDelta);
+
+  let nextPlayer = {
+    ...state.player,
+    hp: nextHp,
+    ether: nextEther,
+    copper: nextCopper,
+    inventory: {
+      ...state.player.inventory,
+      materials: nextMaterials,
+    },
+  };
+  let nextRng = state.rng;
+  let nextDailyWildChestCount = state.world.dailyWildChestClaimedCount ?? 0;
+  const chestEvents: FactEvent[] = [];
+  if (choice.grantEquipmentChest) {
+    if (nextDailyWildChestCount < MAX_DAILY_WILD_CHESTS) {
+      const seq = allocateNextEquipmentSeq(nextPlayer);
+      const [chestItem, rngAfterChest] = rollChestEquipment(
+        {
+          regionId: choice.grantEquipmentChest.regionId,
+          minRarity: choice.grantEquipmentChest.minRarity,
+          maxRarity: choice.grantEquipmentChest.maxRarity,
+          playerClassId: nextPlayer.classId,
+          instanceId: makeEquipmentInstanceId(seq),
+        },
+        nextRng,
+      );
+      nextRng = rngAfterChest;
+      nextPlayer = addEquipmentInstancesToPlayer(nextPlayer, [chestItem], seq + 1);
+      nextDailyWildChestCount += 1;
+      const chestLabel = formatInstanceDisplayName(chestItem);
+      chestEvents.push({
+        turn: 0,
+        type: 'EQUIPMENT_DROPPED',
+        actor: 'SYSTEM',
+        message: `🎁 在奇遇宝箱中发掘出装备「${chestLabel}」！（已收入行囊；今日奇遇宝箱 ${nextDailyWildChestCount}/${MAX_DAILY_WILD_CHESTS}）`,
+        payload: {
+          fromWildEventId: wildEvent.id,
+          choiceId: choice.id,
+          instanceId: chestItem.instanceId,
+          templateId: chestItem.templateId,
+          rarity: chestItem.rarity,
+        },
+      });
+    } else {
+      const fallbackDust = 4;
+      const fallbackCopper = 15;
+      nextPlayer = {
+        ...nextPlayer,
+        forgeDust: nextPlayer.forgeDust + fallbackDust,
+        copper: nextPlayer.copper + fallbackCopper,
+      };
+      chestEvents.push({
+        turn: 0,
+        type: 'WILD_EVENT_RESOLVED',
+        actor: 'SYSTEM',
+        message: `🧳 今日奇遇装备宝箱已达上限（${nextDailyWildChestCount}/${MAX_DAILY_WILD_CHESTS}），未再析出成装，箱底残余化作 ${fallbackDust} 枚锻尘与 ${fallbackCopper} 铜币。`,
+        payload: {
+          fromWildEventId: wildEvent.id,
+          choiceId: choice.id,
+          chestLimitReached: true,
+          dailyWildChestClaimedCount: nextDailyWildChestCount,
+          maxDailyWildChests: MAX_DAILY_WILD_CHESTS,
+          fallbackForgeDust: fallbackDust,
+          fallbackCopper,
+        },
+      });
+    }
+  }
 
   const resolvedEvent: FactEvent = {
     turn: 0,
@@ -1639,21 +1953,17 @@ export function resolveWildEventChoice(
   let nextState: GameState = appendFactLogs(
     {
       ...state,
+      rng: nextRng,
       pendingWildEvent: null,
-      player: {
-        ...state.player,
-        hp: nextHp,
-        ether: nextEther,
-        copper: nextCopper,
-        inventory: {
-          ...state.player.inventory,
-          materials: nextMaterials,
-        },
+      player: nextPlayer,
+      world: {
+        ...state.world,
+        dailyWildChestClaimedCount: nextDailyWildChestCount,
       },
     },
-    [resolvedEvent],
+    [resolvedEvent, ...chestEvents],
   );
-  const collectedEvents: FactEvent[] = [resolvedEvent];
+  const collectedEvents: FactEvent[] = [resolvedEvent, ...chestEvents];
 
   if (choice.factionId && choice.reputationDelta !== 0) {
     const repRes = addFactionReputation(nextState, choice.factionId, choice.reputationDelta);
@@ -1668,18 +1978,8 @@ export function resolveWildEventChoice(
 
   if (choice.triggerCombatMonsterId) {
     const mon = getMonsterById(choice.triggerCombatMonsterId);
-    const combatState = createCombatState({
-      classId: nextState.player.classId,
-      level: nextState.player.level,
+    const combatState = buildWildernessCombatState(nextState, {
       monsterId: mon.id,
-      equippedIds: getEquippedIdList(nextState.player.equipped),
-      initialCopper: nextState.player.copper,
-      initialHp: Math.max(1, nextState.player.hp),
-      initialEther: Math.max(0, nextState.player.ether),
-      consumables: nextState.player.inventory.consumables,
-      reagents: nextState.player.inventory.materials,
-      rescueCostDiscountRatio: getRescueDiscountRatio(nextState),
-      companionId: nextState.activeCompanion?.companionId ?? null,
     });
     const encounterFact: FactEvent = {
       turn: 0,

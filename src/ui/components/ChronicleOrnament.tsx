@@ -215,6 +215,7 @@ export function EditorialDrawer({
   title,
   subtitle,
   wide = false,
+  dismissible = true,
   onClose,
   children,
 }: {
@@ -222,6 +223,7 @@ export function EditorialDrawer({
   readonly title: string;
   readonly subtitle?: string;
   readonly wide?: boolean;
+  readonly dismissible?: boolean;
   readonly onClose: () => void;
   readonly children: ReactNode;
 }) {
@@ -229,13 +231,15 @@ export function EditorialDrawer({
   const closeBtnRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    closeBtnRef.current?.focus();
+    if (dismissible) {
+      closeBtnRef.current?.focus();
+    }
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') onClose();
+      if (dismissible && e.key === 'Escape') onClose();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [dismissible, onClose]);
 
   return (
     <div
@@ -244,7 +248,7 @@ export function EditorialDrawer({
       aria-modal="true"
       aria-labelledby={titleId}
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (dismissible && e.target === e.currentTarget) onClose();
       }}
     >
       <div className={`editorial-drawer ${wide ? 'wide' : ''}`}>
@@ -258,16 +262,18 @@ export function EditorialDrawer({
             <h2 id={titleId}>{title}</h2>
             {subtitle && <p className="editorial-drawer-subtitle">{subtitle}</p>}
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="btn-ink-line sm tome-close-btn"
-            onClick={onClose}
-            aria-label="关闭窗口"
-          >
-            <CloseIcon size={14} />
-            <span>合上卷册</span>
-          </button>
+          {dismissible && (
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="btn-ink-line sm tome-close-btn"
+              onClick={onClose}
+              aria-label="关闭窗口"
+            >
+              <CloseIcon size={14} />
+              <span>合上卷册</span>
+            </button>
+          )}
         </div>
         <div className="tome-ornament-rule" aria-hidden="true">
           <span className="tome-rule-diamond" />

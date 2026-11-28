@@ -193,8 +193,11 @@ export default function AstralNodeMapCanvas({
         <div className="v7-atlas-region-script gorge" style={{ left: '80%', top: '50%' }}>
           赤铁矿谷
         </div>
+        <div className="v7-atlas-region-script frost" style={{ left: '78%', top: '8.5%' }}>
+          霜星裂谷
+        </div>
 
-        {/* 全部 7 个立体战旗棋子（均可单击选中查阅完整情报，相邻节点双击可立即启程） */}
+        {/* 全部 10 个立体战旗棋子（均可单击选中查阅完整情报，相邻节点双击可立即启程） */}
         {NODES_DATA.map((node) => {
           const pt = PARCHMENT_COORDS[node.id];
           if (!pt) return null;

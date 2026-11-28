@@ -1,14 +1,18 @@
 import { useState } from 'react';
 import {
   buildAllFactionStandings,
+  computeEquipmentInstanceStats,
   computePlayerStats,
   findShortestPath,
+  formatInstanceDisplayName,
   getAdjacentConnections,
   getClassById,
   getEquipmentById,
-  getEquippedIdList,
+  getEquippedInstanceForSlot,
+  getEquippedInstanceList,
   getNextLevelExpRequired,
   getNodeById,
+  getRarityConfig,
   getRegionPrimaryTradeEdgeId,
   NODES_DATA,
   REGIONS_DATA,
@@ -51,8 +55,8 @@ export default function LeftPioneerColumn({
   const { player, world, activeCombat } = gameState;
   const inCombat = Boolean(activeCombat);
   const cls = getClassById(player.classId);
-  const equippedIds = getEquippedIdList(player.equipped);
-  const stats = computePlayerStats(player.classId, player.level, equippedIds);
+  const equippedInstances = getEquippedInstanceList(player);
+  const stats = computePlayerStats(player.classId, player.level, equippedInstances);
   const nextExp = getNextLevelExpRequired(player.classId, player.level);
 
   const liveHp = activeCombat ? activeCombat.player.hp : player.hp;
@@ -328,16 +332,30 @@ export default function LeftPioneerColumn({
               </div>
               <div className="ledger-list">
                 {(['WEAPON', 'ARMOR', 'ACCESSORY'] as const).map((slot) => {
-                  const eqId = player.equipped[slot];
-                  const eq = eqId ? getEquipmentById(eqId) : null;
+                  const inst = getEquippedInstanceForSlot(player, slot);
+                  const eq = inst ? getEquipmentById(inst.templateId) : null;
+                  const rCfg = inst ? getRarityConfig(inst.rarity) : null;
+                  const instStats = inst ? computeEquipmentInstanceStats(inst) : null;
+                  const statParts = instStats
+                    ? [
+                        instStats.atk ? `物攻+${instStats.atk}` : '',
+                        instStats.matk ? `魔攻+${instStats.matk}` : '',
+                        instStats.def ? `防御+${instStats.def}` : '',
+                        instStats.spd ? `先攻+${instStats.spd}` : '',
+                        instStats.maxHp ? `生命+${instStats.maxHp}` : '',
+                        instStats.maxEther ? `星素+${instStats.maxEther}` : '',
+                      ].filter(Boolean)
+                    : [];
                   return (
                     <div key={slot} className="ledger-row" style={{ paddingBlock: 8 }}>
                       <div className="ledger-row-head">
                         <span style={{ fontSize: '0.82rem' }}>
                           <span style={{ color: 'var(--ink-muted)' }}>[{SLOT_NAMES[slot]}] </span>
-                          <strong>{eq ? eq.name : '未穿戴'}</strong>
+                          <strong style={rCfg ? { color: rCfg.colorHex } : undefined}>
+                            {inst ? formatInstanceDisplayName(inst) : '未穿戴'}
+                          </strong>
                         </span>
-                        {eq && (
+                        {inst && (
                           <button
                             type="button"
                             className="btn-ink-line sm"
@@ -348,10 +366,20 @@ export default function LeftPioneerColumn({
                           </button>
                         )}
                       </div>
-                      {eq && (
-                        <p className="ledger-row-desc" style={{ fontSize: '0.74rem' }}>
-                          {eq.affix.description}
-                        </p>
+                      {inst && eq && (
+                        <>
+                          {statParts.length > 0 && (
+                            <p className="ledger-row-desc" style={{ fontSize: '0.73rem', color: 'var(--ink-light)' }}>
+                              {statParts.join(' · ')}
+                              {inst.rolledAffixes.length > 0
+                                ? ` · ${inst.rolledAffixes.map((a) => `${a.isGreater ? '★' : ''}${a.description}`).join(' / ')}`
+                                : ''}
+                            </p>
+                          )}
+                          <p className="ledger-row-desc" style={{ fontSize: '0.74rem' }}>
+                            {eq.affix.description}
+                          </p>
+                        </>
                       )}
                     </div>
                   );

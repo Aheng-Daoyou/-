@@ -128,7 +128,7 @@ function buildFactionPerks(
         {
           id: 'scales_silver_envoy',
           label: `称号「天平特使」· 买入 -${buyPct}% / 卖出 +${sellPct}%`,
-          description: '商联特使专属费率优惠（仍受反套利底线保护）。',
+          description: `购买商行材料、药剂与精选装备享 ${100 - buyPct}% 折扣价；出售材料与补给享 +${sellPct}% 收购溢价（盲盒、装备回收与防套利底线品除外）。`,
           requiredRank: 'SILVER',
           requiredRankLabel: silverLabel,
           unlocked: hasSilver,

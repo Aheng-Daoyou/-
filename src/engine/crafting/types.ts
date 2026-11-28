@@ -1,3 +1,5 @@
+import type { EquipmentInstance, EquipmentRarity } from '../types.ts';
+
 export interface MissingIngredient {
   readonly materialId: string;
   readonly materialName: string;
@@ -20,4 +22,13 @@ export interface CraftResultMeta {
   readonly outputId: string;
   readonly outputName: string;
   readonly outputQty: number;
+  readonly craftedInstance?: EquipmentInstance;
+}
+
+export interface SalvageResultMeta {
+  readonly salvagedCount: number;
+  readonly dustGained: number;
+  readonly totalForgeDust: number;
+  readonly salvagedInstanceIds: readonly string[];
+  readonly maxRarity?: EquipmentRarity;
 }

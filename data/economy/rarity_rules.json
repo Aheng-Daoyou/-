@@ -1,0 +1,111 @@
+{
+  "tiers": {
+    "COMMON": {
+      "label": "普通",
+      "colorHex": "#d8d2c5",
+      "statMultiplier": 1.0,
+      "affixCount": 0,
+      "socketCount": 0,
+      "forgingPotential": 0,
+      "greaterAffixChance": 0,
+      "salvageDust": 2,
+      "shopPriceMultiplier": 1.0
+    },
+    "UNCOMMON": {
+      "label": "精良",
+      "colorHex": "#5ed48e",
+      "statMultiplier": 1.06,
+      "affixCount": 1,
+      "socketCount": 0,
+      "forgingPotential": 15,
+      "greaterAffixChance": 0,
+      "salvageDust": 6,
+      "shopPriceMultiplier": 1.25
+    },
+    "RARE": {
+      "label": "稀有",
+      "colorHex": "#62a8ff",
+      "statMultiplier": 1.12,
+      "affixCount": 2,
+      "socketCount": 1,
+      "forgingPotential": 25,
+      "greaterAffixChance": 0.08,
+      "salvageDust": 16,
+      "shopPriceMultiplier": 1.6
+    },
+    "LEGENDARY": {
+      "label": "传奇",
+      "colorHex": "#f5b841",
+      "statMultiplier": 1.2,
+      "affixCount": 3,
+      "socketCount": 2,
+      "forgingPotential": 35,
+      "greaterAffixChance": 0.22,
+      "salvageDust": 40,
+      "shopPriceMultiplier": 2.2
+    },
+    "RELIC": {
+      "label": "遗物",
+      "colorHex": "#e86f4c",
+      "statMultiplier": 1.25,
+      "affixCount": 2,
+      "socketCount": 2,
+      "forgingPotential": 0,
+      "greaterAffixChance": 0.35,
+      "salvageDust": 80,
+      "shopPriceMultiplier": 3.0
+    }
+  },
+  "greaterAffixMultiplier": 1.5,
+  "craftBaseWeights": {
+    "COMMON": 62,
+    "UNCOMMON": 28,
+    "RARE": 8,
+    "LEGENDARY": 2
+  },
+  "dropChanceByNiche": {
+    "PREY": 0.16,
+    "PREDATOR": 0.26,
+    "APEX": 0.68,
+    "LORD": 1.0
+  },
+  "dropRarityWeightsByNiche": {
+    "PREY": {
+      "COMMON": 42,
+      "UNCOMMON": 46,
+      "RARE": 11,
+      "LEGENDARY": 1
+    },
+    "PREDATOR": {
+      "COMMON": 22,
+      "UNCOMMON": 48,
+      "RARE": 25,
+      "LEGENDARY": 5
+    },
+    "APEX": {
+      "COMMON": 0,
+      "UNCOMMON": 28,
+      "RARE": 54,
+      "LEGENDARY": 18
+    },
+    "LORD": {
+      "COMMON": 0,
+      "UNCOMMON": 0,
+      "RARE": 45,
+      "LEGENDARY": 55
+    }
+  },
+  "nightDropChanceBonus": 0.08,
+  "shopDailyFeaturedCount": 3,
+  "shopMysteryBoxPriceByTier": {
+    "1": 165,
+    "2": 410,
+    "3": 460
+  },
+  "shopMysteryBoxDailyLimit": 2,
+  "shopMysteryBoxWeights": {
+    "UNCOMMON": 52,
+    "RARE": 36,
+    "LEGENDARY": 12
+  }
+}

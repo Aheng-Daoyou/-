@@ -35,8 +35,22 @@ export const ICON_ASSET_OVERRIDES: Readonly<Record<string, string>> = Object.fro
   Object.entries(icons).map(([path, url]) => [path.split('/').pop()!.replace(/\.webp$/, ''), url]),
 );
 
+const ITEM_ICON_FALLBACK_MAP: Readonly<Record<string, string>> = {
+  equip_starter_iron_blade: 'equip_red_iron_longsword',
+  equip_starter_hunter_bow: 'equip_jackal_sinew_shortbow',
+  equip_starter_astral_wand: 'equip_starmoss_oak_staff',
+  equip_starter_traveler_tunic: 'equip_moss_shell_leather',
+  equip_jackal_fang_talisman: 'equip_thorn_resonance_amulet',
+  equip_crimson_red_iron_katana: 'equip_red_iron_longsword',
+  equip_venom_thorn_longbow: 'equip_starfall_recurve',
+  equip_lizard_scale_coat: 'equip_moss_shell_leather',
+  equip_star_iron_robe: 'equip_frost_silk_cloak',
+  equip_froststar_scepter: 'equip_leyline_conduit_staff',
+  equip_glacier_bloodblade: 'equip_vanguard_starsteel_greatsword',
+};
+
 export function getItemIconUrl(itemId: string): string | undefined {
-  return ICON_ASSET_OVERRIDES[itemId];
+  return ICON_ASSET_OVERRIDES[itemId] ?? ICON_ASSET_OVERRIDES[ITEM_ICON_FALLBACK_MAP[itemId] ?? ''];
 }
 
 function renderFallbackSvg(variant: ArtSlotVariant, artworkKey: string): ReactNode {

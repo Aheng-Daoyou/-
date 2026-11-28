@@ -5,7 +5,7 @@
   "counts": {
     "materials": 19,
     "consumables": 2,
-    "recipes": 16,
+    "recipes": 23,
     "monsters": 11
   },
   "materials": {
@@ -73,6 +73,13 @@
             "recipeName": "调配：止血草膏",
             "category": "CONSUMABLE",
             "outputName": "止血草膏",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_jackal_fang_talisman",
+            "recipeName": "锻造：豺牙护身符",
+            "category": "EQUIPMENT",
+            "outputName": "豺牙护身符",
             "qtyRequired": 2
           }
         ],
@@ -148,6 +155,13 @@
             "category": "EQUIPMENT",
             "outputName": "苔壳皮甲",
             "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_star_iron_robe",
+            "recipeName": "锻造：星铁织法袍",
+            "category": "EQUIPMENT",
+            "outputName": "星铁织法袍",
+            "qtyRequired": 3
           }
         ],
         "quests": [],
@@ -199,6 +213,13 @@
             "category": "EQUIPMENT",
             "outputName": "赤铁长剑",
             "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_jackal_fang_talisman",
+            "recipeName": "锻造：豺牙护身符",
+            "category": "EQUIPMENT",
+            "outputName": "豺牙护身符",
+            "qtyRequired": 3
           }
         ],
         "quests": [
@@ -363,6 +384,13 @@
             "category": "EQUIPMENT",
             "outputName": "苔壳皮甲",
             "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_lizard_scale_coat",
+            "recipeName": "锻造：岩蜥鳞风衣",
+            "category": "EQUIPMENT",
+            "outputName": "岩蜥鳞风衣",
+            "qtyRequired": 3
           }
         ],
         "quests": [],
@@ -409,7 +437,29 @@
         "recipes": []
       },
       "usages": {
-        "recipes": [],
+        "recipes": [
+          {
+            "recipeId": "recipe_crimson_red_iron_katana",
+            "recipeName": "锻造：绯红赤铁太刀",
+            "category": "EQUIPMENT",
+            "outputName": "绯红赤铁太刀",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_venom_thorn_longbow",
+            "recipeName": "锻造：蚀毒棘藤长弓",
+            "category": "EQUIPMENT",
+            "outputName": "蚀毒棘藤长弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_lizard_scale_coat",
+            "recipeName": "锻造：岩蜥鳞风衣",
+            "category": "EQUIPMENT",
+            "outputName": "岩蜥鳞风衣",
+            "qtyRequired": 2
+          }
+        ],
         "quests": [],
         "promotions": [],
         "skills": [
@@ -515,6 +565,13 @@
             "category": "EQUIPMENT",
             "outputName": "霜牙破冰戟",
             "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_crimson_red_iron_katana",
+            "recipeName": "锻造：绯红赤铁太刀",
+            "category": "EQUIPMENT",
+            "outputName": "绯红赤铁太刀",
+            "qtyRequired": 3
           }
         ],
         "quests": [],
@@ -572,6 +629,27 @@
             "recipeName": "锻造：星陨反曲弓",
             "category": "EQUIPMENT",
             "outputName": "星陨反曲弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_jackal_fang_talisman",
+            "recipeName": "锻造：豺牙护身符",
+            "category": "EQUIPMENT",
+            "outputName": "豺牙护身符",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_venom_thorn_longbow",
+            "recipeName": "锻造：蚀毒棘藤长弓",
+            "category": "EQUIPMENT",
+            "outputName": "蚀毒棘藤长弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_lizard_scale_coat",
+            "recipeName": "锻造：岩蜥鳞风衣",
+            "category": "EQUIPMENT",
+            "outputName": "岩蜥鳞风衣",
             "qtyRequired": 2
           }
         ],
@@ -671,6 +749,27 @@
             "category": "EQUIPMENT",
             "outputName": "地脉导能法杖",
             "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_venom_thorn_longbow",
+            "recipeName": "锻造：蚀毒棘藤长弓",
+            "category": "EQUIPMENT",
+            "outputName": "蚀毒棘藤长弓",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_star_iron_robe",
+            "recipeName": "锻造：星铁织法袍",
+            "category": "EQUIPMENT",
+            "outputName": "星铁织法袍",
+            "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_froststar_scepter",
+            "recipeName": "锻造：霜星秘典法杖",
+            "category": "EQUIPMENT",
+            "outputName": "霜星秘典法杖",
+            "qtyRequired": 2
           }
         ],
         "quests": [],
@@ -737,6 +836,13 @@
             "category": "EQUIPMENT",
             "outputName": "星钢破阵大剑",
             "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_lizard_scale_coat",
+            "recipeName": "锻造：岩蜥鳞风衣",
+            "category": "EQUIPMENT",
+            "outputName": "岩蜥鳞风衣",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
@@ -808,13 +914,25 @@
             "category": "EQUIPMENT",
             "outputName": "地脉导能法杖",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_venom_thorn_longbow",
+            "recipeName": "锻造：蚀毒棘藤长弓",
+            "category": "EQUIPMENT",
+            "outputName": "蚀毒棘藤长弓",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
         "promotions": [
           {
             "classId": "class_star_stalker",
-            "className": "星影追猎者",
+            "className": "狙翎",
+            "qtyRequired": 1
+          },
+          {
+            "classId": "class_verdant_warden",
+            "className": "风行者",
             "qtyRequired": 1
           }
         ],
@@ -950,13 +1068,32 @@
             "category": "EQUIPMENT",
             "outputName": "星钢破阵大剑",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_crimson_red_iron_katana",
+            "recipeName": "锻造：绯红赤铁太刀",
+            "category": "EQUIPMENT",
+            "outputName": "绯红赤铁太刀",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_star_iron_robe",
+            "recipeName": "锻造：星铁织法袍",
+            "category": "EQUIPMENT",
+            "outputName": "星铁织法袍",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
         "promotions": [
           {
             "classId": "class_leyline_artificer",
-            "className": "地脉构装师",
+            "className": "魔导工匠",
+            "qtyRequired": 1
+          },
+          {
+            "classId": "class_astral_archmage",
+            "className": "大魔导师",
             "qtyRequired": 1
           }
         ],
@@ -1083,7 +1220,15 @@
         "recipes": []
       },
       "usages": {
-        "recipes": [],
+        "recipes": [
+          {
+            "recipeId": "recipe_crimson_red_iron_katana",
+            "recipeName": "锻造：绯红赤铁太刀",
+            "category": "EQUIPMENT",
+            "outputName": "绯红赤铁太刀",
+            "qtyRequired": 1
+          }
+        ],
         "quests": [
           {
             "questId": "quest_ancient_forge_recovery",
@@ -1096,6 +1241,11 @@
           {
             "classId": "class_vanguard_knight",
             "className": "重装破阵骑士",
+            "qtyRequired": 1
+          },
+          {
+            "classId": "class_crimson_blademaster",
+            "className": "猩红剑圣",
             "qtyRequired": 1
           }
         ],
@@ -1254,6 +1404,13 @@
             "category": "EQUIPMENT",
             "outputName": "霜牙破冰戟",
             "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_glacier_bloodblade",
+            "recipeName": "锻造：寒霜绯刃",
+            "category": "EQUIPMENT",
+            "outputName": "寒霜绯刃",
+            "qtyRequired": 3
           }
         ],
         "quests": [
@@ -1379,14 +1536,14 @@
             "recipeName": "锻造：霜鳞斗篷",
             "category": "EQUIPMENT",
             "outputName": "霜鳞斗篷",
-            "qtyRequired": 1
+            "qtyRequired": 2
           },
           {
             "recipeId": "recipe_rime_edge_halberd",
             "recipeName": "锻造：霜牙破冰戟",
             "category": "EQUIPMENT",
             "outputName": "霜牙破冰戟",
-            "qtyRequired": 2
+            "qtyRequired": 3
           },
           {
             "recipeId": "recipe_glacier_star_bow",
@@ -1400,6 +1557,20 @@
             "recipeName": "锻造：霜星星盘圣徽",
             "category": "EQUIPMENT",
             "outputName": "霜星星盘圣徽",
+            "qtyRequired": 2
+          },
+          {
+            "recipeId": "recipe_froststar_scepter",
+            "recipeName": "锻造：霜星秘典法杖",
+            "category": "EQUIPMENT",
+            "outputName": "霜星秘典法杖",
+            "qtyRequired": 3
+          },
+          {
+            "recipeId": "recipe_glacier_bloodblade",
+            "recipeName": "锻造：寒霜绯刃",
+            "category": "EQUIPMENT",
+            "outputName": "寒霜绯刃",
             "qtyRequired": 2
           }
         ],
@@ -1521,6 +1692,20 @@
             "category": "EQUIPMENT",
             "outputName": "霜星星盘圣徽",
             "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_froststar_scepter",
+            "recipeName": "锻造：霜星秘典法杖",
+            "category": "EQUIPMENT",
+            "outputName": "霜星秘典法杖",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_glacier_bloodblade",
+            "recipeName": "锻造：寒霜绯刃",
+            "category": "EQUIPMENT",
+            "outputName": "寒霜绯刃",
+            "qtyRequired": 1
           }
         ],
         "quests": [],
@@ -1577,6 +1762,20 @@
             "recipeName": "锻造：霜星星盘圣徽",
             "category": "EQUIPMENT",
             "outputName": "霜星星盘圣徽",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_froststar_scepter",
+            "recipeName": "锻造：霜星秘典法杖",
+            "category": "EQUIPMENT",
+            "outputName": "霜星秘典法杖",
+            "qtyRequired": 1
+          },
+          {
+            "recipeId": "recipe_glacier_bloodblade",
+            "recipeName": "锻造：寒霜绯刃",
+            "category": "EQUIPMENT",
+            "outputName": "寒霜绯刃",
             "qtyRequired": 1
           }
         ],

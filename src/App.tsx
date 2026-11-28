@@ -7,6 +7,7 @@ import { useUiSettingsStore } from './ui/settings/uiSettingsStore.ts';
 import TrialArena from './ui/TrialArena.tsx';
 import './ui/trialArena.css';
 import './ui/styles/chronicle-theme.css';
+import './ui/styles/kalain-vnext.css';
 
 type ScreenRoute = 'title' | 'registry' | 'workspace';
 

@@ -8,6 +8,7 @@ import {
   CompanionSchema,
   ConsumableSchema,
   EdgeSchema,
+  EquipmentAffixSchema,
   FactionSchema,
   FallbackTemplatesSchema,
   MarketRulesSchema,
@@ -16,9 +17,11 @@ import {
   NodeSchema,
   NpcProfileSchema,
   QuestSchema,
+  RarityRulesSchema,
   RecipeSchema,
   RegionSchema,
   SkillSchema,
+  StarterEquipmentSchema,
   StoryChapterSchema,
   WildEventSchema,
   WorldCodexVolumeSchema,
@@ -77,6 +80,9 @@ export const DATA_FILE_MAP = {
   combatRules: 'entities/combat_rules.json',
   materials: 'economy/materials.json',
   consumables: 'economy/consumables.json',
+  starterEquipment: 'economy/starter_equipment.json',
+  equipmentAffixes: 'economy/affixes.json',
+  rarityRules: 'economy/rarity_rules.json',
   recipes: 'economy/recipes.json',
   marketRules: 'economy/market_rules.json',
   factions: 'progression/factions.json',
@@ -269,6 +275,33 @@ export function validateDataBundle(
     rawTexts.consumables,
     issues,
   );
+  const starterEquipment = parseWithSchema(
+    z.array(StarterEquipmentSchema),
+    rawBundle.starterEquipment ?? [],
+    `data/${DATA_FILE_MAP.starterEquipment}`,
+    rawTexts.starterEquipment,
+    issues,
+  );
+  const equipmentAffixes =
+    rawBundle.equipmentAffixes !== undefined
+      ? parseWithSchema(
+          z.array(EquipmentAffixSchema).min(1),
+          rawBundle.equipmentAffixes,
+          `data/${DATA_FILE_MAP.equipmentAffixes}`,
+          rawTexts.equipmentAffixes,
+          issues,
+        )
+      : [];
+  const rarityRules =
+    rawBundle.rarityRules !== undefined
+      ? parseWithSchema(
+          RarityRulesSchema,
+          rawBundle.rarityRules,
+          `data/${DATA_FILE_MAP.rarityRules}`,
+          rawTexts.rarityRules,
+          issues,
+        )
+      : undefined;
   const recipes = parseWithSchema(
     z.array(RecipeSchema).min(1),
     rawBundle.recipes,
@@ -350,6 +383,7 @@ export function validateDataBundle(
     !combatRules ||
     !materials ||
     !consumables ||
+    !starterEquipment ||
     !recipes ||
     !marketRules ||
     !factions ||
@@ -402,6 +436,28 @@ export function validateDataBundle(
     issues,
   );
   checkUniqueIds(recipes, `data/${DATA_FILE_MAP.recipes}`, rawTexts.recipes, issues);
+  if (equipmentAffixes && equipmentAffixes.length > 0) {
+    checkUniqueIds(
+      equipmentAffixes,
+      `data/${DATA_FILE_MAP.equipmentAffixes}`,
+      rawTexts.equipmentAffixes,
+      issues,
+    );
+    for (const aff of equipmentAffixes) {
+      for (const tierKey of ['1', '2', '3'] as const) {
+        const [minV, maxV] = aff.tiers[tierKey];
+        if (minV > maxV) {
+          issues.push({
+            category: 'SCHEMA',
+            file: `data/${DATA_FILE_MAP.equipmentAffixes}`,
+            entityId: aff.id,
+            line: findLineNumber(rawTexts.equipmentAffixes, aff.id),
+            message: `词条「${aff.name}」(${aff.id}) T${tierKey} 区间非法：min (${minV}) > max (${maxV})`,
+          });
+        }
+      }
+    }
+  }
   const factionMap = checkUniqueIds(factions, `data/${DATA_FILE_MAP.factions}`, rawTexts.factions, issues);
   checkUniqueIds(quests, `data/${DATA_FILE_MAP.quests}`, rawTexts.quests, issues);
   const npcMap = checkUniqueIds(npcs, `data/${DATA_FILE_MAP.npcs}`, rawTexts.npcs, issues);
@@ -902,6 +958,42 @@ export function validateDataBundle(
     }
   }
 
+  // 1k-0. Starter Equipment -> Classes & SellPrice Guard
+  const seenEquipIds = new Set<string>();
+  for (const eq of starterEquipment) {
+    if (seenEquipIds.has(eq.itemId)) {
+      issues.push({
+        category: 'DUPLICATE_ID',
+        file: `data/${DATA_FILE_MAP.starterEquipment}`,
+        entityId: eq.itemId,
+        line: findLineNumber(rawTexts.starterEquipment, eq.itemId),
+        message: `初始装备存在重复的 itemId "${eq.itemId}"`,
+      });
+    } else {
+      seenEquipIds.add(eq.itemId);
+    }
+    for (const clsId of eq.allowedClasses) {
+      if (!classMap.has(clsId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.starterEquipment}`,
+          entityId: eq.itemId,
+          line: findLineNumber(rawTexts.starterEquipment, clsId, eq.itemId),
+          message: `初始装备「${eq.name}」(${eq.itemId}) 引用了不存在的适用职业 ID "${clsId}"`,
+        });
+      }
+    }
+    if (eq.sellPrice > eq.basePrice * marketRules.shopSellRatio) {
+      issues.push({
+        category: 'ANTI_ARBITRAGE',
+        file: `data/${DATA_FILE_MAP.starterEquipment}`,
+        entityId: eq.itemId,
+        line: findLineNumber(rawTexts.starterEquipment, eq.itemId),
+        message: `初始装备「${eq.name}」(${eq.itemId}) 回收价 (${eq.sellPrice}) 超过基准价 × 商店收购率`,
+      });
+    }
+  }
+
   // 1k. Recipes -> Ingredients, Outputs + Check 4: 经济防套利（基准 + 极端市价）
   const {
     shopSellRatio,
@@ -1015,6 +1107,46 @@ export function validateDataBundle(
           entityId: recipe.id,
           line: findLineNumber(rawTexts.recipes, recipe.id),
           message: `极端市价防套利失败：配方「${recipe.name}」(${recipe.id}) 最低市价买入原料(${priceMultiplierMin}x)+手工费 = ${lowestBuyTotalCost.toFixed(2)} 铜，必须严格大于最高市价卖店回收价(${priceMultiplierMax}x×${shopSellRatio}) = ${highestMarketSellReturn.toFixed(2)} 铜，否则存在低买高卖原地刷钱漏洞！`,
+        });
+      }
+    }
+  }
+
+  // Check 4C: 神秘装备盲盒防套利（各阶位盲盒定价必须严格大于可抽装备池的最高卖店价）
+  if (rarityRules) {
+    const T1_IDS = new Set([
+      'equip_jackal_fang_talisman',
+      'equip_moss_shell_leather',
+      'equip_red_iron_longsword',
+      'equip_jackal_sinew_shortbow',
+      'equip_starmoss_oak_staff',
+    ]);
+    const inferEqTier = (r: (typeof recipes)[number]): 1 | 2 | 3 => {
+      if (r.output.kind !== 'EQUIPMENT') return 1;
+      if (T1_IDS.has(r.output.itemId)) return 1;
+      if (
+        r.ingredients.some((ing) => materialMap.get(ing.materialId)?.originRegionId === 'region_froststar_rift')
+      ) {
+        return 3;
+      }
+      return 2;
+    };
+    const equipRecipes = recipes.filter((r) => r.output.kind === 'EQUIPMENT');
+    for (const tier of [1, 2, 3] as const) {
+      const boxPrice = rarityRules.shopMysteryBoxPriceByTier[String(tier) as '1' | '2' | '3'];
+      const maxSellInPool = equipRecipes
+        .filter((r) => inferEqTier(r) <= tier)
+        .reduce(
+          (max, r) => (r.output.kind === 'EQUIPMENT' ? Math.max(max, r.output.sellPrice) : max),
+          0,
+        );
+      if (boxPrice <= maxSellInPool) {
+        issues.push({
+          category: 'ANTI_ARBITRAGE',
+          file: `data/${DATA_FILE_MAP.rarityRules}`,
+          entityId: `shopMysteryBoxPriceByTier.${tier}`,
+          line: findLineNumber(rawTexts.rarityRules, 'shopMysteryBoxPriceByTier'),
+          message: `T${tier} 盲盒定价 (${boxPrice} 铜) <= 可抽池最高装备卖店价 (${maxSellInPool} 铜)，存在开盒倒卖刷铜币漏洞！`,
         });
       }
     }
@@ -1261,6 +1393,15 @@ export function validateDataBundle(
           message: `奇遇选项「${c.label}」引用了不存在的材料 "${c.grantMaterialId}"`,
         });
       }
+      if (c.grantEquipmentChest && !regionMap.has(c.grantEquipmentChest.regionId)) {
+        issues.push({
+          category: 'DEAD_LINK',
+          file: `data/${DATA_FILE_MAP.wildEvents}`,
+          entityId: we.id,
+          line: findLineNumber(rawTexts.wildEvents, c.grantEquipmentChest.regionId, c.id),
+          message: `奇遇选项「${c.label}」宝箱引用了不存在的区域 "${c.grantEquipmentChest.regionId}"`,
+        });
+      }
       if (c.triggerCombatMonsterId && !monsterMap.has(c.triggerCombatMonsterId)) {
         issues.push({
           category: 'DEAD_LINK',
@@ -1283,6 +1424,9 @@ export function validateDataBundle(
     combatRules,
     materials,
     consumables,
+    starterEquipment,
+    equipmentAffixes,
+    rarityRules,
     recipes,
     marketRules,
     factions,

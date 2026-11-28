@@ -1,15 +1,37 @@
 import { z } from 'zod';
 import {
+  CLASSES_DATA,
+  COMPANIONS_DATA,
+  computePlayerStats,
+  CONSUMABLES_DATA,
+  createFixedEquipmentInstance,
   createInitialEcologyState,
   createInitialMarketState,
   createInitialNarrativeMemory,
   createInitialNpcBonds,
   createInitialStoryState,
+  createRngState,
   CURRENT_SCHEMA_VERSION,
   generateDailyEcologyBriefings,
+  generateDailyShopEquipmentOffers,
   getClassById,
+  getClassGrowthTable,
+  getEquippedInstanceList,
+  hasEquipment,
+  makeEquipmentInstanceId,
   MARKET_RULES_DATA,
+  MATERIALS_DATA,
+  MONSTERS_DATA,
+  NODES_DATA,
+  QUESTS_DATA,
+  RARITY_RULES_DATA,
+  resolveUnlockedEquipmentTier,
+  SKILLS_DATA,
+  STORY_CHAPTERS_DATA,
+  syncPlayerEquipmentMirrors,
   syncStoryUnlocks,
+  WILD_EVENTS_DATA,
+  type EquipmentInstance,
   type FactEvent,
   type GameState,
 } from '../engine/index.ts';
@@ -50,6 +72,54 @@ const PlayerStateV2Schema = z.object({
 const PlayerStateV3Schema = PlayerStateV2Schema.extend({
   promotedFromClassId: z.string().nullable(),
   promotedOnDay: z.number().int().min(1).nullable(),
+  stamina: NonNegInt.optional(),
+  maxStamina: z.number().int().min(1).optional(),
+});
+
+const EquipmentRaritySchema = z.enum(['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'RELIC']);
+
+const RolledEquipmentAffixSchema = z.object({
+  affixId: z.string().min(1),
+  name: z.string().min(1),
+  statKey: z.string().min(1),
+  valueType: z.enum(['FLAT', 'RATIO']),
+  value: z.number(),
+  isGreater: z.boolean(),
+  description: z.string().min(1),
+});
+
+const EquipmentInstanceSchema = z.object({
+  instanceId: z.string().min(1),
+  templateId: z.string().min(1),
+  rarity: EquipmentRaritySchema,
+  tier: z.union([z.literal(1), z.literal(2), z.literal(3)]),
+  rolledAffixes: z.array(RolledEquipmentAffixSchema),
+  locked: z.boolean(),
+  source: z.enum(['STARTER', 'CRAFT', 'DROP', 'SHOP', 'MYSTERY_BOX', 'CHEST', 'FACTION', 'MIGRATED']),
+  forgingPotential: NonNegInt,
+  maxForgingPotential: NonNegInt,
+  aspectId: z.string().nullable(),
+  aspectValue: z.number().nullable(),
+  maxSockets: NonNegInt,
+  socketedCrystalIds: z.array(z.string()),
+  legendaryPotential: NonNegInt,
+  relicId: z.string().nullable(),
+});
+
+const ShopEquipmentOfferSchema = z.object({
+  offerId: z.string().min(1),
+  price: z.number().int().positive(),
+  sold: z.boolean(),
+  instance: EquipmentInstanceSchema,
+});
+
+const PlayerStateV5Schema = PlayerStateV3Schema.extend({
+  forgeDust: NonNegInt,
+  nextEquipmentSeq: z.number().int().min(1),
+  equippedInstances: EquippedSlotsSchema,
+  equipmentInstances: z.record(z.string(), EquipmentInstanceSchema),
+  bagEquipmentInstanceIds: z.array(z.string().min(1)),
+  unlockedAspects: z.record(z.string(), z.number()),
 });
 
 const NarrativeMemoryStateSchema = z.object({
@@ -68,6 +138,8 @@ const WorldStateSchema = z.object({
     materials: z.record(z.string(), NonNegInt),
     consumables: z.record(z.string(), NonNegInt),
   }),
+  nodeDailyGatherCounts: z.record(z.string(), NonNegInt).optional(),
+  dailyWildChestClaimedCount: NonNegInt.optional(),
 });
 
 const QuestProgressStateSchema = z.object({
@@ -146,6 +218,8 @@ const MarketStateSchema = z.object({
   materials: z.record(z.string(), MaterialMarketStateSchema),
   materialStock: z.record(z.string(), NonNegInt),
   consumableStock: z.record(z.string(), NonNegInt),
+  dailyEquipmentOffers: z.array(ShopEquipmentOfferSchema).optional(),
+  mysteryBoxRemaining: NonNegInt.optional(),
 });
 
 const EcologyBriefingItemSchema = z.object({
@@ -233,8 +307,179 @@ export const PendingWildEventStateSchema = z.object({
   triggeredDay: z.number().int().min(1),
 });
 
+const CombatEnchantEffectSchema = z.object({
+  basicAttackArmorBreak: NonNegInt.optional(),
+  applyDotDamage: NonNegInt.optional(),
+  applyDotTurns: NonNegInt.optional(),
+  basicAttackEtherRestore: NonNegInt.optional(),
+});
+
+const ActiveChantSchema = z.object({
+  skillId: z.string().min(1),
+  skillName: z.string().min(1),
+  remainingTurns: NonNegInt,
+});
+
+const ActiveEnchantSchema = z.object({
+  skillId: z.string().min(1),
+  skillName: z.string().min(1),
+  remainingTurns: NonNegInt,
+  effect: CombatEnchantEffectSchema,
+  justApplied: z.boolean(),
+});
+
+const ActiveCounterStanceSchema = z.object({
+  skillId: z.string().min(1),
+  skillName: z.string().min(1),
+  damageReduction: z.number().min(0).max(1),
+  counterMultiplier: z.number().min(0),
+});
+
+const ActiveDomainSchema = z.object({
+  skillId: z.string().min(1),
+  skillName: z.string().min(1),
+  remainingTurns: NonNegInt,
+  effect: z.object({
+    enemyActionFixedDamage: z.number().min(0).optional(),
+    turnStartShieldGain: z.number().min(0).optional(),
+  }),
+});
+
+const ActiveConstructSchema = z.object({
+  skillId: z.string().min(1),
+  skillName: z.string().min(1),
+  remainingTurns: NonNegInt,
+  damageMultiplier: z.number().min(0),
+});
+
+const ActiveDotSchema = z.object({
+  sourceSkillId: z.string().min(1),
+  sourceName: z.string().min(1),
+  damagePerTurn: z.number().min(0),
+  remainingTurns: NonNegInt,
+});
+
+const CombatRolledModifiersSchema = z.object({
+  critChanceBonus: z.number(),
+  critDamageBonus: z.number(),
+  armorBreakBonus: z.number(),
+  lifestealRatio: z.number(),
+  damageReductionRatio: z.number(),
+  shieldPowerRatio: z.number(),
+  brokenDamageBonus: z.number(),
+});
+
+const PlayerCombatStateSchema = z.object({
+  classId: z.string().min(1),
+  className: z.string().min(1),
+  level: z.number().int().min(1),
+  hp: NonNegInt,
+  maxHp: z.number().int().min(1),
+  ether: NonNegInt,
+  maxEther: z.number().int().min(1),
+  shield: NonNegInt,
+  atk: z.number().min(0),
+  matk: z.number().min(0),
+  def: z.number().min(0),
+  spd: z.number().min(0),
+  etherRegenPerTurn: z.number(),
+  copper: NonNegInt,
+  equippedIds: z.array(z.string()),
+  affixIds: z.array(z.string()),
+  rolledModifiers: CombatRolledModifiersSchema.optional(),
+  passives: z.array(z.record(z.string(), z.unknown())),
+  consumables: z.record(z.string(), NonNegInt),
+  reagents: z.record(z.string(), NonNegInt),
+  chanting: ActiveChantSchema.nullable(),
+  enchant: ActiveEnchantSchema.nullable(),
+  counterStance: ActiveCounterStanceSchema.nullable(),
+  corrodedTurns: NonNegInt,
+  corrodedJustApplied: z.boolean(),
+  acidResistCharges: NonNegInt,
+  openingCritAvailable: z.boolean(),
+  rescueCostDiscountRatio: z.number().min(0).max(1).optional(),
+});
+
+const EnemyCombatStateSchema = z.object({
+  monsterId: z.string().min(1),
+  name: z.string().min(1),
+  nicheLabel: z.string().min(1),
+  hp: NonNegInt,
+  maxHp: z.number().int().min(1),
+  atk: z.number().min(0),
+  def: z.number().min(0),
+  spd: z.number().min(0),
+  armorStacks: NonNegInt,
+  initialArmorStacks: NonNegInt,
+  brokenTurns: NonNegInt,
+  brokenJustApplied: z.boolean(),
+  burrowed: z.boolean(),
+  isCharged: z.boolean(),
+  chargedInterruptible: z.boolean(),
+  dot: ActiveDotSchema.nullable(),
+  intentIndex: NonNegInt,
+  intentUseCounts: z.record(z.string(), NonNegInt).optional(),
+  intentCooldowns: z.record(z.string(), NonNegInt).optional(),
+  fled: z.boolean().optional(),
+  wasBreakKilled: z.boolean().optional(),
+});
+
+const EnemyIntentPreviewSchema = z.object({
+  intentId: z.string().min(1),
+  label: z.string().min(1),
+  type: z.enum(['ATTACK', 'HEAVY_ATTACK', 'DEBUFF_ATTACK', 'CHARGE', 'HEAL', 'BUFF_ARMOR', 'BURROW']),
+  estimatedDamage: z.number().nullable(),
+  isPhysical: z.boolean(),
+  armorGain: z.number().nullable(),
+  healAmount: z.number().nullable(),
+  debuff: z.string().nullable(),
+  interruptible: z.boolean(),
+  fleeWarning: z.boolean(),
+  summaryText: z.string(),
+});
+
+const DefeatRescueOutcomeSchema = z.object({
+  rescueFactionId: z.string().min(1),
+  returnNodeId: z.string().min(1),
+  copperBefore: NonNegInt,
+  copperLost: NonNegInt,
+  copperAfter: NonNegInt,
+  restoredHp: NonNegInt,
+  restoredEther: NonNegInt,
+  lostEquipment: z.literal(false),
+  lostInventoryMaterials: z.literal(false),
+  summary: z.string(),
+});
+
+const CombatFactEventSchema = z.object({
+  turn: NonNegInt,
+  type: z.string().min(1),
+  actor: z.enum(['PLAYER', 'ENEMY', 'DOMAIN', 'SYSTEM']),
+  message: z.string(),
+  payload: z.record(z.string(), z.unknown()),
+});
+
+export const CombatStateSchema = z.object({
+  turn: z.number().int().min(1),
+  status: z.enum(['ONGOING', 'VICTORY', 'DEFEAT', 'ENEMY_FLED']),
+  player: PlayerCombatStateSchema,
+  enemy: EnemyCombatStateSchema,
+  enemies: z.array(EnemyCombatStateSchema).min(1).optional(),
+  nextEnemyIntent: EnemyIntentPreviewSchema.nullable(),
+  nextEnemyIntents: z.array(EnemyIntentPreviewSchema.nullable()).optional(),
+  selectedTargetIndex: NonNegInt.optional(),
+  companionId: z.string().min(1).nullable().optional(),
+  activeDomain: ActiveDomainSchema.nullable(),
+  activeConstruct: ActiveConstructSchema.nullable().optional(),
+  triggeredBreakKill: z.boolean(),
+  totalBreaksTriggered: NonNegInt,
+  defeatRescue: DefeatRescueOutcomeSchema.nullable(),
+  isNightAmbush: z.boolean().optional(),
+  log: z.array(CombatFactEventSchema),
+});
+
 export const GameStateV4Schema = GameStateV3Schema.extend({
-  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  schemaVersion: z.literal(4),
   npcBonds: z.record(z.string(), NpcBondProgressSchema),
   story: StoryProgressStateSchema,
   activeCompanion: ActiveCompanionStateSchema.nullable(),
@@ -242,9 +487,16 @@ export const GameStateV4Schema = GameStateV3Schema.extend({
   visitedNodeIds: z.array(z.string().min(1)),
 });
 
+export const GameStateV5Schema = GameStateV4Schema.extend({
+  schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
+  player: PlayerStateV5Schema,
+  activeCombat: CombatStateSchema.nullable(),
+});
+
 type GameStateV1 = z.infer<typeof GameStateV1Schema>;
 type GameStateV2 = z.infer<typeof GameStateV2Schema>;
 type GameStateV3 = z.infer<typeof GameStateV3Schema>;
+type GameStateV4 = z.infer<typeof GameStateV4Schema>;
 
 /**
  * 将 M3 旧存档（v1）安全迁移至 M4（v2）：
@@ -329,11 +581,11 @@ export function migrateV2toV3(v2: GameStateV2): GameStateV3 {
  * - 补齐 5 幕主线编年史进度（story）及已造访节点记录（visitedNodeIds）
  * - 补齐酒馆同行佣兵与野外事件挂起字段（activeCompanion / pendingWildEvent）
  */
-export function migrateV3toV4(v3: GameStateV3): GameState {
+export function migrateV3toV4(v3: GameStateV3): GameStateV4 {
   const visitedNodeIds = Array.from(new Set(['town_greythorn', v3.world.currentNodeId]));
-  const baseV4: GameState = {
+  const baseV4 = {
     ...(v3 as unknown as Omit<
-      GameState,
+      GameStateV4,
       | 'schemaVersion'
       | 'npcBonds'
       | 'story'
@@ -341,14 +593,100 @@ export function migrateV3toV4(v3: GameStateV3): GameState {
       | 'pendingWildEvent'
       | 'visitedNodeIds'
     >),
-    schemaVersion: CURRENT_SCHEMA_VERSION,
+    schemaVersion: 4 as const,
     npcBonds: createInitialNpcBonds(),
     story: createInitialStoryState(),
     activeCompanion: null,
     pendingWildEvent: null,
     visitedNodeIds,
   };
-  return syncStoryUnlocks(baseV4, { appendToLogs: false }).state;
+  return syncStoryUnlocks(baseV4 as unknown as GameState, { appendToLogs: false })
+    .state as unknown as GameStateV4;
+}
+
+/**
+ * 将 v4 旧存档无损迁移至 v5（独立装备实例 + 品阶词条 + 锻造星尘 + 商行每日精选货架）：
+ * - 将旧版 player.equipped 与 player.inventory.equipment 全部转换为标准 COMMON 实例
+ * - 初始化 forgeDust、unlockedAspects 与每日精选货架/盲盒，零丢失任何旧装备或进度
+ */
+export function migrateV4toV5(v4: GameStateV4): GameState {
+  let seq = 1;
+  const instances: Record<string, EquipmentInstance> = {};
+  const equippedInstances: { WEAPON: string | null; ARMOR: string | null; ACCESSORY: string | null } = {
+    WEAPON: null,
+    ARMOR: null,
+    ACCESSORY: null,
+  };
+  const bagIds: string[] = [];
+
+  for (const slot of ['WEAPON', 'ARMOR', 'ACCESSORY'] as const) {
+    const tplId = v4.player.equipped[slot];
+    if (tplId && hasEquipment(tplId)) {
+      const instId = makeEquipmentInstanceId(seq);
+      seq += 1;
+      instances[instId] = createFixedEquipmentInstance({
+        instanceId: instId,
+        templateId: tplId,
+        rarity: 'COMMON',
+        source: 'MIGRATED',
+      });
+      equippedInstances[slot] = instId;
+    }
+  }
+
+  for (const [tplId, rawQty] of Object.entries(v4.player.inventory.equipment)) {
+    const qty = Math.max(0, Math.floor(rawQty));
+    if (qty <= 0 || !hasEquipment(tplId)) continue;
+    for (let i = 0; i < qty; i += 1) {
+      const instId = makeEquipmentInstanceId(seq);
+      seq += 1;
+      instances[instId] = createFixedEquipmentInstance({
+        instanceId: instId,
+        templateId: tplId,
+        rarity: 'COMMON',
+        source: 'MIGRATED',
+      });
+      bagIds.push(instId);
+    }
+  }
+
+  const migratedPlayer = syncPlayerEquipmentMirrors({
+    ...(v4.player as unknown as GameState['player']),
+    forgeDust: 0,
+    nextEquipmentSeq: seq,
+    equippedInstances,
+    equipmentInstances: instances,
+    bagEquipmentInstanceIds: bagIds,
+    unlockedAspects: {},
+  });
+
+  const existingOffers = v4.market.dailyEquipmentOffers;
+  const maxTier = resolveUnlockedEquipmentTier({
+    player: migratedPlayer,
+    visitedNodeIds: v4.visitedNodeIds,
+  });
+  const [generatedOffers] = existingOffers && existingOffers.length > 0
+    ? [existingOffers]
+    : generateDailyShopEquipmentOffers(
+        v4.world.day,
+        maxTier,
+        migratedPlayer.classId,
+        createRngState(`kalain-migrate-shop-d${v4.world.day}-${migratedPlayer.classId}`),
+      );
+
+  const migratedMarket = {
+    ...v4.market,
+    dailyEquipmentOffers: generatedOffers,
+    mysteryBoxRemaining:
+      v4.market.mysteryBoxRemaining ?? RARITY_RULES_DATA.shopMysteryBoxDailyLimit,
+  };
+
+  return {
+    ...(v4 as unknown as Omit<GameState, 'schemaVersion' | 'player' | 'market'>),
+    schemaVersion: CURRENT_SCHEMA_VERSION,
+    player: migratedPlayer,
+    market: migratedMarket as unknown as GameState['market'],
+  };
 }
 
 export const SaveExportEnvelopeSchema = z.object({
@@ -373,8 +711,189 @@ export async function computeSha256Hex(input: string): Promise<string> {
 
 /**
  * 存档版本迁移器入口：
- * 支持 v1 -> v2 -> v3 -> v4 链式安全无损迁移，并通过 v4 Zod Schema 强校验。
+ * 支持 v1 -> v2 -> v3 -> v4 -> v5 链式安全无损迁移，并通过 v5 Zod Schema 强校验。
  */
+const VALID_CLASS_IDS = new Set(CLASSES_DATA.map((c) => c.id));
+const VALID_NODE_IDS = new Set(NODES_DATA.map((n) => n.id));
+const VALID_MATERIAL_IDS = new Set(MATERIALS_DATA.map((m) => m.id));
+const VALID_CONSUMABLE_IDS = new Set(CONSUMABLES_DATA.map((c) => c.id));
+const VALID_MONSTER_IDS = new Set(MONSTERS_DATA.map((m) => m.id));
+const VALID_QUEST_IDS = new Set(QUESTS_DATA.map((q) => q.id));
+const VALID_WILD_EVENT_IDS = new Set(WILD_EVENTS_DATA.map((e) => e.id));
+const VALID_COMPANION_IDS = new Set(COMPANIONS_DATA.map((c) => c.id));
+const VALID_STORY_CHAPTER_IDS = new Set(STORY_CHAPTERS_DATA.map((ch) => ch.id));
+const VALID_SKILL_IDS = new Set(SKILLS_DATA.map((s) => s.id));
+const VALID_COMBAT_STATUSES = new Set(['ONGOING', 'VICTORY', 'DEFEAT', 'ENEMY_FLED']);
+const MAX_SAFE_COPPER = 100_000_000;
+
+/**
+ * 存档语义与数据真源引用完整性校验：
+ * 拦截手改/版本漂移导致的幽灵 ID、越界属性、损坏战斗快照与孤儿装备实例，防止渲染层白屏崩溃。
+ */
+function validateGameStateSemantics(state: GameState): void {
+  const { player, world } = state;
+
+  if (!VALID_CLASS_IDS.has(player.classId)) {
+    throw new Error(`存档语义校验失败（player.classId）：未知职业 ID「${player.classId}」。`);
+  }
+  if (player.promotedFromClassId !== null && !VALID_CLASS_IDS.has(player.promotedFromClassId)) {
+    throw new Error(`存档语义校验失败（player.promotedFromClassId）：未知原职业 ID「${player.promotedFromClassId}」。`);
+  }
+
+  const growthTable = getClassGrowthTable(player.classId);
+  const maxLevel = growthTable[growthTable.length - 1]?.level ?? 10;
+  if (player.level < 1 || player.level > maxLevel) {
+    throw new Error(`存档语义校验失败（player.level）：等级 ${player.level} 超出合法区间 [1, ${maxLevel}]。`);
+  }
+
+  if (!Number.isSafeInteger(player.copper) || player.copper < 0 || player.copper > MAX_SAFE_COPPER) {
+    throw new Error(`存档语义校验失败（player.copper）：铜币数值 ${player.copper} 超出合法上限。`);
+  }
+
+  if (!VALID_NODE_IDS.has(world.currentNodeId)) {
+    throw new Error(`存档语义校验失败（world.currentNodeId）：未知节点 ID「${world.currentNodeId}」。`);
+  }
+  for (const nodeId of state.visitedNodeIds) {
+    if (!VALID_NODE_IDS.has(nodeId)) {
+      throw new Error(`存档语义校验失败（visitedNodeIds）：包含未知节点 ID「${nodeId}」。`);
+    }
+  }
+
+  for (const matId of Object.keys(player.inventory.materials)) {
+    if (!VALID_MATERIAL_IDS.has(matId)) {
+      throw new Error(`存档语义校验失败（player.inventory.materials）：未知材料 ID「${matId}」。`);
+    }
+  }
+  for (const consId of Object.keys(player.inventory.consumables)) {
+    if (!VALID_CONSUMABLE_IDS.has(consId)) {
+      throw new Error(`存档语义校验失败（player.inventory.consumables）：未知消耗品 ID「${consId}」。`);
+    }
+  }
+
+  const instances = player.equipmentInstances ?? {};
+  for (const [instId, inst] of Object.entries(instances)) {
+    if (inst.instanceId !== instId) {
+      throw new Error(`存档语义校验失败（player.equipmentInstances）：键「${instId}」与实例 ID 不一致。`);
+    }
+    if (!hasEquipment(inst.templateId)) {
+      throw new Error(`存档语义校验失败（player.equipmentInstances.${instId}）：未知装备模板「${inst.templateId}」。`);
+    }
+  }
+
+  const seenBag = new Set<string>();
+  for (const bagId of player.bagEquipmentInstanceIds ?? []) {
+    if (seenBag.has(bagId)) {
+      throw new Error(`存档语义校验失败（player.bagEquipmentInstanceIds）：存在重复实例「${bagId}」。`);
+    }
+    if (!instances[bagId]) {
+      throw new Error(`存档语义校验失败（player.bagEquipmentInstanceIds）：指向不存在的装备实例「${bagId}」。`);
+    }
+    seenBag.add(bagId);
+  }
+  for (const [slot, eqInstId] of Object.entries(player.equippedInstances ?? {})) {
+    if (!eqInstId) continue;
+    if (!instances[eqInstId]) {
+      throw new Error(`存档语义校验失败（player.equippedInstances.${slot}）：指向不存在的装备实例「${eqInstId}」。`);
+    }
+    if (seenBag.has(eqInstId)) {
+      throw new Error(`存档语义校验失败（player.equippedInstances.${slot}）：实例「${eqInstId}」同时出现在背包与已穿戴槽位。`);
+    }
+  }
+
+  const computedStats = computePlayerStats(player.classId, player.level, getEquippedInstanceList(player));
+  if (player.hp > computedStats.maxHp) {
+    throw new Error(`存档语义校验失败（player.hp）：当前生命 ${player.hp} 超过角色上限 ${computedStats.maxHp}。`);
+  }
+  if (player.ether > computedStats.maxEther) {
+    throw new Error(`存档语义校验失败（player.ether）：当前星素 ${player.ether} 超过角色上限 ${computedStats.maxEther}。`);
+  }
+  if (player.stamina !== undefined && player.maxStamina !== undefined && player.stamina > player.maxStamina) {
+    throw new Error(`存档语义校验失败（player.stamina）：当前精力 ${player.stamina} 超过上限 ${player.maxStamina}。`);
+  }
+
+  for (const questId of Object.keys(state.quests)) {
+    if (!VALID_QUEST_IDS.has(questId)) {
+      throw new Error(`存档语义校验失败（quests）：未知委托 ID「${questId}」。`);
+    }
+  }
+
+  if (state.pendingWildEvent) {
+    if (!VALID_WILD_EVENT_IDS.has(state.pendingWildEvent.eventId)) {
+      throw new Error(`存档语义校验失败（pendingWildEvent.eventId）：未知奇遇 ID「${state.pendingWildEvent.eventId}」。`);
+    }
+    if (!VALID_NODE_IDS.has(state.pendingWildEvent.nodeId)) {
+      throw new Error(`存档语义校验失败（pendingWildEvent.nodeId）：未知节点 ID「${state.pendingWildEvent.nodeId}」。`);
+    }
+  }
+
+  if (state.activeCompanion && !VALID_COMPANION_IDS.has(state.activeCompanion.companionId)) {
+    throw new Error(`存档语义校验失败（activeCompanion.companionId）：未知同伴 ID「${state.activeCompanion.companionId}」。`);
+  }
+
+  for (const chId of [
+    ...state.story.unlockedChapterIds,
+    ...state.story.completedChapterIds,
+    ...Object.keys(state.story.choicesMade),
+  ]) {
+    if (!VALID_STORY_CHAPTER_IDS.has(chId)) {
+      throw new Error(`存档语义校验失败（story）：未知主线章节 ID「${chId}」。`);
+    }
+  }
+
+  if (state.activeCombat !== null) {
+    const c = state.activeCombat;
+    if (!VALID_COMBAT_STATUSES.has(c.status) || !Number.isInteger(c.turn) || c.turn < 1) {
+      throw new Error('存档语义校验失败（activeCombat）：战斗状态或回合数不合法。');
+    }
+    if (!VALID_CLASS_IDS.has(c.player.classId)) {
+      throw new Error(`存档语义校验失败（activeCombat.player.classId）：未知职业 ID「${c.player.classId}」。`);
+    }
+    if (c.player.hp > c.player.maxHp || c.player.ether > c.player.maxEther) {
+      throw new Error('存档语义校验失败（activeCombat.player）：战斗内生命或星素超过上限。');
+    }
+    if (c.player.chanting && !VALID_SKILL_IDS.has(c.player.chanting.skillId)) {
+      throw new Error(`存档语义校验失败（activeCombat.player.chanting）：未知技能「${c.player.chanting.skillId}」。`);
+    }
+    if (c.player.enchant && !VALID_SKILL_IDS.has(c.player.enchant.skillId)) {
+      throw new Error(`存档语义校验失败（activeCombat.player.enchant）：未知技能「${c.player.enchant.skillId}」。`);
+    }
+    if (c.player.counterStance && !VALID_SKILL_IDS.has(c.player.counterStance.skillId)) {
+      throw new Error(`存档语义校验失败（activeCombat.player.counterStance）：未知技能「${c.player.counterStance.skillId}」。`);
+    }
+    if (!VALID_MONSTER_IDS.has(c.enemy.monsterId) || c.enemy.hp > c.enemy.maxHp) {
+      throw new Error(`存档语义校验失败（activeCombat.enemy）：魔物「${c.enemy.monsterId}」异常或血量越界。`);
+    }
+    if (c.enemies !== undefined) {
+      if (c.enemies.length === 0) {
+        throw new Error('存档语义校验失败（activeCombat.enemies）：敌方列表不可为空数组。');
+      }
+      for (const foe of c.enemies) {
+        if (!VALID_MONSTER_IDS.has(foe.monsterId) || foe.hp > foe.maxHp) {
+          throw new Error(`存档语义校验失败（activeCombat.enemies）：魔物「${foe.monsterId}」异常或血量越界。`);
+        }
+      }
+      if (c.selectedTargetIndex !== undefined && c.selectedTargetIndex >= c.enemies.length) {
+        throw new Error('存档语义校验失败（activeCombat.selectedTargetIndex）：选中目标索引越界。');
+      }
+      if (c.nextEnemyIntents !== undefined && c.nextEnemyIntents.length !== c.enemies.length) {
+        throw new Error('存档语义校验失败（activeCombat.nextEnemyIntents）：意图数组长度与敌人数量不一致。');
+      }
+    }
+    if (c.activeDomain && !VALID_SKILL_IDS.has(c.activeDomain.skillId)) {
+      throw new Error(`存档语义校验失败（activeCombat.activeDomain）：未知领域技能「${c.activeDomain.skillId}」。`);
+    }
+    if (c.activeConstruct && !VALID_SKILL_IDS.has(c.activeConstruct.skillId)) {
+      throw new Error(`存档语义校验失败（activeCombat.activeConstruct）：未知构装技能「${c.activeConstruct.skillId}」。`);
+    }
+    if (c.companionId && !VALID_COMPANION_IDS.has(c.companionId)) {
+      throw new Error(`存档语义校验失败（activeCombat.companionId）：未知同伴 ID「${c.companionId}」。`);
+    }
+    if (c.defeatRescue && !VALID_NODE_IDS.has(c.defeatRescue.returnNodeId)) {
+      throw new Error(`存档语义校验失败（activeCombat.defeatRescue）：未知返回节点「${c.defeatRescue.returnNodeId}」。`);
+    }
+  }
+}
+
 export function migrateAndValidateGameState(raw: unknown): GameState {
   if (!raw || typeof raw !== 'object') {
     throw new Error('存档内容必须是合法 JSON 对象。');
@@ -390,7 +909,7 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v1 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV3toV4(migrateV2toV3(migrateV1toV2(parsedV1.data)));
+    candidate = migrateV4toV5(migrateV3toV4(migrateV2toV3(migrateV1toV2(parsedV1.data))));
   } else if (version === 2) {
     const parsedV2 = GameStateV2Schema.safeParse(raw);
     if (!parsedV2.success) {
@@ -399,7 +918,7 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v2 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV3toV4(migrateV2toV3(parsedV2.data));
+    candidate = migrateV4toV5(migrateV3toV4(migrateV2toV3(parsedV2.data)));
   } else if (version === 3) {
     const parsedV3 = GameStateV3Schema.safeParse(raw);
     if (!parsedV3.success) {
@@ -408,21 +927,32 @@ export function migrateAndValidateGameState(raw: unknown): GameState {
         `旧存档 v3 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
       );
     }
-    candidate = migrateV3toV4(parsedV3.data);
+    candidate = migrateV4toV5(migrateV3toV4(parsedV3.data));
+  } else if (version === 4) {
+    const parsedV4 = GameStateV4Schema.safeParse(raw);
+    if (!parsedV4.success) {
+      const firstIssue = parsedV4.error.issues[0];
+      throw new Error(
+        `旧存档 v4 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
+      );
+    }
+    candidate = migrateV4toV5(parsedV4.data);
   } else if (version !== CURRENT_SCHEMA_VERSION) {
     throw new Error(
-      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1/v2/v3 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
+      `不支持的存档 schemaVersion: ${String(version)}（当前支持 v1/v2/v3/v4 迁移及 v${CURRENT_SCHEMA_VERSION}）。`,
     );
   }
 
-  const parsedV4 = GameStateV4Schema.safeParse(candidate);
-  if (!parsedV4.success) {
-    const firstIssue = parsedV4.error.issues[0];
+  const parsedV5 = GameStateV5Schema.safeParse(candidate);
+  if (!parsedV5.success) {
+    const firstIssue = parsedV5.error.issues[0];
     throw new Error(
       `存档 Schema 校验失败（${firstIssue?.path.join('.') || 'root'}）：${firstIssue?.message ?? '未知格式错误'}`,
     );
   }
-  return parsedV4.data as unknown as GameState;
+  const validated = parsedV5.data as unknown as GameState;
+  validateGameStateSemantics(validated);
+  return validated;
 }
 
 export interface DualSlotSaveResult {

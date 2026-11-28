@@ -10,6 +10,7 @@ export default defineConfig(({ mode }) => {
     plugins: [react()],
     server: {
       port: 5173,
+      allowedHosts: ['.trycloudflare.com'],
       watch: {
         ignored: ['**/assets_refs/**', '**/output/**'],
       },

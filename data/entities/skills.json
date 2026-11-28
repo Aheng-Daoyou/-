@@ -136,7 +136,7 @@
     "powerMultiplier": 2.15,
     "armorBreak": 2,
     "aoe": true,
-    "description": "蓄力咏唱 1 回合，下回合优先释放高额星素冲击并削减敌方全体 2 层护甲（已按平衡补丁调整为 2 层）。"
+    "description": "蓄力咏唱 1 回合，下回合优先释放高额星素冲击并削减敌方全体 2 层护甲。"
   },
   {
     "id": "skill_starlight_aegis",
@@ -171,6 +171,20 @@
     "description": "消耗星素（或 1 份发光星苔免星素释放）赋予法杖星苔共鸣，3 回合内攻击额外回复 4 点星素。"
   },
   {
+    "id": "skill_aegis_bulwark",
+    "name": "圣盾壁垒",
+    "classId": "class_vanguard_knight",
+    "tags": ["COUNTER"],
+    "damageType": "PHYSICAL",
+    "etherCost": 4,
+    "etherGain": 0,
+    "powerMultiplier": 1.25,
+    "stanceDamageReduction": 0.45,
+    "selfShieldDefRatio": 1.1,
+    "selfShieldMin": 26,
+    "description": "重装破阵骑士专属技：立刻凝聚高额铁壁护盾（按防御 110%，最低 26 点）并进入强韧迎击架势，受物理伤害降低 45% 且受击免费强力反击。"
+  },
+  {
     "id": "skill_ironwall_charge",
     "name": "铁壁突进",
     "classId": "class_vanguard_knight",
@@ -184,6 +198,47 @@
     "description": "重装破阵骑士专属技：消耗自身当前全部护盾值，转化为等量真实破甲伤害并削减 2 层护甲。"
   },
   {
+    "id": "skill_crimson_flurry",
+    "name": "绯红乱舞",
+    "classId": "class_crimson_blademaster",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "PHYSICAL",
+    "etherCost": 4,
+    "etherGain": 0,
+    "powerMultiplier": 0.62,
+    "hitCount": 3,
+    "armorBreak": 1,
+    "description": "猩红剑圣专属技：高速连续挥出 3 道猩红剑气并削减 1 层护甲，每段皆独立触发暴击与「剑意嗜血」回复。"
+  },
+  {
+    "id": "skill_judgment_iaido",
+    "name": "断罪居合",
+    "classId": "class_crimson_blademaster",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "PHYSICAL",
+    "etherCost": 6,
+    "etherGain": 0,
+    "powerMultiplier": 1.95,
+    "ignoreDefRatio": 0.5,
+    "armorBreak": 2,
+    "executeCritThresholdRatio": 0.5,
+    "description": "猩红剑圣专属技：无视目标 50% 防御并削减 2 层护甲的绝命拔刀一闪；若目标生命低于 50% 则必定暴击。"
+  },
+  {
+    "id": "skill_shadow_mark",
+    "name": "猎影穿甲",
+    "classId": "class_star_stalker",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "PHYSICAL",
+    "etherCost": 4,
+    "etherGain": 0,
+    "powerMultiplier": 1.4,
+    "ignoreDefRatio": 0.45,
+    "armorBreak": 2,
+    "brokenTargetBonusRatio": 0.35,
+    "description": "狙翎专属技：无视目标 45% 防御并削减 2 层护甲；对已破防目标伤害额外 +35%。"
+  },
+  {
     "id": "skill_starfall_salvo",
     "name": "星陨齐射",
     "classId": "class_star_stalker",
@@ -195,11 +250,40 @@
     "hitCount": 3,
     "armorBreak": 2,
     "brokenTargetBonusRatio": 0.5,
-    "description": "星影追猎者专属技：连续射出 3 支星矢，共削减 2 层护甲；对已破防目标伤害额外 +50%。"
+    "description": "狙翎专属技：连续射出 3 支星矢，共削减 2 层护甲；对已破防目标伤害额外 +50%。"
+  },
+  {
+    "id": "skill_venom_barrage",
+    "name": "蚀骨毒雨",
+    "classId": "class_verdant_warden",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "PHYSICAL",
+    "etherCost": 4,
+    "etherGain": 0,
+    "powerMultiplier": 1.15,
+    "armorBreak": 1,
+    "directDotDamage": 18,
+    "directDotTurns": 3,
+    "description": "风行者专属技：倾泻淬毒箭雨削减 1 层护甲，并直接使目标陷入 3 回合腐蚀掉血（每回合基础 18 点伤害）。"
+  },
+  {
+    "id": "skill_ancient_bramble",
+    "name": "古森绞杀阵",
+    "classId": "class_verdant_warden",
+    "tags": ["DOMAIN"],
+    "damageType": "TRUE",
+    "etherCost": 6,
+    "etherGain": 0,
+    "domainDurationTurns": 4,
+    "domainDeployArmorBreak": 1,
+    "domainEffect": {
+      "enemyActionFixedDamage": 22
+    },
+    "description": "风行者专属技：展开持续 4 回合的古森绞杀领域并瞬间削减敌方 1 层护甲，敌方每次行动承受高额穿刺真伤（克制钻地）。"
   },
   {
     "id": "skill_leyline_turret",
-    "name": "地脉星素炮台",
+    "name": "星枢魔导炮台",
     "classId": "class_leyline_artificer",
     "tags": ["CONSTRUCT"],
     "damageType": "MAGICAL",
@@ -209,6 +293,50 @@
     "constructDamageMultiplier": 0.75,
     "constructDeployShield": 12,
     "ignoresPhysicalArmor": true,
-    "description": "地脉构装师专属技：立刻凝聚 12 点护盾并展开持续 3 回合的星素炮台，每回合玩家行动后自动轰击目标造成 75% 魔攻法术伤害。"
+    "description": "魔导工匠专属技：立刻凝聚 12 点护盾并展开自动轰击的星素炮台，每回合玩家行动后自动齐射目标。"
+  },
+  {
+    "id": "skill_overload_nova",
+    "name": "过载星爆",
+    "classId": "class_leyline_artificer",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "MAGICAL",
+    "etherCost": 6,
+    "etherGain": 0,
+    "powerMultiplier": 1.65,
+    "armorBreak": 1,
+    "ignoresPhysicalArmor": true,
+    "constructSynergyBonusRatio": 0.35,
+    "constructExtendTurns": 1,
+    "description": "魔导工匠专属技：瞬发无视护甲的星素爆裂并削减 1 层护甲；若场上已展开 [构装] 炮台，伤害额外 +35% 且炮台延长 1 回合。"
+  },
+  {
+    "id": "skill_astral_meteor",
+    "name": "星穹坠落",
+    "classId": "class_astral_archmage",
+    "tags": ["CHANT", "ARMOR_BREAK"],
+    "damageType": "MAGICAL",
+    "etherCost": 7,
+    "etherGain": 0,
+    "chantTurns": 1,
+    "powerMultiplier": 2.75,
+    "armorBreak": 3,
+    "ignoresPhysicalArmor": true,
+    "aoe": true,
+    "description": "大魔导师专属技：蓄力咏唱 1 回合后优先引动星穹坠落，对敌方全体造成 275% 魔攻无视护甲毁灭法伤并击碎 3 层护甲。"
+  },
+  {
+    "id": "skill_ether_shatter",
+    "name": "星辉裂解",
+    "classId": "class_astral_archmage",
+    "tags": ["ARMOR_BREAK"],
+    "damageType": "MAGICAL",
+    "etherCost": 5,
+    "etherGain": 0,
+    "powerMultiplier": 1.6,
+    "armorBreak": 1,
+    "brokenTargetBonusRatio": 0.55,
+    "ignoresPhysicalArmor": true,
+    "description": "大魔导师专属技：瞬发高度凝聚的星素裂解光束（无视物理防御）并削减 1 层护甲；对已破防目标伤害额外 +55%。"
   }
 ]

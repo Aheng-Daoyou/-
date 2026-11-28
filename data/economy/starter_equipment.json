@@ -1,0 +1,87 @@
+[
+  {
+    "itemId": "equip_starter_iron_blade",
+    "name": "制式铁剑",
+    "slot": "WEAPON",
+    "allowedClasses": [
+      "class_squire",
+      "class_vanguard_knight",
+      "class_crimson_blademaster"
+    ],
+    "basePrice": 12,
+    "sellPrice": 2,
+    "stats": {
+      "atk": 4,
+      "def": 1
+    },
+    "affix": {
+      "id": "affix_starter_steady",
+      "description": "星环公会制式长剑，握感稳重，适合新手剑士熟悉攻守基本功。"
+    }
+  },
+  {
+    "itemId": "equip_starter_hunter_bow",
+    "name": "猎人短弓",
+    "slot": "WEAPON",
+    "allowedClasses": [
+      "class_ranger",
+      "class_star_stalker",
+      "class_verdant_warden"
+    ],
+    "basePrice": 12,
+    "sellPrice": 2,
+    "stats": {
+      "atk": 4,
+      "spd": 2
+    },
+    "affix": {
+      "id": "affix_starter_nimble",
+      "description": "轻量林地木弓，拉弦迅速，适合斥候初入青苔林道。"
+    }
+  },
+  {
+    "itemId": "equip_starter_astral_wand",
+    "name": "学徒星木杖",
+    "slot": "WEAPON",
+    "allowedClasses": [
+      "class_arcanist",
+      "class_leyline_artificer",
+      "class_astral_archmage"
+    ],
+    "basePrice": 12,
+    "sellPrice": 2,
+    "stats": {
+      "matk": 5
+    },
+    "affix": {
+      "id": "affix_starter_focus",
+      "description": "嵌有微光苔屑的橡木短杖，可稳定引导基础星素。"
+    }
+  },
+  {
+    "itemId": "equip_starter_traveler_tunic",
+    "name": "开拓者亚麻衣",
+    "slot": "ARMOR",
+    "allowedClasses": [
+      "class_squire",
+      "class_ranger",
+      "class_arcanist",
+      "class_vanguard_knight",
+      "class_crimson_blademaster",
+      "class_star_stalker",
+      "class_verdant_warden",
+      "class_leyline_artificer",
+      "class_astral_archmage"
+    ],
+    "basePrice": 12,
+    "sellPrice": 2,
+    "stats": {
+      "def": 2,
+      "maxHp": 10
+    },
+    "affix": {
+      "id": "affix_starter_traveler",
+      "description": "灰棘堡公会配发的耐磨旅衣，可抵御林道荆棘与轻度寒风。"
+    }
+  }
+]

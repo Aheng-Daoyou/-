@@ -140,10 +140,12 @@ export function acceptQuest(state: GameState, questId: string): EngineActionOutc
     return { ok: false, reason: `未知委托：${questId}`, state, events: [] };
   }
 
-  const current = state.quests[questId];
-  if (!current) {
-    return { ok: false, reason: `委托状态未初始化：${questId}`, state, events: [] };
-  }
+  const current: QuestProgressState = state.quests[questId] ?? {
+    questId: quest.id,
+    status: quest.initialStatus,
+    killProgress: {},
+    completedCount: 0,
+  };
 
   const isTriggerSatisfied =
     !quest.triggerCondition ||

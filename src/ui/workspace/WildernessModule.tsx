@@ -8,16 +8,19 @@ import {
   getMonsterById,
   getMonsterRespawnCooldownDays,
   getNodeById,
+  getNodeGatherQuotaStatus,
   getPityCount,
+  getPlayerStamina,
   getRegionById,
   getRegionPrimaryPredatorId,
   getWildEventById,
+  isNightHour,
   isPredatorSpilloverActive,
   STARTING_NODE_ID,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
-import { getItemIconUrl } from '../components/ArtSlot.tsx';
 import { EditorialDrawer, MedievalGlyph } from '../components/ChronicleOrnament.tsx';
+import { FramelessActionItem } from '../components/HeraldicRibbon.tsx';
 
 export interface WildernessModuleProps {
   readonly onOpenMap?: () => void;
@@ -47,6 +50,9 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
 
   const canExplore = node.encounterPool.length > 0;
   const canGather = node.gatherSources.length > 0;
+  const gatherQuota = getNodeGatherQuotaStatus(gameState, node.id);
+  const staminaInfo = getPlayerStamina(gameState.player);
+  const isNight = isNightHour(gameState.world.hour);
 
   const spillover = isPredatorSpilloverActive(gameState, node.regionId);
   const spilloverMonId = spillover ? getRegionPrimaryPredatorId(node.regionId) : null;
@@ -66,147 +72,105 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
 
   return (
     <>
-      <div className="v8-pennant-stack">
+      <div className="zen-action-list">
         {regionEco?.activeEvent && (
-          <div className="v8-eco-ribbon">
+          <div className="zen-eco-note">
             <strong>{regionEco.activeEvent.title}</strong>
-            <em className={`v8-wax-chip ${regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST' ? 'moss' : 'wine'}`}>
+            <span>
               {regionEco.activeEvent.type === 'BOUNTIFUL_HARVEST'
                 ? `丰饶余 ${bountifulDays}/${ECOLOGY_LORD_BOUNTIFUL_DAYS} 日`
                 : '生态异动'}
-            </em>
+            </span>
           </div>
         )}
 
         {canExplore && (
-          <button
-            type="button"
-            className="v8-heraldic-pennant expedition"
+          <FramelessActionItem
+            primary
+            icon={<MedievalGlyph kind="sword" size={19} />}
+            title={
+              lordMonster
+                ? lordCooldown > 0
+                  ? `${lordMonster.name} 冷却中（余 ${lordCooldown} 日）`
+                  : `讨伐领主 · ${lordMonster.name}`
+                : '深入巡查遇敌'
+            }
+            meta={
+              lordMonster
+                ? `岩甲 ${lordMonster.initialArmorStacks} 层 · 生命 ${lordMonster.stats.hp}`
+                : `${node.encounterPool.map((e) => getMonsterById(e.monsterId).name).join(' / ')} · 1时${isNight ? ' · 🌙 深夜高危+10%掉率' : ''}${staminaInfo.fatigued ? ' · 疲惫' : ''}`
+            }
+            metaTone="crimson"
             disabled={exploreBlocked}
             onClick={explore}
-          >
-            <span className="v8-pennant-crest">
-              <MedievalGlyph kind="sword" size={20} />
-            </span>
-            <span className="v8-pennant-body">
-              <span className="v8-pennant-head">
-                <strong>
-                  {lordMonster
-                    ? lordCooldown > 0
-                      ? `${lordMonster.name} 冷却中（余 ${lordCooldown} 日）`
-                      : `讨伐领主 · ${lordMonster.name}`
-                    : '深入巡查遇敌'}
-                </strong>
-                <em className="v8-wax-chip gold">1时</em>
-              </span>
-              <small>
-                {lordMonster
-                  ? `岩甲 ${lordMonster.initialArmorStacks} 层 · 生命 ${lordMonster.stats.hp}`
-                  : `出没：${node.encounterPool.map((e) => getMonsterById(e.monsterId).name).join(' / ')}`}
-              </small>
-            </span>
-          </button>
+          />
         )}
 
-        <button
-          type="button"
-          className="v8-heraldic-pennant"
-          disabled={!canGather}
+        <FramelessActionItem
+          icon={<MedievalGlyph kind="bag" size={18} />}
+          title={
+            !canGather
+              ? '本处无脉矿'
+              : gatherQuota.exhausted
+                ? '今日脉矿已采尽'
+                : '采集地脉资源'
+          }
+          meta={
+            canGather
+              ? gatherQuota.exhausted
+                ? `今日 ${gatherQuota.used}/${gatherQuota.hardCap} · 次日再生`
+                : `${node.gatherSources.map((s) => getMaterialById(s.materialId).name).join(' / ')} · 余 ${gatherQuota.remaining}/${gatherQuota.hardCap}${gatherQuota.depleted ? ' · 枯竭×0.5' : ''}${bountifulDays > 0 ? ' · 丰饶+25%' : ''}`
+              : '前往浅滩或矿谷采集'
+          }
+          metaTone={gatherQuota.exhausted || gatherQuota.depleted ? 'crimson' : bountifulDays > 0 ? 'forest' : 'gold'}
+          disabled={!canGather || gatherQuota.exhausted}
           onClick={gather}
-        >
-          <span className="v8-pennant-crest">
-            <MedievalGlyph kind="bag" size={18} />
-          </span>
-          <span className="v8-pennant-body">
-            <span className="v8-pennant-head">
-              <strong>{canGather ? '采集地脉资源' : '本处无脉矿'}</strong>
-              {bountifulDays > 0 && <em className="v8-wax-chip moss">丰饶+25%</em>}
-            </span>
-            <small style={{ display: 'flex', alignItems: 'center', gap: 5, flexWrap: 'wrap' }}>
-              {canGather
-                ? node.gatherSources.map((s) => {
-                    const mat = getMaterialById(s.materialId);
-                    const ic = getItemIconUrl(s.materialId);
-                    return (
-                      <span key={s.materialId} style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
-                        {ic && <img src={ic} alt="" style={{ width: 14, height: 14, objectFit: 'contain' }} />}
-                        {mat.name}
-                      </span>
-                    );
-                  })
-                : '前往浅滩或矿谷采集'}
-            </small>
-          </span>
-        </button>
+        />
 
-        <button type="button" className="v8-heraldic-pennant" onClick={() => setShowSurvey(true)}>
-          <span className="v8-pennant-crest">
-            <MedievalGlyph kind="codex" size={18} />
-          </span>
-          <span className="v8-pennant-body">
-            <span className="v8-pennant-head">
-              <strong>生态勘测情报</strong>
-              <em className="v8-wax-chip gold">地脉 {node.leyDensity}%</em>
-            </span>
-            <small>三层种群密度与稀有保底</small>
-          </span>
-        </button>
+        <FramelessActionItem
+          icon={<MedievalGlyph kind="codex" size={18} />}
+          title="生态勘测情报"
+          meta={`地脉 ${node.leyDensity}% · 种群与保底`}
+          onClick={() => setShowSurvey(true)}
+        />
+
+        <div className="zen-action-sep" aria-hidden="true" />
 
         {adjacent.map(({ edge, targetNode }) => {
           const st = gameState.world.edgeStatuses[edge.id] ?? edge.defaultStatus;
           const isBlocked = st === 'BLOCKED';
           return (
-            <button
+            <FramelessActionItem
               key={edge.id}
-              type="button"
-              className={`v8-heraldic-pennant compact ${isBlocked ? 'expedition' : ''}`}
+              primary={isBlocked}
+              icon={<MedievalGlyph kind="map" size={17} />}
+              title={
+                isBlocked
+                  ? `清剿封锁 · ${targetNode.name}`
+                  : `${targetNode.type === 'TOWN' ? '返回' : '前往'} ${targetNode.name}`
+              }
+              meta={isBlocked ? '商路封锁' : `${edge.travelHours} 小时`}
+              metaTone={isBlocked ? 'crimson' : 'gold'}
               onClick={() => (isBlocked ? engageRoadBlockade(edge.id) : travel(targetNode.id))}
-            >
-              <span className="v8-pennant-crest">
-                <MedievalGlyph kind="map" size={16} />
-              </span>
-              <span className="v8-pennant-body">
-                <span className="v8-pennant-head">
-                  <strong>
-                    {isBlocked
-                      ? `清剿 → ${targetNode.name}`
-                      : `${targetNode.type === 'TOWN' ? '← 返回' : '前往'} ${targetNode.name}`}
-                  </strong>
-                  <em className={`v8-wax-chip ${isBlocked ? 'wine' : 'gold'}`}>
-                    {isBlocked ? '封锁' : `${edge.travelHours}h`}
-                  </em>
-                </span>
-              </span>
-            </button>
+            />
           );
         })}
 
         {returnPlan && returnPlan.steps > 1 && (
-          <button type="button" className="v8-heraldic-pennant compact" onClick={returnToTown}>
-            <span className="v8-pennant-crest">
-              <MedievalGlyph kind="map" size={16} />
-            </span>
-            <span className="v8-pennant-body">
-              <span className="v8-pennant-head">
-                <strong>← 速返灰棘堡</strong>
-                <em className="v8-wax-chip gold">{returnPlan.totalHours}h</em>
-              </span>
-            </span>
-          </button>
+          <FramelessActionItem
+            icon={<MedievalGlyph kind="map" size={17} />}
+            title="速返灰棘堡"
+            meta={`${returnPlan.totalHours} 小时`}
+            onClick={returnToTown}
+          />
         )}
 
         {onOpenMap && (
-          <button type="button" className="v8-heraldic-pennant compact" onClick={onOpenMap}>
-            <span className="v8-pennant-crest">
-              <MedievalGlyph kind="map" size={16} />
-            </span>
-            <span className="v8-pennant-body">
-              <span className="v8-pennant-head">
-                <strong>展开北境行军舆图</strong>
-                <em className="v8-wax-chip gold">舆图</em>
-              </span>
-            </span>
-          </button>
+          <FramelessActionItem
+            icon={<MedievalGlyph kind="map" size={17} />}
+            title="展开北境舆图"
+            onClick={onOpenMap}
+          />
         )}
       </div>
 
@@ -216,32 +180,39 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
             indexCode={`荒野奇遇 · ${region.name}`}
             title={pendingWildEventData.title}
             subtitle="探索途中突发分支事件，你的抉择将影响补给、势力声望与人物羁绊。"
+            dismissible={false}
             onClose={() => {}}
           >
             <p className="ledger-row-desc" style={{ lineHeight: 1.75, fontSize: '0.92rem', marginBottom: 14 }}>
               {pendingWildEventData.description}
             </p>
             <div className="tome-choice-stack">
-              {pendingWildEventData.choices.map((ch) => (
-                <button
-                  key={ch.id}
-                  type="button"
-                  className={`tome-choice-btn ${ch.triggerCombatMonsterId ? 'danger' : ''}`}
-                  onClick={() => resolveWildEvent(ch.id)}
-                >
-                  <div className="tome-choice-label">
-                    ◆ {ch.label}
-                  </div>
-                  <div className="tome-choice-meta">
-                    {ch.copperDelta !== 0 ? `铜币 ${ch.copperDelta > 0 ? `+${ch.copperDelta}` : ch.copperDelta} · ` : ''}
-                    {ch.hpDelta !== 0 ? `生命 ${ch.hpDelta > 0 ? `+${ch.hpDelta}` : ch.hpDelta} · ` : ''}
-                    {ch.etherDelta !== 0 ? `星素 ${ch.etherDelta > 0 ? `+${ch.etherDelta}` : ch.etherDelta} · ` : ''}
-                    {ch.reputationDelta > 0 ? `声望 +${ch.reputationDelta} · ` : ''}
-                    {ch.grantMaterialId ? `获得素材×${ch.grantMaterialQty} · ` : ''}
-                    {ch.triggerCombatMonsterId ? '⚔ 可能触发战斗' : '安全结算'}
-                  </div>
-                </button>
-              ))}
+              {pendingWildEventData.choices.map((ch) => {
+                const insufficientCopper =
+                  ch.copperDelta < 0 && gameState.player.copper < Math.abs(ch.copperDelta);
+                return (
+                  <button
+                    key={ch.id}
+                    type="button"
+                    className={`tome-choice-btn ${ch.triggerCombatMonsterId ? 'danger' : ''}`}
+                    disabled={insufficientCopper}
+                    onClick={() => resolveWildEvent(ch.id)}
+                  >
+                    <div className="tome-choice-label">
+                      ◆ {ch.label}
+                    </div>
+                    <div className="tome-choice-meta">
+                      {ch.copperDelta !== 0 ? `铜币 ${ch.copperDelta > 0 ? `+${ch.copperDelta}` : ch.copperDelta} · ` : ''}
+                      {insufficientCopper ? '铜币不足 · ' : ''}
+                      {ch.hpDelta !== 0 ? `生命 ${ch.hpDelta > 0 ? `+${ch.hpDelta}` : ch.hpDelta} · ` : ''}
+                      {ch.etherDelta !== 0 ? `星素 ${ch.etherDelta > 0 ? `+${ch.etherDelta}` : ch.etherDelta} · ` : ''}
+                      {ch.reputationDelta > 0 ? `声望 +${ch.reputationDelta} · ` : ''}
+                      {ch.grantMaterialId ? `获得素材×${ch.grantMaterialQty} · ` : ''}
+                      {ch.triggerCombatMonsterId ? '⚔ 可能触发战斗' : '安全结算'}
+                    </div>
+                  </button>
+                );
+              })}
             </div>
           </EditorialDrawer>,
           document.body,

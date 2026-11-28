@@ -71,6 +71,11 @@ export const MonsterIntentSchema = z.object({
   healAmount: z.number().int().positive().optional(),
   interruptible: z.boolean().optional(),
   debuff: z.string().min(1).optional(),
+  maxUses: z.number().int().positive().optional(),
+  cooldownTurns: z.number().int().positive().optional(),
+  hpBelowRatio: z.number().gt(0).lte(1).optional(),
+  maxArmorStacks: z.number().int().positive().optional(),
+  fallbackIntentId: z.string().min(1).optional(),
 });
 
 export const MonsterSchema = z.object({
@@ -80,6 +85,7 @@ export const MonsterSchema = z.object({
   nicheLabel: z.string().min(1),
   regionId: z.string().min(1),
   habitatNodeIds: z.array(z.string().min(1)).min(1),
+  recommendedLevel: z.number().int().min(1).max(20).optional(),
   description: z.string().min(1),
   stats: z.object({
     hp: z.number().int().positive(),
@@ -184,6 +190,15 @@ export const SkillSchema = z.object({
   constructDamageMultiplier: z.number().positive().optional(),
   constructDeployShield: z.number().int().min(0).optional(),
   consumesShieldAsTrueDamage: z.boolean().optional(),
+  selfShieldDefRatio: z.number().positive().optional(),
+  selfShieldMin: z.number().int().min(0).optional(),
+  onBreakEtherGain: z.number().int().positive().optional(),
+  constructSynergyBonusRatio: z.number().positive().optional(),
+  constructExtendTurns: z.number().int().positive().optional(),
+  executeCritThresholdRatio: z.number().gt(0).lte(1).optional(),
+  directDotDamage: z.number().int().positive().optional(),
+  directDotTurns: z.number().int().positive().optional(),
+  domainDeployArmorBreak: z.number().int().positive().optional(),
   description: z.string().min(1),
 });
 
@@ -243,6 +258,25 @@ export const CharacterClassSchema = z.object({
       name: z.string().min(1),
       trigger: z.string().min(1),
       armorBreakBonus: z.number().int().positive().optional(),
+      etherRegenBonus: z.number().int().positive().optional(),
+      shieldedDamageBonusRatio: z.number().positive().optional(),
+      shieldedDamageReductionRatio: z.number().gt(0).lt(1).optional(),
+      lifestealRatio: z.number().gt(0).lte(1).optional(),
+      executeThresholdRatio: z.number().gt(0).lte(1).optional(),
+      executeBonusDamageRatio: z.number().positive().optional(),
+      flatCritBonus: z.number().gt(0).lte(1).optional(),
+      ignoreDefBonusRatio: z.number().gt(0).lte(1).optional(),
+      dotBonusDamage: z.number().int().positive().optional(),
+      dotEnemyAtkReductionRatio: z.number().gt(0).lt(1).optional(),
+      domainDamageBonusRatio: z.number().positive().optional(),
+      domainTurnShieldGain: z.number().int().positive().optional(),
+      constructTurnShieldGain: z.number().int().positive().optional(),
+      constructBonusTurns: z.number().int().positive().optional(),
+      chantInterruptImmune: z.boolean().optional(),
+      critEtherRestore: z.number().int().positive().optional(),
+      chantShieldBonus: z.number().int().positive().optional(),
+      magicBurstBonusRatio: z.number().positive().optional(),
+      magicBurstArmorBreakBonus: z.number().int().positive().optional(),
       description: z.string().min(1),
     }),
   ),
@@ -306,6 +340,27 @@ export const ConsumableSchema = z.object({
     amount: z.number().int().positive(),
   }),
   description: z.string().min(1),
+});
+
+export const StarterEquipmentSchema = z.object({
+  itemId: z.string().min(1),
+  name: z.string().min(1),
+  slot: z.enum(['WEAPON', 'ARMOR', 'ACCESSORY']),
+  allowedClasses: z.array(z.string().min(1)).min(1),
+  basePrice: z.number().positive(),
+  sellPrice: z.number().min(0),
+  stats: z.object({
+    atk: z.number().int().optional(),
+    matk: z.number().int().optional(),
+    def: z.number().int().optional(),
+    spd: z.number().int().optional(),
+    maxHp: z.number().int().optional(),
+    etherRegenPerTurn: z.number().int().optional(),
+  }),
+  affix: z.object({
+    id: z.string().min(1),
+    description: z.string().min(1),
+  }),
 });
 
 export const EquipmentOutputSchema = z.object({
@@ -515,6 +570,87 @@ export const StoryChapterSchema = z.object({
   choices: z.array(StoryChoiceSchema).min(1),
 });
 
+export const EquipmentRaritySchema = z.enum(['COMMON', 'UNCOMMON', 'RARE', 'LEGENDARY', 'RELIC']);
+
+export const EquipmentAffixStatKeySchema = z.enum([
+  'atk',
+  'matk',
+  'def',
+  'maxHp',
+  'spd',
+  'maxEther',
+  'etherRegenPerTurn',
+  'critChanceBonus',
+  'critDamageBonus',
+  'armorBreakBonus',
+  'lifestealRatio',
+  'damageReductionRatio',
+  'shieldPowerRatio',
+  'brokenDamageBonus',
+]);
+
+export const EquipmentAffixSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  statKey: EquipmentAffixStatKeySchema,
+  valueType: z.enum(['FLAT', 'RATIO']),
+  allowedSlots: z.array(z.enum(['WEAPON', 'ARMOR', 'ACCESSORY'])).min(1),
+  weight: z.number().int().positive(),
+  tiers: z.object({
+    '1': z.tuple([z.number().positive(), z.number().positive()]),
+    '2': z.tuple([z.number().positive(), z.number().positive()]),
+    '3': z.tuple([z.number().positive(), z.number().positive()]),
+  }),
+  descriptionTemplate: z.string().min(1),
+});
+
+const RarityTierConfigSchema = z.object({
+  label: z.string().min(1),
+  colorHex: z.string().regex(/^#[0-9a-fA-F]{6}$/),
+  statMultiplier: z.number().positive(),
+  affixCount: z.number().int().min(0).max(5),
+  socketCount: z.number().int().min(0).max(3),
+  forgingPotential: z.number().int().min(0),
+  greaterAffixChance: z.number().min(0).lte(1),
+  salvageDust: z.number().int().min(1),
+  shopPriceMultiplier: z.number().positive(),
+});
+
+const RarityWeightRecordSchema = z.record(EquipmentRaritySchema, z.number().min(0));
+
+export const RarityRulesSchema = z.object({
+  tiers: z.object({
+    COMMON: RarityTierConfigSchema,
+    UNCOMMON: RarityTierConfigSchema,
+    RARE: RarityTierConfigSchema,
+    LEGENDARY: RarityTierConfigSchema,
+    RELIC: RarityTierConfigSchema,
+  }),
+  greaterAffixMultiplier: z.number().gt(1),
+  craftBaseWeights: RarityWeightRecordSchema,
+  dropChanceByNiche: z.object({
+    PREY: z.number().min(0).lte(1),
+    PREDATOR: z.number().min(0).lte(1),
+    APEX: z.number().min(0).lte(1),
+    LORD: z.number().min(0).lte(1),
+  }),
+  dropRarityWeightsByNiche: z.object({
+    PREY: RarityWeightRecordSchema,
+    PREDATOR: RarityWeightRecordSchema,
+    APEX: RarityWeightRecordSchema,
+    LORD: RarityWeightRecordSchema,
+  }),
+  nightDropChanceBonus: z.number().min(0).lte(0.5),
+  shopDailyFeaturedCount: z.number().int().min(1).max(6),
+  shopMysteryBoxPriceByTier: z.object({
+    '1': z.number().int().positive(),
+    '2': z.number().int().positive(),
+    '3': z.number().int().positive(),
+  }),
+  shopMysteryBoxDailyLimit: z.number().int().min(1).max(10),
+  shopMysteryBoxWeights: RarityWeightRecordSchema,
+});
+
 export const WildEventChoiceSchema = z.object({
   id: z.string().min(1),
   label: z.string().min(1),
@@ -528,6 +664,13 @@ export const WildEventChoiceSchema = z.object({
   affinityDelta: z.number().int(),
   grantMaterialId: z.string().min(1).nullable(),
   grantMaterialQty: z.number().int().min(0),
+  grantEquipmentChest: z
+    .object({
+      regionId: z.string().min(1),
+      minRarity: EquipmentRaritySchema,
+      maxRarity: EquipmentRaritySchema,
+    })
+    .optional(),
   triggerCombatMonsterId: z.string().min(1).nullable(),
 });
 
@@ -581,6 +724,9 @@ export type CharacterClassData = z.infer<typeof CharacterClassSchema>;
 export type CombatRulesData = z.infer<typeof CombatRulesSchema>;
 export type MaterialData = z.infer<typeof MaterialSchema>;
 export type ConsumableData = z.infer<typeof ConsumableSchema>;
+export type StarterEquipmentData = z.infer<typeof StarterEquipmentSchema>;
+export type EquipmentAffixData = z.infer<typeof EquipmentAffixSchema>;
+export type RarityRulesData = z.infer<typeof RarityRulesSchema>;
 export type RecipeData = z.infer<typeof RecipeSchema>;
 export type MarketRulesData = z.infer<typeof MarketRulesSchema>;
 export type FactionData = z.infer<typeof FactionSchema>;
@@ -602,6 +748,9 @@ export interface RawDataBundle {
   combatRules: unknown;
   materials: unknown;
   consumables: unknown;
+  starterEquipment?: unknown;
+  equipmentAffixes?: unknown;
+  rarityRules?: unknown;
   recipes: unknown;
   marketRules: unknown;
   factions: unknown;
@@ -624,6 +773,9 @@ export interface ValidatedDataBundle {
   combatRules: CombatRulesData;
   materials: MaterialData[];
   consumables: ConsumableData[];
+  starterEquipment: StarterEquipmentData[];
+  equipmentAffixes?: EquipmentAffixData[];
+  rarityRules?: RarityRulesData;
   recipes: RecipeData[];
   marketRules: MarketRulesData;
   factions: FactionData[];

@@ -1,0 +1,198 @@
+[
+  {
+    "id": "mod_flat_atk",
+    "name": "锋锐",
+    "statKey": "atk",
+    "valueType": "FLAT",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 18,
+    "tiers": {
+      "1": [2, 4],
+      "2": [5, 8],
+      "3": [8, 13]
+    },
+    "descriptionTemplate": "物理攻击 +{val}"
+  },
+  {
+    "id": "mod_flat_matk",
+    "name": "秘术",
+    "statKey": "matk",
+    "valueType": "FLAT",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 18,
+    "tiers": {
+      "1": [2, 4],
+      "2": [5, 8],
+      "3": [8, 13]
+    },
+    "descriptionTemplate": "星素魔攻 +{val}"
+  },
+  {
+    "id": "mod_flat_def",
+    "name": "坚壁",
+    "statKey": "def",
+    "valueType": "FLAT",
+    "allowedSlots": ["ARMOR", "ACCESSORY"],
+    "weight": 18,
+    "tiers": {
+      "1": [2, 4],
+      "2": [4, 7],
+      "3": [7, 11]
+    },
+    "descriptionTemplate": "护甲防御 +{val}"
+  },
+  {
+    "id": "mod_flat_max_hp",
+    "name": "强韧",
+    "statKey": "maxHp",
+    "valueType": "FLAT",
+    "allowedSlots": ["ARMOR", "ACCESSORY"],
+    "weight": 18,
+    "tiers": {
+      "1": [10, 18],
+      "2": [20, 36],
+      "3": [38, 62]
+    },
+    "descriptionTemplate": "生命上限 +{val}"
+  },
+  {
+    "id": "mod_flat_spd",
+    "name": "迅捷",
+    "statKey": "spd",
+    "valueType": "FLAT",
+    "allowedSlots": ["WEAPON", "ARMOR", "ACCESSORY"],
+    "weight": 16,
+    "tiers": {
+      "1": [1, 3],
+      "2": [3, 5],
+      "3": [5, 8]
+    },
+    "descriptionTemplate": "先攻速度 +{val}"
+  },
+  {
+    "id": "mod_flat_max_ether",
+    "name": "涌流",
+    "statKey": "maxEther",
+    "valueType": "FLAT",
+    "allowedSlots": ["WEAPON", "ARMOR", "ACCESSORY"],
+    "weight": 14,
+    "tiers": {
+      "1": [4, 8],
+      "2": [8, 14],
+      "3": [14, 22]
+    },
+    "descriptionTemplate": "星素上限 +{val}"
+  },
+  {
+    "id": "mod_ether_regen",
+    "name": "瞑思",
+    "statKey": "etherRegenPerTurn",
+    "valueType": "FLAT",
+    "allowedSlots": ["ARMOR", "ACCESSORY"],
+    "weight": 12,
+    "tiers": {
+      "1": [1, 1],
+      "2": [1, 2],
+      "3": [2, 3]
+    },
+    "descriptionTemplate": "每回合星素回复 +{val}"
+  },
+  {
+    "id": "mod_crit_chance",
+    "name": "致命",
+    "statKey": "critChanceBonus",
+    "valueType": "RATIO",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 16,
+    "tiers": {
+      "1": [4, 7],
+      "2": [7, 12],
+      "3": [11, 16]
+    },
+    "descriptionTemplate": "攻击暴击率 +{val}%"
+  },
+  {
+    "id": "mod_crit_damage",
+    "name": "绝杀",
+    "statKey": "critDamageBonus",
+    "valueType": "RATIO",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 14,
+    "tiers": {
+      "1": [10, 18],
+      "2": [18, 28],
+      "3": [26, 40]
+    },
+    "descriptionTemplate": "暴击伤害倍率 +{val}%"
+  },
+  {
+    "id": "mod_armor_break_bonus",
+    "name": "碎甲",
+    "statKey": "armorBreakBonus",
+    "valueType": "FLAT",
+    "allowedSlots": ["WEAPON"],
+    "weight": 12,
+    "tiers": {
+      "1": [1, 1],
+      "2": [1, 1],
+      "3": [1, 2]
+    },
+    "descriptionTemplate": "[破甲] 技能额外削甲 +{val} 层"
+  },
+  {
+    "id": "mod_lifesteal",
+    "name": "嗜血",
+    "statKey": "lifestealRatio",
+    "valueType": "RATIO",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 12,
+    "tiers": {
+      "1": [3, 5],
+      "2": [5, 8],
+      "3": [7, 11]
+    },
+    "descriptionTemplate": "造成伤害吸血 +{val}%"
+  },
+  {
+    "id": "mod_damage_reduction",
+    "name": "铁幕",
+    "statKey": "damageReductionRatio",
+    "valueType": "RATIO",
+    "allowedSlots": ["ARMOR", "ACCESSORY"],
+    "weight": 14,
+    "tiers": {
+      "1": [3, 6],
+      "2": [6, 10],
+      "3": [9, 14]
+    },
+    "descriptionTemplate": "受到伤害减免 +{val}%"
+  },
+  {
+    "id": "mod_shield_power",
+    "name": "固垒",
+    "statKey": "shieldPowerRatio",
+    "valueType": "RATIO",
+    "allowedSlots": ["ARMOR", "ACCESSORY"],
+    "weight": 13,
+    "tiers": {
+      "1": [8, 14],
+      "2": [14, 22],
+      "3": [20, 32]
+    },
+    "descriptionTemplate": "获得护盾效能 +{val}%"
+  },
+  {
+    "id": "mod_broken_damage",
+    "name": "趁虚",
+    "statKey": "brokenDamageBonus",
+    "valueType": "RATIO",
+    "allowedSlots": ["WEAPON", "ACCESSORY"],
+    "weight": 14,
+    "tiers": {
+      "1": [8, 14],
+      "2": [14, 22],
+      "3": [20, 32]
+    },
+    "descriptionTemplate": "对破防目标伤害 +{val}%"
+  }
+]

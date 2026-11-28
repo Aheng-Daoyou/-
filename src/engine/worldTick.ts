@@ -15,7 +15,8 @@ import {
   getRegionPrimaryPredatorId,
   updateRegionEventsAndRoads,
 } from './ecology/index.ts';
-import { refreshDailyMarket } from './economy/index.ts';
+import { refreshDailyMarket, resolveUnlockedEquipmentTier } from './economy/index.ts';
+import { getEquippedInstanceList } from './equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from './logs.ts';
 import { syncStoryUnlocks } from './narrative/index.ts';
 import { addFactionReputation, applyExpAndLevelUp } from './progression/index.ts';
@@ -71,12 +72,17 @@ export function advanceWorldDay(
     nextDay,
   );
 
-  // Step 3: 动态物价与库存刷新
+  // Step 3: 动态物价与库存刷新（同步刷新商行每日精选装备货架与盲盒）
   const marketPhase = refreshDailyMarket(
     state.market,
     roadPhase.ecology,
     roadPhase.edgeStatuses,
     nextDay,
+    {
+      maxTier: resolveUnlockedEquipmentTier(state),
+      playerClassId: state.player.classId,
+      rng: evolved.rng,
+    },
   );
 
   const dayEvent: FactEvent = {
@@ -91,9 +97,19 @@ export function advanceWorldDay(
     },
   };
 
+  const maxStamina = state.player.maxStamina ?? 12;
+  const curStamina = state.player.stamina ?? maxStamina;
+  const passiveStaminaRegen = state.world.currentNodeId === 'town_greythorn' ? 6 : 4;
+  const nextStamina = Math.min(maxStamina, curStamina + passiveStaminaRegen);
+
   let workingState: GameState = {
     ...state,
-    rng: evolved.rng,
+    rng: marketPhase.rng ?? evolved.rng,
+    player: {
+      ...state.player,
+      stamina: nextStamina,
+      maxStamina,
+    },
     world: {
       ...state.world,
       day: nextDay,
@@ -104,6 +120,8 @@ export function advanceWorldDay(
         materials: {},
         consumables: {},
       },
+      nodeDailyGatherCounts: {},
+      dailyWildChestClaimedCount: 0,
     },
     ecology: roadPhase.ecology,
     market: marketPhase.market,
@@ -410,12 +428,12 @@ export function debugPreparePromotionExam(state: GameState): EngineActionOutcome
     events.push(...repRes.events);
   }
 
-  // 3. 发放「古代锻炉残片」×1 并补足测试补给与状态
-  const nextMaterials = adjustRecordCount(
-    working.player.inventory.materials,
-    'mat_ancient_forge_shard',
-    1,
-  );
+  // 3. 补齐「古代锻炉残片」（幂等：仅不足 1 份时补发，防止反复点击刷钱）及测试补给与状态
+  const curShards = working.player.inventory.materials['mat_ancient_forge_shard'] ?? 0;
+  const nextMaterials =
+    curShards < 1
+      ? adjustRecordCount(working.player.inventory.materials, 'mat_ancient_forge_shard', 1 - curShards)
+      : working.player.inventory.materials;
   const curSalve = working.player.inventory.consumables['cons_hemostatic_salve'] ?? 0;
   const curVial = working.player.inventory.consumables['cons_starmoss_vial'] ?? 0;
   let nextConsumables = working.player.inventory.consumables;
@@ -429,7 +447,7 @@ export function debugPreparePromotionExam(state: GameState): EngineActionOutcome
   const stats = computePlayerStats(
     working.player.classId,
     working.player.level,
-    getEquippedIdList(working.player.equipped),
+    getEquippedInstanceList(working.player),
   );
 
   const debugEvent: FactEvent = {
@@ -477,11 +495,8 @@ export function debugStartBossEncounter(state: GameState): EngineActionOutcome {
   }
 
   const boss = getMonsterById('mon_ironclad_bear');
-  const stats = computePlayerStats(
-    state.player.classId,
-    state.player.level,
-    getEquippedIdList(state.player.equipped),
-  );
+  const equippedInstances = getEquippedInstanceList(state.player);
+  const stats = computePlayerStats(state.player.classId, state.player.level, equippedInstances);
 
   // 清除铁甲岩熊冷却（若处于冷却期）并确保领主生态位为 100
   const prevGorgeEco = state.ecology['region_red_iron_gorge'];
@@ -508,6 +523,7 @@ export function debugStartBossEncounter(state: GameState): EngineActionOutcome {
     level: state.player.level,
     monsterId: boss.id,
     equippedIds: getEquippedIdList(state.player.equipped),
+    equippedInstances,
     initialCopper: state.player.copper,
     initialHp: stats.maxHp,
     initialEther: stats.maxEther,
