@@ -117,6 +117,38 @@ export default function GameWorkspace({
   const prevNodeIdRef = useRef<string | null>(gameState?.world.currentNodeId ?? null);
   const sysMenuRef = useRef<HTMLDivElement>(null);
 
+  const openDock = (id: DockModuleId) => {
+    setCharacterBagTab(null);
+    setAscensionOpen(false);
+    setSysDrawer(null);
+    setSysMenuOpen(false);
+    setActiveDock(id);
+  };
+
+  const openCharacterBag = (tab: CharacterBagTab) => {
+    setActiveDock(null);
+    setAscensionOpen(false);
+    setSysDrawer(null);
+    setSysMenuOpen(false);
+    setCharacterBagTab(tab);
+  };
+
+  const openAscension = () => {
+    setActiveDock(null);
+    setCharacterBagTab(null);
+    setSysDrawer(null);
+    setSysMenuOpen(false);
+    setAscensionOpen(true);
+  };
+
+  const openSysDrawer = (d: 'save' | 'options') => {
+    setActiveDock(null);
+    setCharacterBagTab(null);
+    setAscensionOpen(false);
+    setSysMenuOpen(false);
+    setSysDrawer(d);
+  };
+
   const hasAnyModal = Boolean(
     activeDock || characterBagTab || ascensionOpen || sysDrawer || facilityOverlayOpen,
   );
@@ -191,14 +223,14 @@ export default function GameWorkspace({
       }
       if (activeDock) return;
 
-      if (key === 'b') setActiveDock('bag');
-      else if (key === 'g') setActiveDock('map');
-      else if (key === 'c') setActiveDock('codex');
-      else if (key === 'm') setActiveDock('market');
-      else if (key === 'l') setActiveDock('log');
-      else if (key === 'i') setCharacterBagTab('bag');
-      else if (key === 'h') setCharacterBagTab('status');
-      else if (key === 'p') setAscensionOpen(true);
+      if (key === 'b') openDock('bag');
+      else if (key === 'g') openDock('map');
+      else if (key === 'c') openDock('codex');
+      else if (key === 'm') openDock('market');
+      else if (key === 'l') openDock('log');
+      else if (key === 'i') openCharacterBag('bag');
+      else if (key === 'h') openCharacterBag('status');
+      else if (key === 'p') openAscension();
       else if (key === 'n' && getNodeById(gameState.world.currentNodeId).type === 'TOWN') {
         advanceDay();
       }
@@ -341,7 +373,7 @@ export default function GameWorkspace({
                   type="button"
                   className={`zen-nav-btn ${characterBagTab === 'status' ? 'active' : ''}`}
                   title="检视角色六维属性、觉醒特性与战技谱系 [H]"
-                  onClick={() => setCharacterBagTab('status')}
+                  onClick={() => openCharacterBag('status')}
                 >
                   <MedievalGlyph kind="sword" size={17} />
                   <span>角色</span>
@@ -350,7 +382,7 @@ export default function GameWorkspace({
                   type="button"
                   className={`zen-nav-btn ${characterBagTab === 'bag' ? 'active' : ''}`}
                   title="展开兵甲与详尽行囊 [B]"
-                  onClick={() => setCharacterBagTab('bag')}
+                  onClick={() => openCharacterBag('bag')}
                 >
                   <MedievalGlyph kind="bag" size={17} />
                   <span>行囊</span>
@@ -371,7 +403,7 @@ export default function GameWorkspace({
                       key={id}
                       type="button"
                       className={`zen-nav-btn ${activeDock === id ? 'active' : ''}`}
-                      onClick={() => setActiveDock(id)}
+                      onClick={() => openDock(id)}
                     >
                       <MedievalGlyph kind={id} size={17} />
                       <span>{label}</span>
@@ -384,7 +416,7 @@ export default function GameWorkspace({
                   type="button"
                   className={`zen-nav-btn ${ascensionOpen ? 'active' : ''}`}
                   title="星阶转职殿 · 预览与举行二阶职业晋升仪式 [P]"
-                  onClick={() => setAscensionOpen(true)}
+                  onClick={openAscension}
                 >
                   <MedievalGlyph kind="guild" size={17} />
                   <span>转职</span>
@@ -433,10 +465,7 @@ export default function GameWorkspace({
                       type="button"
                       className="zen-sys-item"
                       role="menuitem"
-                      onClick={() => {
-                        setSysMenuOpen(false);
-                        setSysDrawer('save');
-                      }}
+                      onClick={() => openSysDrawer('save')}
                     >
                       <span>{saveMeta.status === 'SAVING' ? '保存中…' : '双槽存档'}</span>
                     </button>
@@ -444,10 +473,7 @@ export default function GameWorkspace({
                       type="button"
                       className="zen-sys-item"
                       role="menuitem"
-                      onClick={() => {
-                        setSysMenuOpen(false);
-                        setSysDrawer('options');
-                      }}
+                      onClick={() => openSysDrawer('options')}
                     >
                       <span>系统选项</span>
                     </button>
@@ -509,10 +535,10 @@ export default function GameWorkspace({
               {isInTown ? (
                 <TownModule
                   onOverlayStateChange={setFacilityOverlayOpen}
-                  onOpenMap={() => setActiveDock('map')}
+                  onOpenMap={() => openDock('map')}
                 />
               ) : (
-                <WildernessModule onOpenMap={() => setActiveDock('map')} />
+                <WildernessModule onOpenMap={() => openDock('map')} />
               )}
             </aside>
 
@@ -523,11 +549,11 @@ export default function GameWorkspace({
                 role="button"
                 tabIndex={0}
                 title="点击查看完整角色属性、觉醒特性与兵甲行囊 [H]"
-                onClick={() => setCharacterBagTab('status')}
+                onClick={() => openCharacterBag('status')}
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' || e.key === ' ') {
                     e.preventDefault();
-                    setCharacterBagTab('status');
+                    openCharacterBag('status');
                   }
                 }}
               >
@@ -638,7 +664,7 @@ export default function GameWorkspace({
         <CharacterBagModal
           initialTab={characterBagTab}
           onClose={() => setCharacterBagTab(null)}
-          onOpenAscension={() => setAscensionOpen(true)}
+          onOpenAscension={openAscension}
         />
       )}
 

@@ -297,7 +297,13 @@ export default function CombatModule() {
     const enemyDmg = newEvents
       .filter((e) => e.type === 'DAMAGE_DEALT' && e.actor === 'ENEMY')
       .reduce((acc, e) => acc + (typeof e.payload.damage === 'number' ? e.payload.damage : 0), 0);
-    const healAmt = Math.max(0, updated.player.hp - prevPlayerHp + enemyDmg);
+    const explicitHealAmt = newEvents
+      .filter((e) => e.type === 'CONSUMABLE_USED' && e.payload.effectType === 'HEAL_HP')
+      .reduce((acc, e) => acc + (typeof e.payload.amount === 'number' ? e.payload.amount : 0), 0);
+    const healAmt =
+      explicitHealAmt > 0
+        ? explicitHealAmt
+        : Math.max(0, updated.player.hp - prevPlayerHp + enemyDmg);
     const armorBroken = newEvents.some((e) => e.type === 'ARMOR_BROKEN');
     const interrupted = newEvents.some((e) => e.type === 'ENEMY_CHARGE_INTERRUPTED');
     const evaded = newEvents.some((e) => e.type === 'ATTACK_EVADED' && e.actor === 'PLAYER');
@@ -973,16 +979,6 @@ export default function CombatModule() {
             {(playerPhase || enemyPhase) && hitFx && (
               <HeroAuraVfx kind={hitFx.vfxKind} tookHit={enemyPhase && hitFx.enemyDmg > 0} />
             )}
-            {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
-              <div className="cbt-hero-dmg-pop" aria-hidden="true">
-                −{hitFx.enemyDmg}
-              </div>
-            )}
-            {playerPhase && hitFx && hitFx.healAmt > 0 && (
-              <div className="cbt-hero-heal-pop" aria-hidden="true">
-                +{hitFx.healAmt}
-              </div>
-            )}
             {enemyPhase && hitFx && hitFx.countered && (
               <div className="v13-hero-counter-pop" aria-hidden="true">
                 反击!
@@ -1220,13 +1216,13 @@ export default function CombatModule() {
                   <div className="v10-reward-metrics">
                     <div className="v10-reward-box">
                       <span>救援队支出</span>
-                      <b className="v10-num" style={{ color: '#ff9ea9' }}>
+                      <b className="v10-num" style={{ color: '#9b1c2e' }}>
                         -{combat.defeatRescue.copperLost} 铜
                       </b>
                     </div>
                     <div className="v10-reward-box">
                       <span>装备与材料</span>
-                      <b style={{ color: '#84ebb6' }}>零丢失</b>
+                      <b style={{ color: '#1a633e' }}>零丢失</b>
                     </div>
                   </div>
                 </>
@@ -1262,9 +1258,9 @@ export default function CombatModule() {
           className="tac-frame"
           style={{
             position: 'absolute',
-            top: 126,
-            right: 24,
-            width: 370,
+            top: 124,
+            left: 24,
+            width: 'min(370px, 38vw)',
             maxHeight: 260,
             padding: 12,
             borderRadius: 10,

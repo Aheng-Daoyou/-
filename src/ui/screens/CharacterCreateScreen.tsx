@@ -127,7 +127,7 @@ export default function CharacterCreateScreen({
             </div>
             <figcaption className="v13-class-caption">
               <strong>{cls.name}</strong>
-              <span>Lv.6 可于星环公会晋升二转</span>
+              <span>Lv.5 可于星环公会晋升二转</span>
             </figcaption>
           </div>
         </figure>
@@ -219,7 +219,7 @@ export default function CharacterCreateScreen({
               ))}
             </div>
             {activeSkill && (
-              <div className="v4-module-card tone-gold" style={{ padding: '9px 13px', display: 'flex', alignItems: 'center', gap: 12 }}>
+              <div className="v4-module-card tone-gold" style={{ padding: '9px 13px', display: 'flex', flexDirection: 'row', alignItems: 'center', gap: 12 }}>
                 {getItemIconUrl(activeSkill.id) && (
                   <img
                     src={getItemIconUrl(activeSkill.id)}

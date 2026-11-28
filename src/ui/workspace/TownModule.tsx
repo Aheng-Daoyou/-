@@ -441,6 +441,9 @@ export default function TownModule({
 
   const openFacility = (id: FacilityId) => {
     setActiveFacility(id);
+    if (id === 'guild') {
+      setGuildFilter(readyQuestsCount > 0 ? 'active' : 'available');
+    }
     setOverlay(id);
     const meta = FACILITY_INFO[id];
     const idx = greetCursor[id] % meta.greets.length;
@@ -634,7 +637,7 @@ export default function TownModule({
                   ? inProgressList
                   : guildFilter === 'completed'
                     ? doneList
-                    : [...inProgressList, ...availableList];
+                    : availableList;
 
               return (
                 <>
@@ -644,7 +647,7 @@ export default function TownModule({
                       className={`editorial-tab ${guildFilter === 'available' ? 'active' : ''}`}
                       onClick={() => setGuildFilter('available')}
                     >
-                      悬赏委托（{availableList.length + inProgressList.length}）
+                      可接悬赏（{availableList.length}）
                     </button>
                     <button
                       type="button"
@@ -1756,12 +1759,12 @@ export default function TownModule({
                       <span className="status-tag">未招募同行伙伴</span>
                     )}
                   </div>
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10 }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(210px, 1fr))', gap: 10, alignItems: 'stretch' }}>
                     {COMPANIONS_DATA.map((comp) => {
                       const isActive = gameState.activeCompanion?.companionId === comp.id;
                       const canAfford = player.copper >= comp.hireCost;
                       return (
-                        <div key={comp.id} className="v4-module-card tone-ether">
+                        <div key={comp.id} className="v4-module-card tone-ether tavern-comp-card">
                           <div className="ledger-row-head">
                             <strong style={{ color: 'var(--ink-light)' }}>{comp.name}</strong>
                             <span className="status-tag gold v10-num">
@@ -1771,10 +1774,10 @@ export default function TownModule({
                           <div style={{ fontSize: '0.75rem', color: 'var(--emerald)', marginBottom: 4 }}>
                             {comp.role}
                           </div>
-                          <p className="ledger-row-desc" style={{ marginBottom: 8 }}>{comp.description}</p>
+                          <p className="ledger-row-desc" style={{ marginBottom: 8, flex: '1 1 auto' }}>{comp.description}</p>
                           <button
                             type="button"
-                            className="btn-ink-line sm"
+                            className="btn-ink-line sm tavern-comp-cta"
                             disabled={isActive || !canAfford}
                             onClick={() => {
                               hireCompanion(comp.id);

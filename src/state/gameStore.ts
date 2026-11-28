@@ -300,11 +300,14 @@ export const useGameStore = create<GameStoreState>((set, get) => {
   ) => {
     const slotSeq = ++aiSlotSeq[slotKey];
     const settings = get().aiSettings;
+    const hasConfiguredKey = Boolean(settings.apiKey.trim());
+    const hasDebugFault = settings.simulateFault !== 'NONE';
+    const shouldCallRemote = settings.enabled && (hasConfiguredKey || hasDebugFault);
 
     // 事实先行：先立即展示本地模板占位，保持 UI 零阻塞
     const pendingSlot: AiNarrativeSlot = {
       intent: req.intent,
-      source: settings.enabled ? 'PENDING' : 'LOCAL_FALLBACK',
+      source: shouldCallRemote ? 'PENDING' : 'LOCAL_FALLBACK',
       speaker: req.fallbackSpeaker,
       narrative: req.fallbackText,
       mood: 'CALM',
@@ -315,11 +318,15 @@ export const useGameStore = create<GameStoreState>((set, get) => {
     set((prev) => ({
       aiNarrative: {
         ...prev.aiNarrative,
-        pendingIntent: settings.enabled ? req.intent : null,
+        pendingIntent: shouldCallRemote ? req.intent : null,
         [slotKey]: pendingSlot,
         breaker: aiNarrator.breaker.getSnapshot(),
       },
     }));
+
+    if (!shouldCallRemote) {
+      return;
+    }
 
     void aiNarrator
       .narrate(req, {

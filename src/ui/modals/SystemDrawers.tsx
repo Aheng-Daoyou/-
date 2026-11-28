@@ -401,21 +401,21 @@ export function SaveArchiveDrawer({
           <div
             style={{
               padding: '12px 14px',
-              background: 'var(--paper-soft)',
-              borderLeft: '3px solid var(--wine)',
+              background: 'rgba(138, 100, 39, 0.10)',
+              borderLeft: '3px solid #8b1f2e',
               display: 'grid',
               gap: 4,
             }}
           >
-            <div style={{ fontWeight: 600, fontFamily: 'var(--font-serif)', fontSize: '0.96rem' }}>
+            <div style={{ fontWeight: 700, fontFamily: 'var(--font-serif)', fontSize: '0.96rem', color: 'var(--ink-light)' }}>
               {gameState.player.name} · {cls.name}（Lv.{gameState.player.level}）
             </div>
-            <div style={{ fontSize: '0.8rem', color: 'var(--ink-mid)' }}>
+            <div style={{ fontSize: '0.82rem', color: 'var(--ink-dim)' }}>
               驻留：{node.name} ｜ 第 {gameState.world.day} 日 {String(gameState.world.hour).padStart(2, '0')}:00 ｜ 铜币{' '}
               {gameState.player.copper}
             </div>
             {saveMeta.checksum && (
-              <div style={{ fontSize: '0.72rem', fontFamily: 'var(--font-index)', color: 'var(--ink-muted)' }}>
+              <div style={{ fontSize: '0.73rem', fontFamily: 'var(--font-mono)', color: 'var(--ink-faint)' }}>
                 CHECKSUM: {saveMeta.checksum.slice(0, 16)}…
               </div>
             )}

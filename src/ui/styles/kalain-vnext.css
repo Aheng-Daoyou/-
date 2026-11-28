@@ -3681,3 +3681,47 @@
     padding-top: 14px;
   }
 }
+
+/* ============================================================================
+ * 10. Batch-1 精准 Bug 修复（不改动现有美术画风与整体布局风格）
+ * ============================================================================ */
+
+/* 1. Toast 通知居中置顶，避让公会「已办结」页签与酒馆标题，不阻塞右侧交互 */
+.v4-toast {
+  top: 14px !important;
+  left: 50% !important;
+  right: auto !important;
+  transform: translateX(-50%) !important;
+  max-width: min(460px, 60vw) !important;
+}
+
+/* 2. 战斗胜利战利品网格使用 auto-fit，防止单件装备被挤压成 25% 窄列单字折行 */
+.v10-loot-grid {
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)) !important;
+}
+
+/* 3. 酒馆三张佣兵卡等高对齐，底部「雇佣同行」按钮落在同一水平基线 */
+.tavern-comp-card {
+  display: flex !important;
+  flex-direction: column !important;
+  height: 100%;
+}
+
+.tavern-comp-cta {
+  margin-top: auto;
+}
+
+/* 4. 消除设施/抽屉页签底线切换延迟与双金线残影 */
+.v11-facility-stage .editorial-tab,
+.v11-facility-stage .v10-filter-pill,
+.editorial-drawer .editorial-tab,
+.editorial-drawer .v10-filter-pill {
+  transition: color 0.12s ease !important;
+}
+
+.v11-facility-stage .editorial-tab:not(.active),
+.v11-facility-stage .v10-filter-pill:not(.active),
+.editorial-drawer .editorial-tab:not(.active),
+.editorial-drawer .v10-filter-pill:not(.active) {
+  border-bottom-color: transparent !important;
+}
