@@ -24,28 +24,28 @@ import { CloseIcon } from '../components/Icons.tsx';
  * 精准对齐 3K 古典手绘羊皮卷舆图 (world_map.webp 2688×1512) 真实地形与古道坐标
  */
 const PARCHMENT_COORDS: Readonly<Record<string, { x: number; y: number }>> = {
-  town_greythorn: { x: 34.5, y: 27.5 },
-  moss_camp: { x: 46.5, y: 44.5 },
-  moss_ford: { x: 54.5, y: 43.0 },
-  moss_hollow: { x: 62.5, y: 41.5 },
-  gorge_entrance: { x: 52.0, y: 63.0 },
-  gorge_vent: { x: 67.5, y: 68.5 },
-  gorge_shaft: { x: 83.0, y: 74.5 },
-  frost_ridge: { x: 68.5, y: 22.0 },
-  frost_glacier: { x: 76.5, y: 17.0 },
-  frost_sanctum: { x: 84.5, y: 15.5 },
+  town_greythorn: { x: 30.5, y: 31.5 },
+  moss_camp: { x: 42.5, y: 46.5 },
+  moss_ford: { x: 54.0, y: 42.0 },
+  moss_hollow: { x: 65.5, y: 38.0 },
+  gorge_entrance: { x: 48.0, y: 63.0 },
+  gorge_vent: { x: 64.5, y: 68.5 },
+  gorge_shaft: { x: 82.5, y: 73.5 },
+  frost_ridge: { x: 61.5, y: 25.5 },
+  frost_glacier: { x: 73.5, y: 19.5 },
+  frost_sanctum: { x: 85.5, y: 15.5 },
 };
 
 const CURVED_ROUTES: Readonly<Record<string, { cx: number; cy: number }>> = {
-  'town_greythorn->moss_camp': { cx: 40.5, cy: 38.0 },
-  'moss_camp->moss_ford': { cx: 50.5, cy: 45.2 },
-  'moss_ford->moss_hollow': { cx: 58.5, cy: 43.8 },
-  'town_greythorn->gorge_entrance': { cx: 41.5, cy: 52.0 },
-  'gorge_entrance->gorge_vent': { cx: 59.5, cy: 65.5 },
-  'gorge_vent->gorge_shaft': { cx: 75.5, cy: 73.5 },
-  'gorge_vent->frost_ridge': { cx: 69.2, cy: 45.0 },
-  'frost_ridge->frost_glacier': { cx: 72.5, cy: 19.5 },
-  'frost_glacier->frost_sanctum': { cx: 80.5, cy: 16.2 },
+  'town_greythorn->moss_camp': { cx: 36.5, cy: 40.5 },
+  'moss_camp->moss_ford': { cx: 48.2, cy: 45.2 },
+  'moss_ford->moss_hollow': { cx: 59.8, cy: 41.0 },
+  'town_greythorn->gorge_entrance': { cx: 38.0, cy: 52.0 },
+  'gorge_entrance->gorge_vent': { cx: 56.2, cy: 66.2 },
+  'gorge_vent->gorge_shaft': { cx: 73.5, cy: 72.5 },
+  'gorge_vent->frost_ridge': { cx: 64.5, cy: 47.0 },
+  'frost_ridge->frost_glacier': { cx: 67.5, cy: 22.0 },
+  'frost_glacier->frost_sanctum': { cx: 79.5, cy: 17.0 },
 };
 
 const NODE_KIND_SHORT: Readonly<Record<string, string>> = {
@@ -131,19 +131,6 @@ export default function AstralNodeMapCanvas({
           <small>单击任意地标查阅详情 · 双击或点左下角火漆按钮启程</small>
         </div>
 
-        {/* 右上角圆形黄铜火漆合卷钮 */}
-        {onClose && (
-          <button
-            type="button"
-            className="v8-map-close-orb"
-            onClick={onClose}
-            aria-label="收起舆图"
-            title="收起舆图 [ESC]"
-          >
-            <CloseIcon size={18} />
-          </button>
-        )}
-
         {/* 手绘墨迹贝塞尔行军线 */}
         <svg viewBox="0 0 100 100" preserveAspectRatio="none" className="v7-atlas-routes">
           {EDGES_DATA.map((edge) => {
@@ -187,13 +174,13 @@ export default function AstralNodeMapCanvas({
         </svg>
 
         {/* 手写墨迹地域浮字 */}
-        <div className="v7-atlas-region-script" style={{ left: '53%', top: '24%' }}>
+        <div className="v7-atlas-region-script" style={{ left: '49%', top: '31%' }}>
           青苔林道
         </div>
-        <div className="v7-atlas-region-script gorge" style={{ left: '80%', top: '50%' }}>
+        <div className="v7-atlas-region-script gorge" style={{ left: '79%', top: '52%' }}>
           赤铁矿谷
         </div>
-        <div className="v7-atlas-region-script frost" style={{ left: '78%', top: '8.5%' }}>
+        <div className="v7-atlas-region-script frost" style={{ left: '52%', top: '11.5%' }}>
           霜星裂谷
         </div>
 
@@ -396,6 +383,23 @@ export default function AstralNodeMapCanvas({
             )}
           </div>
         </aside>
+
+        {/* 右上角圆形黄铜火漆合卷钮（置末层确保永远位于节点与手札之上） */}
+        {onClose && (
+          <button
+            type="button"
+            className="v8-map-close-orb"
+            onMouseDown={(e) => e.stopPropagation()}
+            onClick={(e) => {
+              e.stopPropagation();
+              onClose();
+            }}
+            aria-label="收起舆图"
+            title="收起舆图 [ESC]"
+          >
+            <CloseIcon size={18} />
+          </button>
+        )}
       </div>
     </div>
   );

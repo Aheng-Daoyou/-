@@ -654,15 +654,7 @@ export default function CombatModule() {
                   type="button"
                   disabled={isDead}
                   onClick={() => setTargetIdx(idx)}
-                  className={`v8-wax-chip ${isCurrent ? 'wine' : 'gold'}`}
-                  style={{
-                    cursor: isDead ? 'not-allowed' : 'pointer',
-                    opacity: isDead ? 0.42 : isCurrent ? 1 : 0.78,
-                    padding: '5px 10px',
-                    border: isCurrent
-                      ? '1px solid rgba(255, 224, 150, 0.85)'
-                      : '1px solid rgba(160, 175, 210, 0.3)',
-                  }}
+                  className={`v8-wax-chip cbt-target-chip ${isCurrent ? 'wine is-current' : 'gold'} ${isDead ? 'is-dead' : ''}`}
                 >
                   {isDead
                     ? `✕ ${en.name} (已倒下)`

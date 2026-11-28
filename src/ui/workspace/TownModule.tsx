@@ -826,27 +826,31 @@ export default function TownModule({
                       >
                         装备拆解台 ({bagEquipmentInstances.length})
                       </button>
-                      {blacksmithMode === 'forge' &&
-                        (
-                          [
-                            ['ALL', '全部'],
-                            ['SMELTING', '熔炼'],
-                            ['EQUIPMENT', '兵甲'],
-                            ['CONSUMABLE', '补给'],
-                          ] as const
-                        ).map(([cat, label]) => (
-                          <button
-                            key={cat}
-                            type="button"
-                            className={`v10-filter-pill ${craftFilter === cat ? 'active' : ''}`}
-                            onClick={() => {
-                              setCraftFilter(cat);
-                              setSelectedRecipeId('');
-                            }}
-                          >
-                            {label}
-                          </button>
-                        ))}
+                      {blacksmithMode === 'forge' && (
+                        <>
+                          <span className="v10-forge-tab-sep" aria-hidden="true" />
+                          {(
+                            [
+                              ['ALL', '全部'],
+                              ['SMELTING', '熔炼'],
+                              ['EQUIPMENT', '兵甲'],
+                              ['CONSUMABLE', '补给'],
+                            ] as const
+                          ).map(([cat, label]) => (
+                            <button
+                              key={cat}
+                              type="button"
+                              className={`v10-filter-pill ${craftFilter === cat ? 'active' : ''}`}
+                              onClick={() => {
+                                setCraftFilter(cat);
+                                setSelectedRecipeId('');
+                              }}
+                            >
+                              {label}
+                            </button>
+                          ))}
+                        </>
+                      )}
                     </div>
 
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>

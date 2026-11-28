@@ -68,15 +68,19 @@ export default function App() {
           minHeight: '100svh',
           display: 'grid',
           placeItems: 'center',
-          background: 'var(--paper)',
+          background: '#13100d',
+          color: '#f6ead2',
           padding: 24,
         }}
       >
         <div style={{ textAlign: 'center', display: 'grid', gap: 8 }}>
-          <span className="editorial-index-tag" style={{ justifyContent: 'center' }}>
+          <span
+            className="editorial-index-tag"
+            style={{ justifyContent: 'center', color: '#dfc07b' }}
+          >
             CALIBRATING DUAL-SLOT ARCHIVE
           </span>
-          <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem' }}>
+          <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', color: '#fff8e6' }}>
             正在核验本地双槽编年史卷宗…
           </strong>
         </div>

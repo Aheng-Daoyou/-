@@ -3725,3 +3725,122 @@
 .editorial-drawer .v10-filter-pill:not(.active) {
   border-bottom-color: transparent !important;
 }
+
+/* ============================================================================
+ * 11. Batch-2 舆图防碰撞、局部亮底文字对比度与边缘构图打磨（保留白天原画明亮观感）
+ * ============================================================================ */
+
+/* 1. 舆图关闭按钮置顶 + 节点悬停命中区稳定（仅内部旗子微升，不再整体上跳脱手） */
+.v8-map-close-orb {
+  z-index: 40 !important;
+  pointer-events: auto !important;
+}
+
+.v8-token-marker.reachable:hover {
+  transform: translate(-50%, -82%) !important;
+  z-index: 18;
+}
+
+.v8-token-marker.reachable .v8-token-figure {
+  transition: transform 0.18s ease, filter 0.18s ease;
+}
+
+.v8-token-marker.reachable:hover .v8-token-figure {
+  transform: translateY(-6px) scale(1.1);
+}
+
+.v8-token-caption {
+  pointer-events: auto !important;
+  cursor: pointer !important;
+}
+
+/* 2. 城镇/荒野边缘暗角微加深（中间白天原画亮度 100% 不动），提升右侧行动栏与左下 EXP 可读性 */
+.zen-stage-feather {
+  background:
+    linear-gradient(180deg, rgba(12, 18, 30, 0.44) 0%, rgba(12, 18, 30, 0.12) 12%, transparent 24%),
+    linear-gradient(270deg, rgba(14, 11, 8, 0.74) 0%, rgba(14, 11, 8, 0.36) 20%, transparent 42%),
+    radial-gradient(ellipse 40% 26% at 10% 94%, rgba(14, 11, 8, 0.72) 0%, transparent 74%) !important;
+}
+
+.zen-potion-btn {
+  background: rgba(16, 13, 10, 0.68) !important;
+  border: 1px solid rgba(220, 186, 116, 0.34) !important;
+  border-radius: 6px;
+  padding: 2px 7px !important;
+}
+
+.zen-exp-text {
+  background: rgba(16, 13, 10, 0.64);
+  border: 1px solid rgba(220, 186, 116, 0.24);
+  border-radius: 5px;
+  padding: 2px 7px;
+  color: #f4e3c0 !important;
+}
+
+.zen-action-item:disabled {
+  opacity: 0.72 !important;
+}
+
+.zen-action-item:disabled .zen-action-title,
+.zen-action-item:disabled .zen-action-meta {
+  color: #ddd2be !important;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.95) !important;
+}
+
+/* 3. 荒野顶部三节点路线条加柔和深底药丸，避免浅色天空下看不清 */
+.zen-region-stepper {
+  padding: 4px 12px;
+  border-radius: 999px;
+  background: rgba(14, 12, 10, 0.64);
+  border: 1px solid rgba(220, 186, 116, 0.24);
+  backdrop-filter: blur(6px);
+  color: rgba(246, 236, 214, 0.88) !important;
+}
+
+/* 4. 战斗多敌目标切换芯片深黑曜石底，杜绝亮天空/雪山下隐形 */
+.cbt-target-chip {
+  cursor: pointer;
+  padding: 5px 11px !important;
+  background: rgba(18, 15, 13, 0.84) !important;
+  border: 1px solid rgba(216, 184, 120, 0.45) !important;
+  color: #f6ead2 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+}
+
+.cbt-target-chip.is-current {
+  background: rgba(126, 28, 42, 0.92) !important;
+  border-color: rgba(255, 224, 150, 0.88) !important;
+  color: #fff8e6 !important;
+}
+
+.cbt-target-chip.is-dead {
+  cursor: not-allowed !important;
+  background: rgba(20, 18, 16, 0.72) !important;
+  border-color: rgba(180, 164, 140, 0.32) !important;
+  color: #bdb09c !important;
+  opacity: 0.78 !important;
+}
+
+/* 5. 建角页立绘底部字幕柔暗底 + 铁匠铺 NPC 顶部留白 + 列表底部呼吸间距 + 分组细线 */
+.v13-class-caption {
+  background: linear-gradient(180deg, transparent 0%, rgba(12, 10, 8, 0.76) 44%, rgba(12, 10, 8, 0.92) 100%);
+}
+
+.v13-facility-canvas {
+  object-position: 34% 12% !important;
+}
+
+.v10-forge-tab-sep {
+  display: inline-block;
+  width: 1px;
+  height: 16px;
+  align-self: center;
+  margin: 0 10px 0 2px;
+  background: rgba(230, 198, 124, 0.34);
+}
+
+.zen-bounty-ledger,
+.v10-forge-list,
+.v10-market-ledger {
+  padding-bottom: 24px !important;
+}
