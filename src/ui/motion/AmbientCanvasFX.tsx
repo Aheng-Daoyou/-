@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
 
-export type AmbientPreset = 'hero' | 'town' | 'forge' | 'moss' | 'gorge' | 'combat';
+export type AmbientPreset = 'title' | 'hero' | 'town' | 'forge' | 'moss' | 'gorge' | 'combat';
 
 interface Particle {
   x: number;
@@ -22,6 +22,27 @@ function buildPalette(preset: AmbientPreset): {
   spawn: (w: number, h: number, initial: boolean) => Particle;
 } {
   switch (preset) {
+    case 'title':
+      // Gentle sunlit golden dust motes & occasional warm hearth sparks drifting with northern breeze
+      return {
+        count: 18,
+        spawn: (w, h, initial) => {
+          const isSpark = Math.random() < 0.35;
+          return {
+            x: initial ? Math.random() * w : Math.random() * w * 0.9,
+            y: initial ? Math.random() * h : h + 16,
+            vx: 0.16 + Math.random() * 0.24,
+            vy: -(0.14 + Math.random() * 0.34),
+            size: isSpark ? 1.8 + Math.random() * 2.2 : 1.6 + Math.random() * 2.6,
+            rot: Math.random() * Math.PI * 2,
+            vRot: (Math.random() - 0.5) * 0.01,
+            alpha: isSpark ? 0.28 + Math.random() * 0.34 : 0.18 + Math.random() * 0.26,
+            phase: Math.random() * Math.PI * 2,
+            kind: isSpark ? 'ember' : 'spore',
+            color: isSpark ? '#f5b864' : '#f7e5b4',
+          };
+        },
+      };
     case 'hero':
       // 母图力线：从左中上向右下方舒展的硬形晶片切面 + 细小酒绯花瓣
       return {

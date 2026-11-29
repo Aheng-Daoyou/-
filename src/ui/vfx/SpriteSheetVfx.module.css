@@ -1,0 +1,28 @@
+.host {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  pointer-events: none;
+  z-index: 14;
+  overflow: visible;
+}
+
+.sprite {
+  width: clamp(230px, 28vw, 340px);
+  height: clamp(230px, 28vw, 340px);
+  background-repeat: no-repeat;
+  will-change: background-position, opacity;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 6px rgba(10, 8, 6, 0.25));
+}
+
+.spriteScreen {
+  mix-blend-mode: screen;
+  filter: none;
+}
+
+.spriteBreak {
+  width: clamp(270px, 32vw, 390px);
+  height: clamp(270px, 32vw, 390px);
+}

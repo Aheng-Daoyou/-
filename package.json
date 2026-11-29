@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "deploy": "npm run build && npx netlify-cli deploy --prod --dir=dist",
+    "deploy": "npm run build && wrangler deploy",
+    "deploy:watch": "node scripts/deploy-watch.mjs",
     "preview": "vite preview",
     "test": "vitest run",
     "validate-data": "tsx scripts/validate-data.ts",
@@ -22,6 +23,7 @@
     "zustand": "^5.0.3"
   },
   "devDependencies": {
+    "@cloudflare/vite-plugin": "^1.70.2",
     "@types/node": "^22.10.0",
     "@types/react": "^19.0.0",
     "@types/react-dom": "^19.0.0",
@@ -32,6 +34,7 @@
     "tsx": "^4.19.2",
     "typescript": "^5.7.3",
     "vite": "^6.2.0",
-    "vitest": "^3.0.8"
+    "vitest": "^3.0.8",
+    "wrangler": "^4.169.0"
   }
 }

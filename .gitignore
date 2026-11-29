@@ -6,6 +6,10 @@ dist/
 dist-ssr/
 *.local
 .netlify/
+.cloudflare/
+.wrangler/
+.dev.vars*
+.playwright-cli/
 
 # Logs
 logs/
@@ -33,3 +37,7 @@ coverage/
 # Temp art generation caches
 output/
 scripts/_*_raw/
+tmp_audio_raw/
+tmp_vfx_preview/
+tmp_video_preview/
+assets_src/

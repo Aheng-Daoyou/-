@@ -1,0 +1,816 @@
+/* Scoped Combat Stage & Turn Feedback Styles (migrated cleanly from kalain-vnext.css) */
+
+/* 1. 全屏打击反馈震屏 & 遮罩闪光 */
+.hitShake {
+  animation: cbtHitShake 0.26s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.breakQuake {
+  animation: cbtBreakQuake 0.44s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+.hurtShake {
+  animation: cbtHurtShake 0.30s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes cbtHitShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(-5px, 2px, 0); }
+  45% { transform: translate3d(5px, -2px, 0); }
+  70% { transform: translate3d(-3px, 1px, 0); }
+}
+
+@keyframes cbtBreakQuake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  12% { transform: translate3d(-11px, 5px, 0) scale(1.012); }
+  26% { transform: translate3d(10px, -6px, 0) scale(1.012); }
+  42% { transform: translate3d(-8px, 4px, 0); }
+  60% { transform: translate3d(6px, -3px, 0); }
+  80% { transform: translate3d(-3px, 1px, 0); }
+}
+
+@keyframes cbtHurtShake {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(7px, 4px, 0); }
+  50% { transform: translate3d(-6px, -3px, 0); }
+  75% { transform: translate3d(4px, 2px, 0); }
+}
+
+.breakFlash {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+  background: radial-gradient(circle at 68% 48%, rgba(255, 244, 198, 0.62) 0%, rgba(242, 184, 72, 0.24) 44%, transparent 78%);
+  animation: cbtFlashFade 0.52s ease-out forwards;
+}
+
+.hurtVignette {
+  position: absolute;
+  inset: 0;
+  z-index: 36;
+  pointer-events: none;
+  box-shadow: inset 0 0 110px 36px rgba(196, 26, 48, 0.72);
+  animation: cbtFlashFade 0.52s ease-out forwards;
+}
+
+@keyframes cbtFlashFade {
+  0% { opacity: 1; }
+  100% { opacity: 0; }
+}
+
+/* 2. 魔物与主角受击 / 冲锋 / 飘字 / 血条拖尾 */
+.enemyHitFlash .actorSpriteEnemy {
+  animation: cbtEnemyImpact 0.44s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cbtEnemyImpact {
+  0% { filter: brightness(1); transform: translate3d(0, 0, 0) scale(1); }
+  14% { filter: brightness(2.9) contrast(1.25) saturate(0.4); transform: translate3d(24px, -10px, 0) rotate(3deg) scale(0.95); }
+  34% { filter: brightness(1.6) drop-shadow(0 0 22px rgba(255, 224, 140, 0.85)); transform: translate3d(-8px, 3px, 0) rotate(-1.5deg) scale(1.02); }
+  60% { filter: brightness(1.1); transform: translate3d(8px, 0, 0); }
+  100% { filter: brightness(1); transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.enemyLunge .actorSpriteEnemy {
+  animation: cbtEnemyLunge 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes cbtEnemyLunge {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  24% { transform: translate3d(16px, 0, 0) scale(0.97); }
+  48% { transform: translate3d(-64px, -12px, 0) scale(1.10); filter: drop-shadow(-14px 8px 20px rgba(206, 42, 66, 0.65)); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+.dmgPop {
+  position: absolute;
+  left: 52%;
+  top: 26%;
+  z-index: 30;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 2.9rem;
+  font-weight: 900;
+  color: #fffdf5;
+  -webkit-text-stroke: 1.5px #38120c;
+  text-shadow:
+    0 5px 16px rgba(0, 0, 0, 0.92),
+    0 0 24px rgba(255, 212, 122, 0.85);
+  animation: cbtDmgBurst 0.76s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dmgPopBreak {
+  font-size: 3.5rem;
+  color: #ffe588;
+  -webkit-text-stroke: 2px #5c101c;
+  text-shadow:
+    0 6px 22px rgba(0, 0, 0, 0.95),
+    0 0 34px rgba(255, 168, 52, 0.95);
+}
+
+@keyframes cbtDmgBurst {
+  0% { opacity: 0; transform: translate(-50%, 16px) scale(0.45); }
+  18% { opacity: 1; transform: translate(-50%, -18px) scale(1.24); }
+  40% { opacity: 1; transform: translate(-50%, -26px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -56px) scale(0.94); }
+}
+
+.breakCallout {
+  position: absolute;
+  left: 52%;
+  top: 10%;
+  z-index: 31;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 1.48rem;
+  font-weight: 900;
+  letter-spacing: 0.2em;
+  color: #ffe998;
+  text-shadow: 0 3px 16px rgba(120, 16, 28, 0.96), 0 0 26px rgba(255, 198, 74, 0.92);
+  white-space: nowrap;
+  animation: cbtBreakCall 0.78s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+@keyframes cbtBreakCall {
+  0% { opacity: 0; transform: translate(-50%, 10px) scale(1.65); }
+  20% { opacity: 1; transform: translate(-50%, 0) scale(1.05); }
+  80% { opacity: 1; transform: translate(-50%, -6px) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -16px) scale(0.96); }
+}
+
+.heroHurt {
+  animation: cbtHeroRecoil 0.42s cubic-bezier(0.36, 0.07, 0.19, 0.97);
+}
+
+@keyframes cbtHeroRecoil {
+  0%, 100% { transform: translate3d(0, 0, 0); filter: none; }
+  18% { transform: translate3d(-14px, 4px, 0) scale(0.94); filter: brightness(1.8) drop-shadow(0 0 18px rgba(226, 46, 72, 0.95)); }
+  45% { transform: translate3d(9px, -2px, 0); }
+  75% { transform: translate3d(-4px, 1px, 0); }
+}
+
+.heroDmgPop,
+.heroHealPop {
+  position: absolute;
+  left: 50%;
+  top: -12px;
+  z-index: 28;
+  pointer-events: none;
+  font-family: var(--font-display);
+  font-size: 2.1rem;
+  font-weight: 900;
+  animation: cbtDmgBurst 0.74s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.heroDmgPop {
+  color: #ff6e82;
+  -webkit-text-stroke: 1.2px #360810;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(236, 48, 74, 0.82);
+}
+
+.heroHealPop {
+  color: #7ef5bc;
+  -webkit-text-stroke: 1px #0c3620;
+  text-shadow: 0 4px 14px rgba(0, 0, 0, 0.92), 0 0 18px rgba(72, 224, 152, 0.8);
+}
+
+.trailTrack {
+  position: relative;
+}
+
+.hpGhost {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  z-index: 1;
+  background: linear-gradient(90deg, #fff2c2 0%, #f6c864 100%);
+  transition: width 0.56s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* 3. 顶部交替回合阶段铭文（无黑框纯浮字） */
+.phaseBanner {
+  position: absolute;
+  top: 76px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 32;
+  pointer-events: none;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  padding: 5px 44px 6px;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  backdrop-filter: none;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.92), 0 0 2px rgba(0, 0, 0, 0.85);
+  animation: cbtPhaseIn 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.phaseBanner strong {
+  font-family: var(--font-display);
+  font-size: 1.02rem;
+  font-weight: 800;
+  letter-spacing: 0.16em;
+  color: #fffaf0;
+  white-space: nowrap;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.9);
+}
+
+.phaseBanner small {
+  font-family: var(--font-serif);
+  font-size: 0.74rem;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #fae1a4;
+  white-space: nowrap;
+}
+
+.phasePlayerTurn strong {
+  color: #ffe8a6;
+}
+
+.phaseEnemyTurn strong {
+  color: #ff9eaa;
+}
+
+.phaseCounterBeat strong {
+  color: #9bf5c8;
+}
+
+@keyframes cbtPhaseIn {
+  from { opacity: 0; transform: translate(-50%, -6px) scale(0.96); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+
+/* 4. 技能见招拆招提示与多敌目标切换 */
+.counterTip {
+  position: absolute;
+  top: -22px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6;
+  padding: 1px 7px;
+  border-radius: 2px;
+  font-family: var(--font-serif);
+  font-size: 0.64rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  color: #fffaf0;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, 0.7);
+  animation: cbtCounterBob 1.8s ease-in-out infinite;
+}
+
+.counterTipCrimson {
+  background: linear-gradient(180deg, #c93247 0%, #821626 100%);
+  border: 1px solid #ffe4a0;
+}
+
+.counterTipEmerald {
+  background: linear-gradient(180deg, #228a58 0%, #125434 100%);
+  border: 1px solid #9ef6c8;
+}
+
+.counterTipGold {
+  background: linear-gradient(180deg, #b88224 0%, #754c0c 100%);
+  border: 1px solid #fff0be;
+}
+
+@keyframes cbtCounterBob {
+  0%, 100% { transform: translate(-50%, 0); }
+  50% { transform: translate(-50%, -3px); }
+}
+
+.targetChipRow {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.targetChip {
+  cursor: pointer;
+  padding: 5px 11px !important;
+  background: rgba(18, 15, 13, 0.84) !important;
+  border: 1px solid rgba(216, 184, 120, 0.45) !important;
+  color: #f6ead2 !important;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.45);
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+.targetChipCurrent {
+  background: rgba(126, 28, 42, 0.92) !important;
+  border-color: rgba(255, 224, 150, 0.88) !important;
+  color: #fff8e6 !important;
+}
+
+.targetChipDead {
+  cursor: not-allowed !important;
+  background: rgba(20, 18, 16, 0.72) !important;
+  border-color: rgba(180, 164, 140, 0.32) !important;
+  color: #bdb09c !important;
+  opacity: 0.78 !important;
+}
+
+/* 5. 共享同层地面舞台与生物群系光影融景 */
+.sharedGroundLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 14;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+.svgDefs {
+  position: absolute;
+  width: 0;
+  height: 0;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.groundActor {
+  position: absolute;
+  bottom: clamp(198px, 24svh, 236px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-end;
+  pointer-events: none;
+}
+
+.groundActorHero {
+  left: clamp(6%, 11vw, 17%);
+  bottom: clamp(164px, 19.8svh, 202px);
+  width: clamp(270px, 25vw, 370px);
+  height: clamp(290px, 43svh, 410px);
+  z-index: 15;
+}
+
+.groundActorEnemy {
+  right: clamp(5%, 10vw, 16%);
+  width: clamp(280px, 26vw, 390px);
+  z-index: 15;
+  pointer-events: auto;
+}
+
+.groundActorEnemyBoss {
+  right: clamp(4%, 9vw, 14%);
+  width: clamp(320px, 30vw, 440px);
+}
+
+.enemyBody {
+  position: relative;
+  width: 100%;
+  height: clamp(250px, 38svh, 360px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.enemyBodyBoss {
+  height: clamp(290px, 44svh, 420px);
+}
+
+.castShadow {
+  position: absolute;
+  left: 50%;
+  bottom: -6px;
+  z-index: 1;
+  pointer-events: none;
+  border-radius: 50%;
+  mix-blend-mode: multiply;
+  transform: translateX(-44%) skewX(34deg);
+}
+
+.castShadowEnemy {
+  width: 78%;
+  height: 22px;
+  filter: blur(6px);
+}
+
+.castShadowEnemyBoss {
+  width: 84%;
+  height: 26px;
+  bottom: -8px;
+}
+
+.castShadowHero {
+  width: 76%;
+  height: 20px;
+  bottom: -4px;
+  transform: translateX(-46%) skewX(28deg);
+  filter: blur(8px);
+}
+
+.contactCrease {
+  position: absolute;
+  left: 50%;
+  bottom: -2px;
+  width: 66%;
+  height: 10px;
+  transform: translateX(-50%);
+  z-index: 2;
+  pointer-events: none;
+  border-radius: 50%;
+  mix-blend-mode: multiply;
+  filter: blur(3.5px);
+}
+
+.contactCreaseBoss {
+  width: 72%;
+  height: 12px;
+}
+
+.actorSprite {
+  position: relative;
+  z-index: 3;
+  max-height: 100%;
+  max-width: 100%;
+  object-fit: contain;
+  transform-origin: center bottom;
+}
+
+.actorSpriteHero {
+  -webkit-mask-image:
+    linear-gradient(180deg, #000 0%, #000 82%, rgba(0, 0, 0, 0.65) 91%, transparent 100%),
+    radial-gradient(ellipse 68% 72% at 45% 44%, #000 66%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(180deg, #000 0%, #000 82%, rgba(0, 0, 0, 0.65) 91%, transparent 100%),
+    radial-gradient(ellipse 68% 72% at 45% 44%, #000 66%, rgba(0, 0, 0, 0.55) 84%, transparent 100%);
+  mask-composite: intersect;
+}
+
+.actorSpriteEnemy {
+  transform-origin: center bottom;
+}
+
+.heroGroundVeil {
+  position: absolute;
+  left: -8%;
+  right: -8%;
+  bottom: -10px;
+  height: 58px;
+  z-index: 5;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(8px);
+}
+
+.groundBounce {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  bottom: -4px;
+  height: 54px;
+  z-index: 4;
+  pointer-events: none;
+  mix-blend-mode: screen;
+  filter: blur(8px);
+}
+
+.stageGodrays {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+.groundAtmosphere {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: clamp(146px, 18svh, 192px);
+  height: clamp(78px, 11svh, 118px);
+  z-index: 17;
+  pointer-events: none;
+  mix-blend-mode: screen;
+}
+
+/* Biome color-grading & light-wrap tables */
+.arenaGorge .actorSprite,
+.arenaBoss .actorSprite {
+  filter: url(#cbt-comp-gorge);
+}
+
+.arenaBoss .actorSprite {
+  filter: url(#cbt-comp-boss);
+}
+
+.arenaMoss .actorSprite {
+  filter: url(#cbt-comp-moss);
+}
+
+.arenaFrost .actorSprite {
+  filter: url(#cbt-comp-frost);
+}
+
+.arenaGorge .castShadow,
+.arenaBoss .castShadow {
+  background: radial-gradient(ellipse at 44% 50%, rgba(96, 30, 8, 0.72) 0%, rgba(138, 52, 16, 0.42) 48%, transparent 76%);
+}
+
+.arenaMoss .castShadow {
+  background: radial-gradient(ellipse at 44% 50%, rgba(24, 38, 16, 0.68) 0%, rgba(42, 62, 26, 0.36) 50%, transparent 76%);
+}
+
+.arenaFrost .castShadow {
+  background: radial-gradient(ellipse at 44% 50%, rgba(16, 28, 62, 0.70) 0%, rgba(32, 52, 98, 0.38) 50%, transparent 76%);
+}
+
+.arenaGorge .contactCrease,
+.arenaBoss .contactCrease {
+  background: radial-gradient(ellipse at 50% 50%, rgba(72, 18, 4, 0.82) 0%, rgba(110, 34, 10, 0.45) 55%, transparent 85%);
+}
+
+.arenaMoss .contactCrease {
+  background: radial-gradient(ellipse at 50% 50%, rgba(18, 32, 12, 0.78) 0%, rgba(36, 54, 22, 0.40) 58%, transparent 85%);
+}
+
+.arenaFrost .contactCrease {
+  background: radial-gradient(ellipse at 50% 50%, rgba(14, 24, 54, 0.80) 0%, rgba(28, 46, 90, 0.42) 58%, transparent 85%);
+}
+
+.arenaGorge .heroGroundVeil,
+.arenaBoss .heroGroundVeil {
+  background: radial-gradient(ellipse 64% 62% at 50% 72%, rgba(255, 166, 92, 0.28) 0%, rgba(228, 114, 48, 0.12) 52%, transparent 82%);
+}
+
+.arenaMoss .heroGroundVeil {
+  background: radial-gradient(ellipse 64% 62% at 50% 72%, rgba(210, 232, 152, 0.24) 0%, rgba(138, 194, 128, 0.10) 52%, transparent 82%);
+}
+
+.arenaFrost .heroGroundVeil {
+  background: radial-gradient(ellipse 64% 62% at 50% 72%, rgba(176, 218, 255, 0.28) 0%, rgba(122, 178, 242, 0.12) 52%, transparent 82%);
+}
+
+.arenaGorge .groundBounce,
+.arenaBoss .groundBounce {
+  background: radial-gradient(ellipse 60% 60% at 50% 75%, rgba(255, 148, 66, 0.24) 0%, transparent 76%);
+}
+
+.arenaMoss .groundBounce {
+  background: radial-gradient(ellipse 60% 60% at 50% 75%, rgba(196, 224, 126, 0.20) 0%, transparent 76%);
+}
+
+.arenaFrost .groundBounce {
+  background: radial-gradient(ellipse 60% 60% at 50% 75%, rgba(136, 208, 255, 0.26) 0%, transparent 76%);
+}
+
+.arenaGorge .stageGodrays,
+.arenaBoss .stageGodrays {
+  background:
+    linear-gradient(126deg, rgba(255, 206, 134, 0.16) 0%, rgba(255, 180, 96, 0.08) 26%, transparent 52%),
+    linear-gradient(118deg, transparent 34%, rgba(255, 198, 118, 0.07) 44%, transparent 58%);
+}
+
+.arenaMoss .stageGodrays {
+  background: linear-gradient(126deg, rgba(244, 240, 178, 0.16) 0%, rgba(220, 232, 152, 0.07) 28%, transparent 54%);
+}
+
+.arenaFrost .stageGodrays {
+  background: linear-gradient(130deg, rgba(156, 212, 255, 0.14) 0%, rgba(130, 184, 248, 0.06) 32%, transparent 58%);
+}
+
+.arenaGorge .groundAtmosphere,
+.arenaBoss .groundAtmosphere {
+  background: linear-gradient(0deg, transparent 0%, rgba(224, 118, 52, 0.16) 44%, transparent 100%);
+}
+
+.arenaMoss .groundAtmosphere {
+  background: linear-gradient(0deg, transparent 0%, rgba(148, 214, 174, 0.13) 45%, transparent 100%);
+}
+
+.arenaFrost .groundAtmosphere {
+  background: linear-gradient(0deg, transparent 0%, rgba(180, 214, 255, 0.16) 45%, transparent 100%);
+}
+
+/* Hero combat idle, lunge & hurt animations */
+.heroLunging .actorSpriteHero {
+  animation: cbtHeroLungeRight 0.54s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroHit .actorSpriteHero {
+  animation: cbtHeroHitBack 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.heroActiveTurn .actorSpriteHero {
+  animation: cbtHeroIdle 3.6s ease-in-out infinite;
+}
+
+@keyframes cbtHeroIdle {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-5px); }
+}
+
+@keyframes cbtHeroLungeRight {
+  0% { transform: translate3d(0, 0, 0) scale(1); }
+  18% { transform: translate3d(-18px, 4px, 0) scale(0.97); }
+  45% { transform: translate3d(130px, -14px, 0) scale(1.08); filter: drop-shadow(12px 8px 22px rgba(255, 224, 142, 0.75)) brightness(1.22); }
+  100% { transform: translate3d(0, 0, 0) scale(1); }
+}
+
+@keyframes cbtHeroHitBack {
+  0% { transform: translate3d(0, 0, 0); filter: none; }
+  16% { transform: translate3d(-28px, -6px, 0) rotate(-3deg); filter: brightness(2.4) drop-shadow(0 0 20px rgba(226, 46, 72, 0.92)); }
+  48% { transform: translate3d(8px, 2px, 0) rotate(1deg); }
+  100% { transform: translate3d(0, 0, 0); filter: none; }
+}
+
+/* 6. 无框意图与底栏布局 */
+.enemyOverhead {
+  position: absolute;
+  bottom: calc(100% + 6px);
+  left: 50%;
+  transform: translateX(-50%);
+  width: min(380px, 36vw);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  z-index: 20;
+}
+
+.framelessIntent {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+  width: 100%;
+  padding: 4px 12px;
+  border: none;
+  box-shadow: none;
+  text-align: center;
+  background: transparent;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.intentKicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.69rem;
+  color: #f6c4cc;
+  letter-spacing: 0.04em;
+}
+
+.framelessIntentCalm .intentKicker {
+  color: #bdd8ff;
+}
+
+.intentKicker em {
+  font-style: normal;
+  color: #e9cfa0;
+  opacity: 0.9;
+}
+
+.intentMain {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.intentMain strong {
+  font-family: var(--font-display);
+  font-size: 0.92rem;
+  color: #fff8e8;
+}
+
+.intentMain small {
+  font-size: 0.72rem;
+  color: #e7d8be;
+}
+
+.framelessEnemyGauge {
+  position: absolute !important;
+  top: calc(100% + 5px) !important;
+  left: 50% !important;
+  transform: translateX(-50%) !important;
+  width: min(300px, 28vw) !important;
+  padding: 2px 0 !important;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  pointer-events: none;
+}
+
+.framelessEnemyGauge::before,
+.framelessEnemyGauge::after {
+  display: none !important;
+}
+
+.framelessEnemyGauge :global(.v17-enemy-head strong) {
+  color: #fff9ec;
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.98);
+}
+
+.framelessEnemyGauge :global(.v17-enemy-hp) {
+  color: #f8e6c0;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.98);
+}
+
+.framelessFooter {
+  position: relative;
+  z-index: 22;
+  width: 100% !important;
+  max-width: none !important;
+  display: flex !important;
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  justify-content: flex-start !important;
+  gap: clamp(14px, 2.2vw, 34px) !important;
+  margin-top: auto;
+}
+
+.framelessHeroVitals {
+  width: clamp(210px, 21vw, 275px);
+  flex-shrink: 0;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  backdrop-filter: none !important;
+  filter: none !important;
+  padding: 0 !important;
+}
+
+.framelessHeroVitals :global(.v16-blade-gauges) {
+  margin-left: 0 !important;
+  padding-left: 0 !important;
+  gap: 4px;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.96), 0 0 2px rgba(0, 0, 0, 0.9);
+}
+
+.heroAttrSub {
+  font-size: 0.72rem;
+  color: #dfd0b4;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.96);
+  margin-bottom: 2px;
+}
+
+.inlineLv {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 3px;
+  background: rgba(142, 34, 52, 0.88);
+  border: 1px solid rgba(235, 198, 130, 0.55);
+  color: #fff6de;
+  font-size: 0.68rem;
+  font-weight: 800;
+}
+
+.framelessDeck {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 6px !important;
+}
+
+.framelessBrief {
+  max-width: min(680px, 64vw) !important;
+  padding: 0 2px 2px !important;
+  margin-bottom: 16px;
+  background: transparent !important;
+  border: none !important;
+  box-shadow: none !important;
+  clip-path: none !important;
+  backdrop-filter: none !important;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.98), 0 0 2px #000;
+}
+
+.framelessRow {
+  flex-direction: row !important;
+  align-items: flex-end !important;
+  gap: 12px !important;
+  flex-wrap: nowrap;
+}
+
+.framelessSubbar {
+  width: auto !important;
+  gap: 10px !important;
+  padding-bottom: 2px;
+}
+
+@media (max-width: 880px) {
+  .framelessFooter {
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    gap: 10px !important;
+  }
+  .framelessRow {
+    flex-wrap: wrap;
+  }
+}

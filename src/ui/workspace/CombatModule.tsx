@@ -9,17 +9,19 @@ import {
   getEquipmentById,
   getMaterialById,
   getMonsterById,
+  getNodeById,
   getRarityConfig,
   type CombatAction,
   type SkillData,
   type SkillTag,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
-import portraitMedallionUrl from '../art/ui/ui_portrait_medallion.webp';
-import { playCombatSfx } from '../audio/soundEngine.ts';
+import { playCombatSfx, type CombatSfxKind } from '../audio/soundEngine.ts';
 import { ART_ASSET_OVERRIDES, getItemIconUrl } from '../components/ArtSlot.tsx';
 import { ArmorCrystalRow, MedievalGlyph } from '../components/ChronicleOrnament.tsx';
 import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
+import { SpriteSheetVfx, type SpriteVfxId } from '../vfx/SpriteSheetVfx.tsx';
+import styles from './CombatStage.module.css';
 
 const TAG_NAMES: Record<SkillTag, string> = {
   ARMOR_BREAK: '破甲',
@@ -40,7 +42,27 @@ const INTENT_NAMES: Record<string, string> = {
   BURROW: '钻地规避',
 };
 
-type StrikeVfxKind = 'slash' | 'break' | 'arcane' | 'counter' | 'heal';
+function HeroAuraVfx({
+  heroVfx,
+  tookHit,
+  playKey,
+}: {
+  readonly heroVfx: SpriteVfxId | null;
+  readonly tookHit: boolean;
+  readonly playKey: number | string;
+}) {
+  return (
+    <>
+      {heroVfx && <SpriteSheetVfx vfxId={heroVfx} playKey={`h-${playKey}-${heroVfx}`} />}
+      {tookHit && (
+        <svg className="v9-vfx-svg v9-vfx-claw" viewBox="0 0 240 240" aria-hidden="true">
+          <path d="M 186 58 Q 126 112 56 168" fill="none" stroke="#ff7c8d" strokeWidth="10" strokeLinecap="round" />
+          <path d="M 196 84 Q 138 134 74 188" fill="none" stroke="#ffd4da" strokeWidth="6" strokeLinecap="round" />
+        </svg>
+      )}
+    </>
+  );
+}
 
 function getSkillCounterHint(
   skill: SkillData,
@@ -71,7 +93,10 @@ type TurnPhase = 'IDLE' | 'PLAYER_TURN' | 'ENEMY_TURN' | 'COUNTER_BEAT';
 
 interface CombatFxState {
   key: number;
-  vfxKind: StrikeVfxKind;
+  targetVfx: SpriteVfxId | null;
+  heroVfx: SpriteVfxId | null;
+  playTargetAlways: boolean;
+  sfxKind: CombatSfxKind;
   castName: string;
   enemyActionName: string;
   playerDmg: number;
@@ -85,6 +110,96 @@ interface CombatFxState {
   label: string;
 }
 
+const SKILL_TARGET_VFX: Readonly<Record<string, SpriteVfxId>> = {
+  skill_diagonal_slash: 'squire_slash',
+  skill_shield_breaker: 'squire_break',
+  skill_crimson_flurry: 'crimson_flurry',
+  skill_judgment_iaido: 'crimson_flurry',
+  skill_ironwall_charge: 'ironwall_charge',
+  skill_gale_volley: 'ranger_volley',
+  skill_gap_snipe: 'ranger_volley',
+  skill_shadow_mark: 'starfall_salvo',
+  skill_starfall_salvo: 'starfall_salvo',
+  skill_venom_barrage: 'venom_barrage',
+  skill_greythorn_snare: 'thorn_snare',
+  skill_ancient_bramble: 'thorn_snare',
+  skill_ether_bolt: 'arcanist_bolt',
+  skill_leyline_converge: 'leyline_converge',
+  skill_leyline_turret: 'leyline_turret',
+  skill_overload_nova: 'leyline_turret',
+  skill_astral_meteor: 'astral_meteor',
+  skill_ether_shatter: 'astral_meteor',
+};
+
+const SKILL_HERO_VFX: Readonly<Record<string, SpriteVfxId>> = {
+  skill_counter_stance: 'counter_guard',
+  skill_aegis_bulwark: 'counter_guard',
+  skill_acid_blade: 'acid_enchant',
+  skill_acid_arrow: 'acid_enchant',
+  skill_starlight_aegis: 'starlight_aegis',
+  skill_starmoss_infusion: 'starlight_aegis',
+};
+
+const SKILL_SFX_MAP: Readonly<Record<string, CombatSfxKind>> = {
+  skill_diagonal_slash: 'slash',
+  skill_shield_breaker: 'break',
+  skill_counter_stance: 'counter',
+  skill_acid_blade: 'enchant',
+  skill_crimson_flurry: 'slash',
+  skill_judgment_iaido: 'slash',
+  skill_aegis_bulwark: 'counter',
+  skill_ironwall_charge: 'break',
+  skill_gale_volley: 'bow',
+  skill_gap_snipe: 'bow',
+  skill_acid_arrow: 'enchant',
+  skill_greythorn_snare: 'enchant',
+  skill_shadow_mark: 'bow',
+  skill_starfall_salvo: 'bow',
+  skill_venom_barrage: 'bow',
+  skill_ancient_bramble: 'enchant',
+  skill_ether_bolt: 'arcane',
+  skill_leyline_converge: 'arcane',
+  skill_starlight_aegis: 'arcane',
+  skill_starmoss_infusion: 'enchant',
+  skill_leyline_turret: 'arcane',
+  skill_overload_nova: 'arcane',
+  skill_astral_meteor: 'arcane',
+  skill_ether_shatter: 'arcane',
+};
+
+function resolveSkillPresentation(
+  act: CombatAction,
+  chantSkillId: string | undefined,
+  startedChant: boolean,
+  armorBroken: boolean,
+): {
+  targetVfx: SpriteVfxId | null;
+  heroVfx: SpriteVfxId | null;
+  playTargetAlways: boolean;
+  sfxKind: CombatSfxKind;
+} {
+  if (act.type === 'USE_CONSUMABLE') {
+    return { targetVfx: null, heroVfx: 'starlight_aegis', playTargetAlways: false, sfxKind: 'heal' };
+  }
+  const activeSkillId = act.type === 'RELEASE_CHANT' ? chantSkillId : act.skillId;
+  if (startedChant) {
+    return { targetVfx: null, heroVfx: 'starlight_aegis', playTargetAlways: false, sfxKind: 'arcane' };
+  }
+  const mappedTarget: SpriteVfxId | null = activeSkillId ? (SKILL_TARGET_VFX[activeSkillId] ?? null) : null;
+  const mappedHero: SpriteVfxId | null = activeSkillId ? (SKILL_HERO_VFX[activeSkillId] ?? null) : null;
+  const targetVfx: SpriteVfxId | null = armorBroken
+    ? mappedTarget === 'astral_meteor' || mappedTarget === 'leyline_converge' || mappedTarget === 'ironwall_charge'
+      ? mappedTarget
+      : 'squire_break'
+    : mappedTarget;
+  const playTargetAlways = Boolean(
+    activeSkillId &&
+      ['skill_greythorn_snare', 'skill_ancient_bramble', 'skill_leyline_turret'].includes(activeSkillId),
+  );
+  const sfxKind: CombatSfxKind = activeSkillId ? (SKILL_SFX_MAP[activeSkillId] ?? 'slash') : 'slash';
+  return { targetVfx, heroVfx: mappedHero, playTargetAlways, sfxKind };
+}
+
 function getSkillToneClass(skill: SkillData): string {
   if (skill.tags.includes('ARMOR_BREAK')) return 'tone-break';
   if (skill.tags.includes('COUNTER')) return 'tone-counter';
@@ -92,97 +207,6 @@ function getSkillToneClass(skill: SkillData): string {
   if (skill.tags.includes('ENCHANT')) return 'tone-enchant';
   if (skill.tags.includes('DOMAIN')) return 'tone-domain';
   return 'tone-basic';
-}
-
-function TargetStrikeVfx({ kind, armorBroken }: { readonly kind: StrikeVfxKind; readonly armorBroken: boolean }) {
-  if (kind === 'break' || armorBroken) {
-    return (
-      <svg className="v9-vfx-svg v9-vfx-break" viewBox="0 0 260 260" aria-hidden="true">
-        <defs>
-          <linearGradient id="v17BreakGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-            <stop offset="0%" stopColor="#fff8d6" />
-            <stop offset="48%" stopColor="#f3b859" />
-            <stop offset="100%" stopColor="#d94256" />
-          </linearGradient>
-        </defs>
-        <circle className="v9-vfx-ring" cx="130" cy="130" r="76" fill="none" stroke="url(#v17BreakGrad)" strokeWidth="6" />
-        <path className="v9-vfx-arc-a" d="M 24 214 Q 112 108 232 34" fill="none" stroke="url(#v17BreakGrad)" strokeWidth="15" strokeLinecap="round" />
-        <path className="v9-vfx-arc-b" d="M 38 52 Q 134 128 230 212" fill="none" stroke="#fff6de" strokeWidth="9" strokeLinecap="round" />
-        <g className="v9-vfx-sparks" stroke="#ffe7a8" strokeWidth="3.5" strokeLinecap="round">
-          <line x1="130" y1="26" x2="130" y2="6" />
-          <line x1="230" y1="126" x2="252" y2="126" />
-          <line x1="30" y1="132" x2="8" y2="132" />
-          <line x1="130" y1="230" x2="130" y2="252" />
-          <line x1="198" y1="60" x2="218" y2="40" />
-          <line x1="60" y1="198" x2="40" y2="218" />
-        </g>
-      </svg>
-    );
-  }
-  if (kind === 'arcane') {
-    return (
-      <svg className="v9-vfx-svg v9-vfx-arcane" viewBox="0 0 260 260" aria-hidden="true">
-        <defs>
-          <radialGradient id="v17ArcaneCore" cx="50%" cy="50%" r="50%">
-            <stop offset="0%" stopColor="#ffffff" stopOpacity="0.95" />
-            <stop offset="45%" stopColor="#9ec2ff" stopOpacity="0.72" />
-            <stop offset="100%" stopColor="#7a68e6" stopOpacity="0" />
-          </radialGradient>
-        </defs>
-        <circle className="v9-vfx-glow" cx="130" cy="130" r="80" fill="url(#v17ArcaneCore)" />
-        <polygon className="v9-vfx-ring" points="130,32 216,130 130,228 44,130" fill="none" stroke="#c9dcff" strokeWidth="3.5" />
-        <circle className="v9-vfx-ring" cx="130" cy="130" r="64" fill="none" stroke="#9db2f2" strokeWidth="2.5" strokeDasharray="10 6" />
-        <path className="v9-vfx-arc-a" d="M 16 148 L 244 112" stroke="#eef6ff" strokeWidth="8" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  return (
-    <svg className="v9-vfx-svg v9-vfx-slash" viewBox="0 0 260 260" aria-hidden="true">
-      <defs>
-        <linearGradient id="v17SlashGrad" x1="0%" y1="100%" x2="100%" y2="0%">
-          <stop offset="0%" stopColor="#ffffff" stopOpacity="0.15" />
-          <stop offset="45%" stopColor="#f8f4e3" stopOpacity="0.98" />
-          <stop offset="100%" stopColor="#e6c478" stopOpacity="0.95" />
-        </linearGradient>
-      </defs>
-      <path className="v9-vfx-arc-a" d="M 28 210 Q 110 86 232 38" fill="none" stroke="url(#v17SlashGrad)" strokeWidth="15" strokeLinecap="round" />
-      <path className="v9-vfx-arc-b" d="M 48 218 Q 134 118 236 64" fill="none" stroke="#ffffff" strokeWidth="4.5" strokeLinecap="round" />
-      <g className="v9-vfx-sparks" stroke="#f7e2a8" strokeWidth="3" strokeLinecap="round">
-        <line x1="168" y1="78" x2="196" y2="52" />
-        <line x1="142" y1="112" x2="178" y2="102" />
-        <line x1="94" y1="158" x2="64" y2="184" />
-      </g>
-    </svg>
-  );
-}
-
-function HeroAuraVfx({ kind, tookHit }: { readonly kind: StrikeVfxKind; readonly tookHit: boolean }) {
-  return (
-    <>
-      {kind === 'counter' && (
-        <svg className="v9-vfx-svg v9-vfx-ward" viewBox="0 0 240 240" aria-hidden="true">
-          <polygon
-            className="v9-vfx-ring"
-            points="120,24 202,72 202,168 120,216 38,168 38,72"
-            fill="rgba(164, 212, 255, 0.22)"
-            stroke="#c8e2ff"
-            strokeWidth="5"
-          />
-        </svg>
-      )}
-      {kind === 'heal' && (
-        <svg className="v9-vfx-svg v9-vfx-heal" viewBox="0 0 240 240" aria-hidden="true">
-          <circle className="v9-vfx-ring" cx="120" cy="120" r="82" fill="rgba(77, 201, 139, 0.24)" stroke="#7ce4b2" strokeWidth="5" />
-        </svg>
-      )}
-      {tookHit && (
-        <svg className="v9-vfx-svg v9-vfx-claw" viewBox="0 0 240 240" aria-hidden="true">
-          <path d="M 186 58 Q 126 112 56 168" fill="none" stroke="#ff7c8d" strokeWidth="10" strokeLinecap="round" />
-          <path d="M 196 84 Q 138 134 74 188" fill="none" stroke="#ffd4da" strokeWidth="6" strokeLinecap="round" />
-        </svg>
-      )}
-    </>
-  );
 }
 
 export default function CombatModule() {
@@ -312,24 +336,13 @@ export default function CombatModule() {
       enemyDmg > 0 ||
       newEvents.some((e) => e.actor === 'ENEMY' && !['ENEMY_CHARGE_INTERRUPTED'].includes(e.type));
 
-    let vfxKind: StrikeVfxKind = 'slash';
-    if (act.type === 'USE_CONSUMABLE') {
-      vfxKind = 'heal';
-    } else if (act.type === 'RELEASE_CHANT') {
-      vfxKind = armorBroken ? 'break' : 'arcane';
-    } else if (act.type === 'USE_SKILL') {
-      const sk = classSkills.find((s) => s.id === act.skillId);
-      if (sk?.tags.includes('COUNTER')) vfxKind = 'counter';
-      else if (sk?.tags.includes('ARMOR_BREAK') || armorBroken) vfxKind = 'break';
-      else if (
-        sk?.tags.includes('CHANT') ||
-        sk?.tags.includes('ENCHANT') ||
-        sk?.tags.includes('DOMAIN') ||
-        sk?.tags.includes('CONSTRUCT')
-      ) {
-        vfxKind = 'arcane';
-      }
-    }
+    const startedChant = newEvents.some((e) => e.type === 'CHANT_STARTED');
+    const presentation = resolveSkillPresentation(
+      act,
+      combat.player.chanting?.skillId,
+      startedChant,
+      armorBroken,
+    );
 
     const notable = newEvents.find((e) =>
       [
@@ -348,7 +361,10 @@ export default function CombatModule() {
 
     setHitFx({
       key: updated.log.length,
-      vfxKind,
+      targetVfx: presentation.targetVfx,
+      heroVfx: presentation.heroVfx,
+      playTargetAlways: presentation.playTargetAlways,
+      sfxKind: presentation.sfxKind,
       castName,
       enemyActionName: enemyIntentLabel,
       playerDmg,
@@ -365,7 +381,7 @@ export default function CombatModule() {
     const playPlayerSfx = () => {
       if (evaded) playCombatSfx('evade', voiceEnabled);
       else if (armorBroken || interrupted) playCombatSfx('break', voiceEnabled);
-      else playCombatSfx(vfxKind, voiceEnabled);
+      else playCombatSfx(presentation.sfxKind, voiceEnabled);
     };
 
     if (playerFirst || !enemyActed) {
@@ -456,7 +472,17 @@ export default function CombatModule() {
   const enemy = enemies[resolvedTargetIdx] ?? combat.enemy;
   const activeCompanionData = combat.companionId ? getCompanionById(combat.companionId) : null;
   const monsterData = getMonsterById(enemy.monsterId);
+  const currentNode = getNodeById(gameState.world.currentNodeId);
   const isBoss = monsterData.niche === 'LORD';
+  const arenaBiome: 'frost' | 'boss' | 'gorge' | 'moss' =
+    currentNode.regionId === 'region_froststar_rift'
+      ? 'frost'
+      : isBoss
+        ? 'boss'
+        : currentNode.regionId === 'region_red_iron_gorge'
+          ? 'gorge'
+          : 'moss';
+  const heroSpriteUrl = ART_ASSET_OVERRIDES[player.classId];
   const ongoing = combat.status === 'ONGOING';
   const lastLoot = gameState.lastCombatLoot;
   const effectiveDef = getEffectivePlayerDef(player);
@@ -492,6 +518,14 @@ export default function CombatModule() {
     intent?.type === 'BURROW';
 
   const playerActsFirst = player.spd >= enemy.spd;
+  const arenaClassMap = {
+    gorge: styles.arenaGorge,
+    boss: styles.arenaBoss,
+    moss: styles.arenaMoss,
+    frost: styles.arenaFrost,
+  } as const;
+  const arenaStyleCls = arenaClassMap[arenaBiome];
+
   const turnOrder = playerActsFirst
     ? [
         { side: 'hero' as const, name: gameState.player.name, spd: player.spd },
@@ -504,32 +538,110 @@ export default function CombatModule() {
 
   return (
     <section
-      className={`v17-combat-shell ${
+      className={`v17-combat-shell arena-${arenaBiome} ${
         combatShakeEnabled && playerPhase && hitFx?.armorBroken
-          ? 'cbt-break-quake'
-          : combatShakeEnabled && (playerPhase && hitFx && hitFx.playerDmg > 0)
-            ? 'cbt-hit-shake'
+          ? styles.breakQuake
+          : combatShakeEnabled && playerPhase && hitFx && hitFx.playerDmg > 0
+            ? styles.hitShake
             : combatShakeEnabled && enemyPhase && hitFx && hitFx.enemyDmg > 0
-              ? 'cbt-hurt-shake'
+              ? styles.hurtShake
               : ''
       }`}
       aria-label="战术战斗舞台"
     >
-      {/* 全屏打击反馈光效层：破防金闪 / 受击绯红边缘闪 / 招式斩击宣名 */}
+      {/* 生物群系统一视觉合成 SVG 滤镜：边缘去白边 + 暗部色温匹配 + 环境光包边 (Light Wrap) */}
+      <svg className={styles.svgDefs} width="0" height="0" aria-hidden="true">
+        <defs>
+          <filter id="cbt-comp-gorge" x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.65" result="cleanAlpha" />
+            <feComposite in="SourceGraphic" in2="cleanAlpha" operator="in" result="cleanSprite" />
+            <feComponentTransfer in="cleanSprite" result="gradedSprite">
+              <feFuncR type="linear" slope="0.96" intercept="0.070" />
+              <feFuncG type="linear" slope="0.89" intercept="0.025" />
+              <feFuncB type="linear" slope="0.79" intercept="0.008" />
+            </feComponentTransfer>
+            <feGaussianBlur in="cleanAlpha" stdDeviation="4.4" result="blurredAlpha" />
+            <feComposite in="cleanAlpha" in2="blurredAlpha" operator="out" result="innerRimMask" />
+            <feFlood floodColor="#ffa44e" floodOpacity="0.54" result="rimColor" />
+            <feComposite in="rimColor" in2="innerRimMask" operator="in" result="rimLight" />
+            <feBlend in="gradedSprite" in2="rimLight" mode="screen" result="wrapped" />
+            <feComposite in="wrapped" in2="cleanAlpha" operator="in" />
+          </filter>
+
+          <filter id="cbt-comp-boss" x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.65" result="cleanAlpha" />
+            <feComposite in="SourceGraphic" in2="cleanAlpha" operator="in" result="cleanSprite" />
+            <feComponentTransfer in="cleanSprite" result="gradedSprite">
+              <feFuncR type="linear" slope="0.97" intercept="0.074" />
+              <feFuncG type="linear" slope="0.88" intercept="0.020" />
+              <feFuncB type="linear" slope="0.80" intercept="0.012" />
+            </feComponentTransfer>
+            <feGaussianBlur in="cleanAlpha" stdDeviation="4.6" result="blurredAlpha" />
+            <feComposite in="cleanAlpha" in2="blurredAlpha" operator="out" result="innerRimMask" />
+            <feFlood floodColor="#ff823e" floodOpacity="0.54" result="rimColor" />
+            <feComposite in="rimColor" in2="innerRimMask" operator="in" result="rimLight" />
+            <feBlend in="gradedSprite" in2="rimLight" mode="screen" result="wrapped" />
+            <feComposite in="wrapped" in2="cleanAlpha" operator="in" />
+          </filter>
+
+          <filter id="cbt-comp-moss" x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.55" result="cleanAlpha" />
+            <feComposite in="SourceGraphic" in2="cleanAlpha" operator="in" result="cleanSprite" />
+            <feComponentTransfer in="cleanSprite" result="gradedSprite">
+              <feFuncR type="linear" slope="0.94" intercept="0.024" />
+              <feFuncG type="linear" slope="0.96" intercept="0.036" />
+              <feFuncB type="linear" slope="0.88" intercept="0.016" />
+            </feComponentTransfer>
+            <feGaussianBlur in="cleanAlpha" stdDeviation="3.6" result="blurredAlpha" />
+            <feComposite in="cleanAlpha" in2="blurredAlpha" operator="out" result="innerRimMask" />
+            <feFlood floodColor="#dce87e" floodOpacity="0.38" result="rimColor" />
+            <feComposite in="rimColor" in2="innerRimMask" operator="in" result="rimLight" />
+            <feBlend in="gradedSprite" in2="rimLight" mode="screen" result="wrapped" />
+            <feComposite in="wrapped" in2="cleanAlpha" operator="in" />
+          </filter>
+
+          <filter id="cbt-comp-frost" x="-6%" y="-6%" width="112%" height="112%" colorInterpolationFilters="sRGB">
+            <feMorphology in="SourceAlpha" operator="erode" radius="0.55" result="cleanAlpha" />
+            <feComposite in="SourceGraphic" in2="cleanAlpha" operator="in" result="cleanSprite" />
+            <feComponentTransfer in="cleanSprite" result="gradedSprite">
+              <feFuncR type="linear" slope="0.88" intercept="0.018" />
+              <feFuncG type="linear" slope="0.94" intercept="0.032" />
+              <feFuncB type="linear" slope="1.02" intercept="0.058" />
+            </feComponentTransfer>
+            <feGaussianBlur in="cleanAlpha" stdDeviation="3.6" result="blurredAlpha" />
+            <feComposite in="cleanAlpha" in2="blurredAlpha" operator="out" result="innerRimMask" />
+            <feFlood floodColor="#8ec8ff" floodOpacity="0.44" result="rimColor" />
+            <feComposite in="rimColor" in2="innerRimMask" operator="in" result="rimLight" />
+            <feBlend in="gradedSprite" in2="rimLight" mode="screen" result="wrapped" />
+            <feComposite in="wrapped" in2="cleanAlpha" operator="in" />
+          </filter>
+        </defs>
+      </svg>
+
+      {/* 全屏打击反馈光效层：破防金闪 / 受击绯红边缘闪 */}
       {playerPhase && hitFx?.armorBroken && (
-        <div key={`brk-${hitFx.key}`} className="cbt-break-flash" aria-hidden="true" />
+        <div key={`brk-${hitFx.key}`} className={styles.breakFlash} aria-hidden="true" />
       )}
       {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
-        <div key={`hrt-${hitFx.key}`} className="cbt-hurt-vignette" aria-hidden="true" />
+        <div key={`hrt-${hitFx.key}`} className={styles.hurtVignette} aria-hidden="true" />
       )}
-      {/* 顶部清晰回合阶段横幅（明确交代「你的回合 / 玩家出招 / 敌方回合 / 反击触发」，告别各打各的） */}
+
+      {/* 顶部羽化无框回合阶段铭文 */}
       {ongoing && (
         <div
           key={`phase-${turnPhase}-${hitFx?.key ?? 0}`}
-          className={`cbt-phase-banner phase-${turnPhase.toLowerCase()}`}
+          className={`${styles.phaseBanner} ${
+            turnPhase === 'PLAYER_TURN'
+              ? styles.phasePlayerTurn
+              : turnPhase === 'ENEMY_TURN'
+                ? styles.phaseEnemyTurn
+                : turnPhase === 'COUNTER_BEAT'
+                  ? styles.phaseCounterBeat
+                  : ''
+          }`}
           aria-live="polite"
         >
-          <span className="cbt-phase-diamond" aria-hidden="true" />
+          <span aria-hidden="true" />
           <strong>
             {turnPhase === 'IDLE'
               ? `第 ${combat.turn} 回合 · 你的回合`
@@ -545,35 +657,7 @@ export default function CombatModule() {
         </div>
       )}
 
-      {/* 左侧战场实景主角立绘（真正站上战场与右侧魔物面对面对峙、冲锋斩击与受击后退！） */}
-      <div
-        className={`cbt-hero-arena-figure ${
-          playerPhase || counterPhase ? 'is-lunging' : ''
-        } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'is-hit' : ''} ${
-          turnPhase === 'IDLE' ? 'is-active-turn' : ''
-        }`}
-        aria-hidden="true"
-      >
-        <div className="cbt-hero-ground-shadow" />
-        <img
-          src={ART_ASSET_OVERRIDES[player.classId]}
-          alt={player.className}
-          className="cbt-hero-arena-img"
-        />
-        {(playerPhase || enemyPhase || counterPhase) && hitFx && (
-          <HeroAuraVfx kind={hitFx.vfxKind} tookHit={enemyPhase && hitFx.enemyDmg > 0} />
-        )}
-        {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
-          <div className="cbt-hero-dmg-pop">−{hitFx.enemyDmg}</div>
-        )}
-        {playerPhase && hitFx && hitFx.healAmt > 0 && (
-          <div className="cbt-hero-heal-pop">+{hitFx.healAmt}</div>
-        )}
-        {counterPhase && (
-          <div className="cbt-break-callout">COUNTER! 迎击反斩</div>
-        )}
-      </div>
-      {/* 1. 顶部极简星辉丝带回合序 + 战报圆章（零泥褐、零方块） */}
+      {/* 1. 顶部极简回合序 + 战报圆章 */}
       <div className="v17-top-bar">
         <div className="v17-top-left">
           <div className="v17-turn-ribbon" aria-label="本回合先攻行动顺序">
@@ -602,8 +686,12 @@ export default function CombatModule() {
                 </span>
               )}
               {activeCompanionData && (
-                <span className="v8-wax-chip moss" style={{ padding: '2px 9px', fontSize: '0.68rem' }}>
-                  🤝 {activeCompanionData.name}
+                <span
+                  className="v8-wax-chip moss"
+                  style={{ padding: '2px 9px', fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}
+                >
+                  <MedievalGlyph kind="guild" size={12} />
+                  <span>{activeCompanionData.name}</span>
                 </span>
               )}
             </div>
@@ -629,145 +717,243 @@ export default function CombatModule() {
         </button>
       </div>
 
-      {/* 2. 右侧平地接地魔物（明确靠右、绝不居中、零厚重外框；1v2 时支持点击切换锁定目标） */}
-      <div className={`v17-enemy-stage ${isBoss ? 'boss' : ''}`}>
-        {enemies.length > 1 && ongoing && (
-          <div
-            role="radiogroup"
-            aria-label="切换战斗锁定目标"
-            style={{
-              display: 'flex',
-              gap: 8,
-              flexWrap: 'wrap',
-              justifyContent: 'flex-end',
-              marginBottom: 8,
-              zIndex: 6,
-            }}
-          >
-            {enemies.map((en, idx) => {
-              const isCurrent = idx === resolvedTargetIdx;
-              const isDead = en.hp <= 0;
-              const enIntent = combat.nextEnemyIntents?.[idx];
-              return (
-                <button
-                  key={`${en.monsterId}-${idx}`}
-                  type="button"
-                  disabled={isDead}
-                  onClick={() => setTargetIdx(idx)}
-                  className={`v8-wax-chip cbt-target-chip ${isCurrent ? 'wine is-current' : 'gold'} ${isDead ? 'is-dead' : ''}`}
-                >
-                  {isDead
-                    ? `✕ ${en.name} (已倒下)`
-                    : `${isCurrent ? '🎯 ' : ''}${en.name} ${en.hp}/${en.maxHp}${
-                        en.armorStacks > 0 ? ` · 甲${en.armorStacks}` : ''
-                      }${enIntent ? ` · ${enIntent.label}` : ''}`}
-                </button>
-              );
-            })}
-          </div>
-        )}
-        {ongoing && intent && (
-          <div className={`v17-intent-blade ${isCalmIntent ? 'calm' : 'danger'}`} aria-live="polite">
-            <span className="v17-intent-orb">
-              <MedievalGlyph kind={isCalmIntent ? 'codex' : 'sword'} size={15} />
-            </span>
-            <div className="v17-intent-copy">
-              <div className="v17-intent-kicker">
-                <span>下回合意图 · {INTENT_NAMES[intent.type] ?? intent.type}</span>
-                <span className="v10-num">先攻 {enemy.spd}</span>
-              </div>
-              <strong>{intent.label}</strong>
-              <small>{intent.summaryText}</small>
-            </div>
-          </div>
-        )}
-
+      {/* 2. 共享同一地面图层的对峙舞台：主角与魔物踩在同一条地平线上，吃同一束环境光与脚底接触影 */}
+      <div className={`${styles.sharedGroundLayer} ${arenaStyleCls}`}>
+        {/* 左侧主角（原版人物立绘柔和羽化融入背景，与右侧魔物处于同一舞台层与环境光） */}
         <div
-          key={playerPhase && hitFx ? `enemy-fx-${hitFx.key}` : enemyPhase && hitFx ? `enemy-lunge-${hitFx.key}` : 'enemy-idle'}
-          className={`v16-enemy-figure ${ongoing ? 'v14-grounded-breath' : 'v10-enemy-defeated'} ${
-            isBoss ? 'boss' : ''
-          } ${
-            playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken)
-              ? 'cbt-enemy-hit-flash'
-              : ''
-          } ${playerPhase && hitFx && hitFx.evaded ? 'v16-enemy-evade' : ''} ${
-            enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'cbt-enemy-lunge' : ''
+          className={`${styles.groundActor} ${styles.groundActorHero} ${
+            playerPhase || counterPhase ? styles.heroLunging : ''
+          } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? styles.heroHit : ''} ${
+            turnPhase === 'IDLE' ? styles.heroActiveTurn : ''
           }`}
+          aria-hidden="true"
         >
-          <div className={`v14-ground-shadow ${isBoss ? 'boss' : ''}`} aria-hidden="true" />
-          <img src={ART_ASSET_OVERRIDES[enemy.monsterId]} alt={enemy.name} className="v16-enemy-img" />
-
-          {playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken) && (
-            <>
-              <div className={`cbt-shockwave ${hitFx.armorBroken ? 'is-break' : ''}`} aria-hidden="true" />
-              <TargetStrikeVfx kind={hitFx.vfxKind} armorBroken={hitFx.armorBroken} />
-            </>
-          )}
-          {playerPhase && hitFx && hitFx.playerDmg > 0 && (
-            <div key={`dmg-${hitFx.key}`} className={`cbt-dmg-pop ${hitFx.armorBroken ? 'is-break' : ''}`}>
-              −{hitFx.playerDmg}
-            </div>
-          )}
-          {playerPhase && hitFx && hitFx.armorBroken && (
-            <div className="cbt-break-callout">
-              {hitFx.interrupted ? 'INTERRUPT! 打断蓄力' : 'BREAK! 破防'}
-            </div>
-          )}
-          {counterPhase && hitFx && (
-            <>
-              <div className="cbt-shockwave" aria-hidden="true" />
-              <TargetStrikeVfx kind="slash" armorBroken={false} />
-            </>
-          )}
-          {playerPhase && hitFx && hitFx.evaded && (
-            <div className="v14-float-status evade">MISS · 闪避</div>
-          )}
-        </div>
-
-        {/* 魔物脚下无框悬浮刃形血条（带受击延迟追赶白金拖尾）+ 黄金护甲菱晶 */}
-        <div className={`v17-enemy-gauge ${isBoss ? 'boss' : ''}`}>
-          <div className="v17-enemy-head">
-            <span className={`v17-shield-diamond v10-num ${enemy.brokenTurns > 0 ? 'broken' : ''}`} title="重岩护甲层数">
-              <b>{enemy.brokenTurns > 0 ? '破' : enemy.armorStacks}</b>
-            </span>
-            <strong>{enemy.name}</strong>
-            <span className={`v8-wax-chip ${isBoss ? 'wine' : ''}`}>
-              {isBoss ? '区域领主' : enemy.nicheLabel}
-            </span>
-            <span className="v17-enemy-hp v10-num">{enemy.hp} / {enemy.maxHp}</span>
-          </div>
-
-          <div className="v8-blade-bar hp">
-            <div className="v8-blade-track cbt-trail-track" style={{ width: '100%', height: 11 }}>
-              <div className="cbt-hp-ghost" style={{ width: `${enemyHpTrail}%` }} />
-              <div className="v8-blade-fill hp" style={{ width: `${enemyHpPct}%`, position: 'relative', zIndex: 2 }} />
-            </div>
-          </div>
-
-          <div className="v17-enemy-foot">
-            <ArmorCrystalRow
-              stacks={enemy.armorStacks}
-              maxDisplay={Math.max(monsterData.initialArmorStacks, 4)}
-              brokenTurns={enemy.brokenTurns}
+          <div className={`${styles.castShadow} ${styles.castShadowHero}`} aria-hidden="true" />
+          <img
+            src={heroSpriteUrl}
+            alt={player.className}
+            className={`${styles.actorSprite} ${styles.actorSpriteHero}`}
+          />
+          <div className={styles.heroGroundVeil} aria-hidden="true" />
+          {(playerPhase || enemyPhase || counterPhase) && hitFx && (
+            <HeroAuraVfx
+              heroVfx={playerPhase ? hitFx.heroVfx : null}
+              tookHit={enemyPhase && hitFx.enemyDmg > 0}
+              playKey={hitFx.key}
             />
-            <div className="ledger-chips">
-              {monsterData.traits.includes('HIGH_SPEED') && <span className="v8-wax-chip">高敏易闪避</span>}
-              {enemy.burrowed && <span className="v8-wax-chip">钻地规避中</span>}
-              {enemy.isCharged && <span className="v8-wax-chip wine">已蓄力（破甲可断）</span>}
-              {enemy.dot && (
-                <span className="v8-wax-chip moss">腐蚀 -{enemy.dot.damagePerTurn}({enemy.dot.remainingTurns})</span>
+          )}
+          {enemyPhase && hitFx && hitFx.enemyDmg > 0 && (
+            <div className={styles.heroDmgPop}>−{hitFx.enemyDmg}</div>
+          )}
+          {playerPhase && hitFx && hitFx.healAmt > 0 && (
+            <div className={styles.heroHealPop}>+{hitFx.healAmt}</div>
+          )}
+          {counterPhase && (
+            <div className={styles.breakCallout}>COUNTER! 迎击反斩</div>
+          )}
+        </div>
+
+        {/* 右侧魔物（爪底精确锚定同一地平线，意图与血条完全去黑框轻盈环绕） */}
+        <div className={`${styles.groundActor} ${styles.groundActorEnemy} ${isBoss ? styles.groundActorEnemyBoss : ''}`}>
+          {/* 上方：多敌切换芯片 + 羽化无框意图光带 */}
+          <div className={styles.enemyOverhead}>
+            {enemies.length > 1 && ongoing && (
+              <div
+                role="radiogroup"
+                aria-label="切换战斗锁定目标"
+                className={styles.targetChipRow}
+              >
+                {enemies.map((en, idx) => {
+                  const isCurrent = idx === resolvedTargetIdx;
+                  const isDead = en.hp <= 0;
+                  const enIntent = combat.nextEnemyIntents?.[idx];
+                  return (
+                    <button
+                      key={`${en.monsterId}-${idx}`}
+                      type="button"
+                      disabled={isDead}
+                      onClick={() => setTargetIdx(idx)}
+                      className={`v8-wax-chip ${styles.targetChip} ${isCurrent ? `wine ${styles.targetChipCurrent}` : 'gold'} ${isDead ? styles.targetChipDead : ''}`}
+                    >
+                      {!isDead && isCurrent && <MedievalGlyph kind="sword" size={11} />}
+                      <span>
+                        {isDead
+                          ? `✕ ${en.name} (已倒下)`
+                          : `${en.name} ${en.hp}/${en.maxHp}${
+                              en.armorStacks > 0 ? ` · 甲${en.armorStacks}` : ''
+                            }${enIntent ? ` · ${enIntent.label}` : ''}`}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+
+            {ongoing && intent && (
+              <div className={`${styles.framelessIntent} ${isCalmIntent ? styles.framelessIntentCalm : ''}`} aria-live="polite">
+                <span className={styles.intentKicker}>
+                  <MedievalGlyph kind={isCalmIntent ? 'codex' : 'sword'} size={13} />
+                  <span>下回合意图 · {INTENT_NAMES[intent.type] ?? intent.type}</span>
+                  <em className="v10-num">先攻 {enemy.spd}</em>
+                </span>
+                <div className={styles.intentMain}>
+                  <strong>{intent.label}</strong>
+                  <small>{intent.summaryText}</small>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {/* 魔物本体（与左侧主角严格齐平站在同一片地面上） */}
+          <div
+            key={playerPhase && hitFx ? `enemy-fx-${hitFx.key}` : enemyPhase && hitFx ? `enemy-lunge-${hitFx.key}` : 'enemy-idle'}
+            className={`${styles.enemyBody} ${ongoing ? 'v14-grounded-breath' : 'v10-enemy-defeated'} ${
+              isBoss ? styles.enemyBodyBoss : ''
+            } ${
+              playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken)
+                ? styles.enemyHitFlash
+                : ''
+            } ${playerPhase && hitFx && hitFx.evaded ? 'v16-enemy-evade' : ''} ${
+              enemyPhase && hitFx && hitFx.enemyDmg > 0 ? styles.enemyLunge : ''
+            }`}
+          >
+            <div className={`${styles.castShadow} ${styles.castShadowEnemy} ${isBoss ? styles.castShadowEnemyBoss : ''}`} aria-hidden="true" />
+            <div className={`${styles.contactCrease} ${isBoss ? styles.contactCreaseBoss : ''}`} aria-hidden="true" />
+            <img src={ART_ASSET_OVERRIDES[enemy.monsterId]} alt={enemy.name} className={`${styles.actorSprite} ${styles.actorSpriteEnemy}`} />
+            <div className={styles.groundBounce} aria-hidden="true" />
+
+            {playerPhase &&
+              hitFx &&
+              hitFx.targetVfx &&
+              (hitFx.playerDmg > 0 || hitFx.armorBroken || hitFx.playTargetAlways) && (
+                <SpriteSheetVfx vfxId={hitFx.targetVfx} playKey={`p-${hitFx.key}`} />
               )}
+            {playerPhase && hitFx && hitFx.playerDmg > 0 && (
+              <div key={`dmg-${hitFx.key}`} className={`${styles.dmgPop} ${hitFx.armorBroken ? styles.dmgPopBreak : ''}`}>
+                −{hitFx.playerDmg}
+              </div>
+            )}
+            {playerPhase && hitFx && hitFx.armorBroken && (
+              <div className={styles.breakCallout}>
+                {hitFx.interrupted ? 'INTERRUPT! 打断蓄力' : 'BREAK! 破防'}
+              </div>
+            )}
+            {counterPhase && hitFx && (
+              <SpriteSheetVfx
+                vfxId={player.classId === 'class_crimson_blademaster' ? 'crimson_flurry' : 'squire_slash'}
+                playKey={`c-${hitFx.key}`}
+              />
+            )}
+            {playerPhase && hitFx && hitFx.evaded && (
+              <div className="v14-float-status evade">MISS · 闪避</div>
+            )}
+          </div>
+
+          {/* 魔物脚下完全透明无黑框的刃形血条 + 黄金护甲菱晶 */}
+          <div className={`v17-enemy-gauge ${styles.framelessEnemyGauge} ${isBoss ? 'boss' : ''}`}>
+            <div className="v17-enemy-head">
+              <span className={`v17-shield-diamond v10-num ${enemy.brokenTurns > 0 ? 'broken' : ''}`} title="重岩护甲层数">
+                <b>{enemy.brokenTurns > 0 ? '破' : enemy.armorStacks}</b>
+              </span>
+              <strong>{enemy.name}</strong>
+              <span className={`v8-wax-chip ${isBoss ? 'wine' : ''}`}>
+                {isBoss ? '区域领主' : enemy.nicheLabel}
+              </span>
+              <span className="v17-enemy-hp v10-num">{enemy.hp} / {enemy.maxHp}</span>
+            </div>
+
+            <div className="v8-blade-bar hp">
+              <div className={`v8-blade-track ${styles.trailTrack}`} style={{ width: '100%', height: 9 }}>
+                <div className={styles.hpGhost} style={{ width: `${enemyHpTrail}%` }} />
+                <div className="v8-blade-fill hp" style={{ width: `${enemyHpPct}%`, position: 'relative', zIndex: 2 }} />
+              </div>
+            </div>
+
+            <div className="v17-enemy-foot">
+              <ArmorCrystalRow
+                stacks={enemy.armorStacks}
+                maxDisplay={Math.max(monsterData.initialArmorStacks, 4)}
+                brokenTurns={enemy.brokenTurns}
+              />
+              <div className="ledger-chips">
+                {monsterData.traits.includes('HIGH_SPEED') && <span className="v8-wax-chip">高敏易闪避</span>}
+                {enemy.burrowed && <span className="v8-wax-chip">钻地规避中</span>}
+                {enemy.isCharged && <span className="v8-wax-chip wine">已蓄力（破甲可断）</span>}
+                {enemy.dot && (
+                  <span className="v8-wax-chip moss">腐蚀 -{enemy.dot.damagePerTurn}({enemy.dot.remainingTurns})</span>
+                )}
+              </div>
             </div>
           </div>
         </div>
+
+        {/* 共享前景斜射日光与地尘光雾层：轻扫过主角与魔物周身，把背景、角色、魔物融进同一束光线与空气中 */}
+        <div className={styles.stageGodrays} aria-hidden="true" />
+        <div className={styles.groundAtmosphere} aria-hidden="true" />
       </div>
 
-      {/* 3. 左下角：放大版雕金圆形主角勋章 + 刃形血蓝条 + V18 碧蓝幻想风雕金手绘技能铭牌 */}
-      <div className="v17-player-stage v18-player-stage">
+      {/* 3. 贴底完全无黑框操作区：左侧无框角色状态 + 紧邻横向雕金技能铭牌 + 药水与施放刃键 */}
+      <div className={`v17-player-stage v18-player-stage ${styles.framelessFooter}`}>
+        <div
+          key={enemyPhase && hitFx ? `hud-hurt-${hitFx.key}` : playerPhase && hitFx ? `hud-act-${hitFx.key}` : 'hud-idle'}
+          className={`v16-hero-hud v17-hero-hud ${styles.framelessHeroVitals} ${
+            enemyPhase && hitFx && hitFx.enemyDmg > 0 ? styles.heroHurt : ''
+          }`}
+          aria-label="开拓者战斗状态"
+        >
+          <div className="v16-blade-gauges">
+            <div className="v16-hero-title-line">
+              <span className={`${styles.inlineLv} v10-num`}>Lv.{gameState.player.level}</span>
+              <strong>{gameState.player.name}</strong>
+              <span>{player.className}</span>
+            </div>
+            <div className={`${styles.heroAttrSub} v10-num`}>
+              攻 {player.atk} · 魔 {player.matk} · 防 {effectiveDef} · 速 {player.spd}
+            </div>
+
+            <div className="v8-blade-bar hp">
+              <div className={`v8-blade-track v16-hp-track ${styles.trailTrack}`}>
+                <div className={styles.hpGhost} style={{ width: `${playerHpTrail}%` }} />
+                <div className="v8-blade-fill hp" style={{ width: `${playerHpPct}%`, position: 'relative', zIndex: 2 }} />
+              </div>
+              <span className="v8-blade-val v10-num">{player.hp}/{player.maxHp}</span>
+            </div>
+
+            <div className="v8-blade-bar eth">
+              <div className="v8-blade-track v16-eth-track">
+                <div className="v8-blade-fill eth" style={{ width: `${playerEthPct}%` }} />
+              </div>
+              <span className="v8-blade-val v10-num">{player.ether}/{player.maxEther}</span>
+            </div>
+
+            {(player.shield > 0 ||
+              player.chanting ||
+              player.enchant ||
+              player.counterStance ||
+              player.corrodedTurns > 0) && (
+              <div className="ledger-chips" style={{ marginTop: 2 }}>
+                {player.shield > 0 && <span className="v8-wax-chip moss">护盾 {player.shield}</span>}
+                {player.chanting && <span className="v8-wax-chip">[咏唱] {player.chanting.skillName}</span>}
+                {player.enchant && (
+                  <span className="v8-wax-chip wine">
+                    [附魔] {player.enchant.skillName}({player.enchant.remainingTurns})
+                  </span>
+                )}
+                {player.counterStance && (
+                  <span className="v8-wax-chip moss">
+                    [反击] 减伤{Math.round(player.counterStance.damageReduction * 100)}%
+                  </span>
+                )}
+                {player.corrodedTurns > 0 && <span className="v8-wax-chip wine">腐蚀({player.corrodedTurns})</span>}
+              </div>
+            )}
+          </div>
+        </div>
+
         {ongoing && (
-          <div className="v18-gbf-deck" aria-label="碧蓝雕金手绘战技铭牌">
-            {/* 选中技策 1 行战术简报飘带（羽化星夜蓝金，不占纵向空间） */}
-            <div className="v18-gbf-brief">
+          <div className={`v18-gbf-deck ${styles.framelessDeck}`} aria-label="碧蓝雕金手绘战技铭牌">
+            {/* 选中技策 1 行无黑框纯净浮字说明 */}
+            <div className={`v18-gbf-brief ${styles.framelessBrief}`}>
               <div className="v18-brief-line">
                 <strong className="v18-brief-name">
                   {player.chanting ? `✦ 咏唱就绪 · ${player.chanting.skillName}` : activeSkill.name}
@@ -798,8 +984,8 @@ export default function CombatModule() {
               </div>
             </div>
 
-            {/* 横向 4 枚大号鎏金雕花彩绘技能图框 + 同材质手绘药水槽 + 双尖绯红施放刃键 */}
-            <div className="v18-gbf-row">
+            {/* 单排紧凑横向：技能铭牌 + 药水 + 施放刃键 */}
+            <div className={`v18-gbf-row ${styles.framelessRow}`}>
               {!player.chanting ? (
                 <div className="v18-gbf-plates" role="radiogroup" aria-label="战术技能铭牌">
                   {classSkills.map((sk, idx) => {
@@ -850,7 +1036,15 @@ export default function CombatModule() {
                         }}
                       >
                         {counterHint && (
-                          <span className={`cbt-counter-tip tone-${counterHint.tone}`}>
+                          <span
+                            className={`${styles.counterTip} ${
+                              counterHint.tone === 'crimson'
+                                ? styles.counterTipCrimson
+                                : counterHint.tone === 'emerald'
+                                  ? styles.counterTipEmerald
+                                  : styles.counterTipGold
+                            }`}
+                          >
                             ★ {counterHint.label}
                           </span>
                         )}
@@ -895,7 +1089,7 @@ export default function CombatModule() {
                 </div>
               )}
 
-              <div className="v18-gbf-subbar">
+              <div className={`v18-gbf-subbar ${styles.framelessSubbar}`}>
                 <div className="v18-gbf-potions">
                   {CONSUMABLES_DATA.map((cons) => {
                     const act: CombatAction = { type: 'USE_CONSUMABLE', consumableId: cons.id };
@@ -944,85 +1138,6 @@ export default function CombatModule() {
             </div>
           </div>
         )}
-
-        {/* 左下角：放大版城镇同款雕金圆形主角勋章 + 原版高清二次元主角立绘 + 刃形血蓝条 */}
-        <div className="v16-hero-hud v17-hero-hud" aria-label="开拓者雕金战斗状态">
-          <div
-            key={enemyPhase && hitFx ? `medallion-hurt-${hitFx.key}` : playerPhase && hitFx ? `medallion-act-${hitFx.key}` : 'medallion-idle'}
-            className={`v16-hero-medallion ${
-              enemyPhase && hitFx && hitFx.enemyDmg > 0 ? 'cbt-hero-hurt' : ''
-            } ${playerPhase && hitFx && (hitFx.vfxKind === 'heal' || hitFx.vfxKind === 'counter') ? 'buff' : ''}`}
-          >
-            <div className="v16-medallion-mask v17-medallion-mask">
-              <img
-                src={ART_ASSET_OVERRIDES[player.classId]}
-                alt={player.className}
-                className="v16-medallion-img v17-medallion-img"
-              />
-            </div>
-            <img
-              src={portraitMedallionUrl}
-              alt=""
-              aria-hidden="true"
-              className="v16-medallion-ring"
-            />
-            <span className="v16-level-wax v10-num">{gameState.player.level}</span>
-
-            {(playerPhase || enemyPhase) && hitFx && (
-              <HeroAuraVfx kind={hitFx.vfxKind} tookHit={enemyPhase && hitFx.enemyDmg > 0} />
-            )}
-            {enemyPhase && hitFx && hitFx.countered && (
-              <div className="v13-hero-counter-pop" aria-hidden="true">
-                反击!
-              </div>
-            )}
-          </div>
-
-          <div className="v16-blade-gauges">
-            <div className="v16-hero-title-line">
-              <strong>{gameState.player.name}</strong>
-              <span>{player.className}</span>
-              <em className="v10-num">攻 {player.atk} · 魔 {player.matk} · 防 {effectiveDef} · 速 {player.spd}</em>
-            </div>
-
-            <div className="v8-blade-bar hp">
-              <div className="v8-blade-track v16-hp-track cbt-trail-track">
-                <div className="cbt-hp-ghost" style={{ width: `${playerHpTrail}%` }} />
-                <div className="v8-blade-fill hp" style={{ width: `${playerHpPct}%`, position: 'relative', zIndex: 2 }} />
-              </div>
-              <span className="v8-blade-val v10-num">{player.hp}/{player.maxHp}</span>
-            </div>
-
-            <div className="v8-blade-bar eth">
-              <div className="v8-blade-track v16-eth-track">
-                <div className="v8-blade-fill eth" style={{ width: `${playerEthPct}%` }} />
-              </div>
-              <span className="v8-blade-val v10-num">{player.ether}/{player.maxEther}</span>
-            </div>
-
-            {(player.shield > 0 ||
-              player.chanting ||
-              player.enchant ||
-              player.counterStance ||
-              player.corrodedTurns > 0) && (
-              <div className="ledger-chips" style={{ marginTop: 3 }}>
-                {player.shield > 0 && <span className="v8-wax-chip moss">护盾 {player.shield}</span>}
-                {player.chanting && <span className="v8-wax-chip">[咏唱] {player.chanting.skillName}</span>}
-                {player.enchant && (
-                  <span className="v8-wax-chip wine">
-                    [附魔] {player.enchant.skillName}({player.enchant.remainingTurns})
-                  </span>
-                )}
-                {player.counterStance && (
-                  <span className="v8-wax-chip moss">
-                    [反击] 减伤{Math.round(player.counterStance.damageReduction * 100)}%
-                  </span>
-                )}
-                {player.corrodedTurns > 0 && <span className="v8-wax-chip wine">腐蚀({player.corrodedTurns})</span>}
-              </div>
-            )}
-          </div>
-        </div>
       </div>
 
       {/* 居中战果与战利品结算卷轴 */}

@@ -1,9 +1,6 @@
-/**
- * 《卡莱恩编年史》音频引擎：
- * 1. NPC 本地神经中文语音 MP3 播放（缺失时温和回退 speechSynthesis）
- * 2. 战斗打击拟音引擎（Web Audio 滤波噪声 + 低频冲击 + 破甲碎裂 + 魔法共鸣 + 胜利号角）
- *    使用多层次包络与带通滤波，告别单调刺耳蜂鸣，给予清脆厚重的回合击打反馈。
- */
+import { getNodeById } from '../../engine/data.ts';
+import { useGameStore } from '../../state/gameStore.ts';
+import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
 
 export type NpcVoiceKey =
   | 'guild_greet_1'
@@ -44,186 +41,246 @@ export type NpcVoiceKey =
   | 'blacksmith_chat_4';
 
 export type CombatSfxKind =
-  | 'slash'
-  | 'break'
-  | 'arcane'
-  | 'counter'
-  | 'enemy_hit'
-  | 'heal'
-  | 'evade'
-  | 'victory'
-  | 'defeat';
+  | 'slash' | 'hit_armor' | 'break' | 'arcane' | 'counter' | 'enemy_hit' | 'heal'
+  | 'evade' | 'victory' | 'defeat' | 'bow' | 'enchant' | 'quest' | 'quest_complete' | 'travel'
+  | 'ui_open' | 'ui_click' | 'forge' | 'coin';
 
+type SfxSlot =
+  | 'ui_open_1' | 'ui_click_1' | 'slash_1' | 'bow_1' | 'hit_armor_1' | 'break_1'
+  | 'counter_1' | 'arcane_1' | 'enchant_1' | 'enemy_hit_1' | 'evade_1' | 'heal_1'
+  | 'forge_hammer_1' | 'coin_1' | 'quest_accept_1' | 'quest_complete_1' | 'travel_1';
+type RegionLoop = 'town' | 'moss' | 'gorge' | 'frost';
+
+const SFX: Readonly<Record<CombatSfxKind, SfxSlot | null>> = {
+  slash: 'slash_1', hit_armor: 'hit_armor_1', break: 'break_1', arcane: 'arcane_1',
+  counter: 'counter_1', enemy_hit: 'enemy_hit_1', heal: 'heal_1', evade: 'evade_1',
+  victory: 'quest_complete_1', defeat: null, bow: 'bow_1', enchant: 'enchant_1',
+  quest: 'quest_accept_1', quest_complete: 'quest_complete_1', travel: 'travel_1',
+  ui_open: 'ui_open_1', ui_click: 'ui_click_1', forge: 'forge_hammer_1', coin: 'coin_1',
+};
+const REGION_LOOPS: Readonly<Partial<Record<string, RegionLoop>>> = {
+  region_greythorn: 'town', region_moss_trail: 'moss',
+  region_red_iron_gorge: 'gorge', region_froststar_rift: 'frost',
+};
+const TOWN_ACTIONS: Partial<Record<NpcVoiceKey, CombatSfxKind>> = {
+  blacksmith_craft: 'forge', blacksmith_smelt: 'forge', market_buy: 'coin', market_sell: 'coin',
+  guild_accept: 'quest', guild_complete: 'quest_complete',
+};
+const AUDIO_URLS = import.meta.glob(['./sfx/*.ogg', './bgm/*.ogg'], {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
 const VOICE_URL_MAP = import.meta.glob('./voices/*.mp3', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
 
+const SFX_AND_AMBIENCE_ENABLED = false;
+const SFX_SPACING = 0.095;
+const AMBIENCE_FADE = 0.28;
+const AMBIENCE_NOMINAL = 0.46;
+const AMBIENCE_DUCKED = 0.16;
+const WORKSPACE_SELECTOR = '.v7-stage-root';
 let activeAudio: HTMLAudioElement | null = null;
-let sharedAudioCtx: AudioContext | null = null;
-let noiseBufferCache: AudioBuffer | null = null;
+let mixer: {
+  ctx: AudioContext;
+  bus: DynamicsCompressorNode;
+  sfxBus: GainNode;
+  ambienceBus: GainNode;
+} | null = null;
+const decoded = new Map<string, Promise<AudioBuffer>>();
+const playing = new Set<AudioBufferSourceNode>();
+let queue = Promise.resolve();
+let nextSfxTime = 0;
+let muteRevision = 0;
+let desiredLoop: RegionLoop | null = null;
+let activeLoop: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
+let townActionCommitted = false;
 
-function getAudioContext(): AudioContext | null {
+function getMixer() {
   if (typeof window === 'undefined') return null;
-  const Ctx =
-    window.AudioContext ??
-    (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-  if (!Ctx) return null;
-  if (!sharedAudioCtx) {
-    sharedAudioCtx = new Ctx();
+  const Context = window.AudioContext ??
+    (window as Window & { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Context) return null;
+  if (!mixer) {
+    const ctx = new Context();
+    const bus = ctx.createDynamicsCompressor();
+    bus.threshold.value = -15;
+    bus.knee.value = 12;
+    bus.ratio.value = 5;
+    bus.attack.value = 0.003;
+    bus.release.value = 0.16;
+    bus.connect(ctx.destination);
+
+    const sfxBus = ctx.createGain();
+    sfxBus.gain.value = 0.92;
+    sfxBus.connect(bus);
+
+    const ambienceBus = ctx.createGain();
+    ambienceBus.gain.value = 1.0;
+    ambienceBus.connect(bus);
+
+    mixer = { ctx, bus, sfxBus, ambienceBus };
   }
-  if (sharedAudioCtx.state === 'suspended') {
-    void sharedAudioCtx.resume().catch(() => {});
-  }
-  return sharedAudioCtx;
+  if (mixer.ctx.state === 'suspended') void mixer.ctx.resume().catch(() => {});
+  return mixer;
 }
 
-function getNoiseBuffer(ctx: AudioContext): AudioBuffer {
-  if (noiseBufferCache && noiseBufferCache.sampleRate === ctx.sampleRate) {
-    return noiseBufferCache;
-  }
-  const length = Math.floor(ctx.sampleRate * 0.5);
-  const buffer = ctx.createBuffer(1, length, ctx.sampleRate);
-  const data = buffer.getChannelData(0);
-  for (let i = 0; i < length; i++) {
-    data[i] = Math.random() * 2 - 1;
-  }
-  noiseBufferCache = buffer;
-  return buffer;
-}
-
-function triggerNoiseBurst(
-  ctx: AudioContext,
-  now: number,
-  duration: number,
-  filterType: BiquadFilterType,
-  freqStart: number,
-  freqEnd: number,
-  q: number,
-  peakGain: number,
-): void {
-  const src = ctx.createBufferSource();
-  src.buffer = getNoiseBuffer(ctx);
-  const filter = ctx.createBiquadFilter();
-  filter.type = filterType;
-  filter.Q.value = q;
-  filter.frequency.setValueAtTime(freqStart, now);
-  filter.frequency.exponentialRampToValueAtTime(Math.max(40, freqEnd), now + duration);
-
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(peakGain, now + 0.012);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-  src.connect(filter);
-  filter.connect(gain);
-  gain.connect(ctx.destination);
-  src.start(now);
-  src.stop(now + duration + 0.02);
-}
-
-function triggerTone(
-  ctx: AudioContext,
-  now: number,
-  duration: number,
-  type: OscillatorType,
-  freqStart: number,
-  freqEnd: number,
-  peakGain: number,
-): void {
-  const osc = ctx.createOscillator();
-  osc.type = type;
-  osc.frequency.setValueAtTime(freqStart, now);
-  if (freqEnd !== freqStart) {
-    osc.frequency.exponentialRampToValueAtTime(Math.max(30, freqEnd), now + duration);
-  }
-  const gain = ctx.createGain();
-  gain.gain.setValueAtTime(0.001, now);
-  gain.gain.linearRampToValueAtTime(peakGain, now + 0.015);
-  gain.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-  osc.connect(gain);
-  gain.connect(ctx.destination);
-  osc.start(now);
-  osc.stop(now + duration + 0.02);
-}
-
-/**
- * 播放战斗打击与反馈音效（短促、厚重、分层次，零刺耳蜂鸣）
- */
-export function playCombatSfx(kind: CombatSfxKind, enabled = true): void {
-  if (!enabled) return;
-  const ctx = getAudioContext();
-  if (!ctx) return;
+function setAmbienceDucked(ducked: boolean): void {
+  if (!mixer) return;
+  const { ctx, ambienceBus } = mixer;
   const now = ctx.currentTime;
-
-  try {
-    switch (kind) {
-      case 'slash': {
-        // 刀锋破空 + 厚重斩击低频落点
-        triggerNoiseBurst(ctx, now, 0.14, 'bandpass', 2600, 720, 1.8, 0.24);
-        triggerTone(ctx, now + 0.02, 0.14, 'triangle', 175, 58, 0.28);
-        triggerTone(ctx, now + 0.01, 0.09, 'sine', 920, 320, 0.09);
-        break;
-      }
-      case 'break': {
-        // 破防重击：低音冲击 + 岩甲碎裂清脆高频共振
-        triggerTone(ctx, now, 0.28, 'sine', 130, 36, 0.42);
-        triggerNoiseBurst(ctx, now, 0.24, 'highpass', 1800, 650, 1.2, 0.30);
-        triggerTone(ctx, now + 0.03, 0.24, 'triangle', 1240, 620, 0.14);
-        triggerTone(ctx, now + 0.06, 0.28, 'sine', 1680, 940, 0.11);
-        break;
-      }
-      case 'arcane': {
-        // 星素奥术爆发：柔和五度共鸣和弦 + 能量扩散
-        triggerNoiseBurst(ctx, now, 0.26, 'bandpass', 900, 2400, 2.2, 0.15);
-        triggerTone(ctx, now, 0.30, 'sine', 440, 660, 0.14);
-        triggerTone(ctx, now + 0.03, 0.32, 'triangle', 659.25, 880, 0.10);
-        break;
-      }
-      case 'counter': {
-        // 举盾/架势金属清响
-        triggerTone(ctx, now, 0.22, 'triangle', 520, 390, 0.18);
-        triggerTone(ctx, now + 0.01, 0.18, 'sine', 1040, 780, 0.10);
-        break;
-      }
-      case 'enemy_hit': {
-        // 敌方利爪/重击闷响
-        triggerTone(ctx, now, 0.19, 'sine', 110, 42, 0.34);
-        triggerNoiseBurst(ctx, now, 0.15, 'lowpass', 780, 180, 1.0, 0.26);
-        break;
-      }
-      case 'heal': {
-        // 温润竖琴上行三音
-        triggerTone(ctx, now, 0.24, 'sine', 523.25, 523.25, 0.11);
-        triggerTone(ctx, now + 0.07, 0.24, 'sine', 659.25, 659.25, 0.11);
-        triggerTone(ctx, now + 0.14, 0.30, 'sine', 783.99, 783.99, 0.12);
-        break;
-      }
-      case 'evade': {
-        triggerNoiseBurst(ctx, now, 0.12, 'bandpass', 1400, 3200, 2.4, 0.14);
-        break;
-      }
-      case 'victory': {
-        // 凯旋/晋升三和弦号角铃音
-        triggerTone(ctx, now, 0.35, 'triangle', 440, 440, 0.12);
-        triggerTone(ctx, now + 0.1, 0.38, 'triangle', 554.37, 554.37, 0.12);
-        triggerTone(ctx, now + 0.2, 0.55, 'triangle', 659.25, 659.25, 0.15);
-        triggerTone(ctx, now + 0.2, 0.55, 'sine', 880, 880, 0.09);
-        break;
-      }
-      case 'defeat': {
-        triggerTone(ctx, now, 0.38, 'triangle', 261.63, 196, 0.14);
-        triggerTone(ctx, now + 0.18, 0.48, 'sine', 196, 146.83, 0.12);
-        break;
-      }
-    }
-  } catch {
-    // 忽略浏览器音频策略异常
-  }
+  const target = ducked ? AMBIENCE_DUCKED / AMBIENCE_NOMINAL : 1.0;
+  ambienceBus.gain.cancelScheduledValues(now);
+  ambienceBus.gain.setTargetAtTime(target, now, ducked ? 0.08 : 0.22);
 }
+
+function loadBuffer(ctx: AudioContext, url: string): Promise<AudioBuffer> {
+  const cached = decoded.get(url);
+  if (cached) return cached;
+  const pending = fetch(url).then((response) => {
+    if (!response.ok) throw new Error(`Audio unavailable (${response.status}): ${url}`);
+    return response.arrayBuffer();
+  }).then((bytes) => ctx.decodeAudioData(bytes)).catch((error: unknown) => {
+    decoded.delete(url);
+    throw error;
+  });
+  decoded.set(url, pending);
+  return pending;
+}
+
+/** Plays a single sampled cue. Consecutive cues keep their order and spacing. */
+export function playCombatSfx(kind: CombatSfxKind, enabled = true): void {
+  if (!SFX_AND_AMBIENCE_ENABLED) return;
+  const slot = SFX[kind];
+  if (!enabled || !useUiSettingsStore.getState().voiceEnabled || !slot) return;
+  const url = AUDIO_URLS[`./sfx/${slot}.ogg`];
+  if (!url) return;
+  const audio = getMixer();
+  if (!audio) return;
+  const { ctx, sfxBus } = audio;
+  const revision = muteRevision;
+  const ready = loadBuffer(ctx, url).catch(() => null);
+  queue = queue.then(async () => {
+    const buffer = await ready;
+    if (!buffer || revision !== muteRevision) return;
+    const start = Math.max(ctx.currentTime + 0.006, nextSfxTime);
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.playbackRate.value = 0.95 + Math.random() * 0.10;
+    source.connect(sfxBus);
+    source.onended = () => {
+      source.disconnect();
+      playing.delete(source);
+    };
+    source.start(start);
+    playing.add(source);
+    nextSfxTime = start + SFX_SPACING;
+  }).catch(() => {});
+}
+
+function syncAmbience(): void {
+  if (!SFX_AND_AMBIENCE_ENABLED) return;
+  const { gameState } = useGameStore.getState();
+  const enabled = useUiSettingsStore.getState().voiceEnabled;
+  const node = gameState?.world.currentNodeId;
+  const next = enabled && node && document.querySelector(`#root > ${WORKSPACE_SELECTOR}`)
+    ? REGION_LOOPS[getNodeById(node).regionId] ?? null
+    : null;
+  if (next === desiredLoop || !mixer) return;
+  desiredLoop = next;
+  const { ctx, ambienceBus } = mixer;
+  if (activeLoop) {
+    const { gain, source } = activeLoop;
+    gain.gain.cancelScheduledValues(ctx.currentTime);
+    gain.gain.setTargetAtTime(0, ctx.currentTime, AMBIENCE_FADE / 5);
+    source.stop(ctx.currentTime + AMBIENCE_FADE);
+    activeLoop = null;
+  }
+  const url = next && AUDIO_URLS[`./bgm/${next}.ogg`];
+  if (!url) return;
+  void loadBuffer(ctx, url).then((buffer) => {
+    if (desiredLoop !== next || activeLoop) return;
+    const source = ctx.createBufferSource();
+    source.buffer = buffer;
+    source.loop = true;
+    const gain = ctx.createGain();
+    gain.gain.setValueAtTime(0, ctx.currentTime);
+    gain.gain.linearRampToValueAtTime(AMBIENCE_NOMINAL, ctx.currentTime + AMBIENCE_FADE);
+    source.connect(gain).connect(ambienceBus);
+    source.onended = () => {
+      source.disconnect();
+      gain.disconnect();
+    };
+    source.start();
+    activeLoop = { source, gain };
+  }).catch(() => {
+    if (desiredLoop === next) desiredLoop = null;
+  });
+}
+
+function bindGameAudio(): void {
+  if (!SFX_AND_AMBIENCE_ENABLED) return;
+  const root = document.getElementById('root');
+  if (!root) return;
+  // The route lives in App, outside the store. Observe only the workspace
+  // mount, not its contents, so a loaded save is silent on the title screen.
+  const routeObserver = new MutationObserver(syncAmbience);
+  routeObserver.observe(root, { childList: true });
+  const unlock = () => {
+    if (useUiSettingsStore.getState().voiceEnabled && getMixer()) syncAmbience();
+  };
+  const onClick = (event: MouseEvent) => {
+    unlock();
+    if (!(event.target instanceof Element)) return;
+    const button = event.target.closest('button:enabled');
+    if (!button?.closest(WORKSPACE_SELECTOR)) return;
+    if (button.matches('.zen-nav-btn:not(.is-day):not(.active)')) playCombatSfx('ui_open');
+    if (button.matches('.zen-sys-btn, .zen-nav-btn.is-day')) playCombatSfx('ui_click');
+  };
+  document.addEventListener('click', onClick, true);
+  document.addEventListener('keydown', unlock, true);
+  const stopGame = useGameStore.subscribe((state, previous) => {
+    if (state.gameState !== previous.gameState && state.gameState && state.notice?.type === 'success') {
+      // The facility commits its action just before starting the NPC line.
+      // A manual replay of that line must not replay the transaction foley.
+      townActionCommitted = true;
+      queueMicrotask(() => { townActionCommitted = false; });
+    }
+    if (state.gameState?.world.currentNodeId !== previous.gameState?.world.currentNodeId) {
+      if (state.gameState?.world.currentNodeId && previous.gameState?.world.currentNodeId) {
+        playCombatSfx('travel');
+      }
+      syncAmbience();
+    }
+  });
+  const stopPrefs = useUiSettingsStore.subscribe((state, previous) => {
+    if (state.voiceEnabled === previous.voiceEnabled) return;
+    if (!state.voiceEnabled) {
+      muteRevision++;
+      queue = Promise.resolve();
+      nextSfxTime = 0;
+      for (const source of playing) source.stop();
+      playing.clear();
+    } else {
+      unlock();
+    }
+    syncAmbience();
+  });
+  import.meta.hot?.dispose(() => {
+    routeObserver.disconnect();
+    document.removeEventListener('click', onClick, true);
+    document.removeEventListener('keydown', unlock, true);
+    stopGame();
+    stopPrefs();
+    void mixer?.ctx.close().catch(() => {});
+  });
+}
+
+if (typeof document !== 'undefined') bindGameAudio();
 
 export function stopNpcVoice(): void {
+  setAmbienceDucked(false);
   if (activeAudio) {
     try {
       activeAudio.pause();
@@ -258,21 +315,33 @@ export function playNpcVoice(
 
   stopNpcVoice();
 
+  const cue = TOWN_ACTIONS[key];
+  if (cue && townActionCommitted) {
+    townActionCommitted = false;
+    playCombatSfx(cue);
+  }
+
   const url = VOICE_URL_MAP[`./voices/${key}.mp3`];
   if (url && typeof Audio !== 'undefined') {
     const audio = new Audio(url);
     audio.volume = 0.9;
     activeAudio = audio;
-    audio.onplay = () => options?.onStart?.();
+    audio.onplay = () => {
+      setAmbienceDucked(true);
+      options?.onStart?.();
+    };
     audio.onended = () => {
       if (activeAudio === audio) activeAudio = null;
+      setAmbienceDucked(false);
       options?.onEnd?.();
     };
     audio.onerror = () => {
       if (activeAudio === audio) activeAudio = null;
+      setAmbienceDucked(false);
       options?.onEnd?.();
     };
     void audio.play().catch(() => {
+      setAmbienceDucked(false);
       options?.onEnd?.();
     });
     return;
@@ -282,11 +351,21 @@ export function playNpcVoice(
     try {
       const utter = new SpeechSynthesisUtterance(options.fallbackText);
       utter.lang = 'zh-CN';
-      utter.onstart = () => options?.onStart?.();
-      utter.onend = () => options?.onEnd?.();
-      utter.onerror = () => options?.onEnd?.();
+      utter.onstart = () => {
+        setAmbienceDucked(true);
+        options?.onStart?.();
+      };
+      utter.onend = () => {
+        setAmbienceDucked(false);
+        options?.onEnd?.();
+      };
+      utter.onerror = () => {
+        setAmbienceDucked(false);
+        options?.onEnd?.();
+      };
       window.speechSynthesis.speak(utter);
     } catch {
+      setAmbienceDucked(false);
       options?.onEnd?.();
     }
   } else {
