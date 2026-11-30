@@ -1,0 +1,749 @@
+/* ============================================================================
+   《卡莱恩编年史》Phase A + Phase B 视觉统一、响应式加固与战斗打击感专篇
+   设计共识：外黑铁镶铜切角框 + 内深暖烟熏羊皮 (Obsidian-Framed Dark Aged Vellum)
+   ============================================================================ */
+
+:root {
+  --v21-obsidian: #120e0c;
+  --v21-obsidian-glass: rgba(18, 14, 12, 0.88);
+  --v21-vellum-deep: #1e1814;
+  --v21-vellum-surface: #27201a;
+  --v21-vellum-elevated: #312820;
+  --v21-vellum-ink: #f0e4cc;
+  --v21-vellum-muted: #bba98d;
+  --v21-vellum-faint: #8f7e65;
+  --v21-brass: #c9a259;
+  --v21-brass-bright: #e7c986;
+  --v21-brass-line: rgba(201, 162, 89, 0.34);
+  --v21-brass-line-strong: rgba(231, 201, 134, 0.56);
+  --v21-wax: #9c2b3b;
+  --v21-wax-bright: #be3a4c;
+  --v21-emerald: #63b583;
+  --v21-ether: #7cb4eb;
+}
+
+/* ---------- 1. 全局横向溢出锁死（彻底消灭窄视口右侧纯黑死区） ---------- */
+html,
+body,
+#root,
+.v7-stage-root {
+  max-width: 100vw;
+  overflow-x: hidden;
+}
+
+.v7-world-layer {
+  transition: transform 180ms cubic-bezier(0.22, 1, 0.36, 1),
+    filter 180ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.v7-world-layer.receded {
+  transform: scale(0.986);
+  filter: blur(8px) brightness(0.42);
+}
+
+/* ---------- 2. 全局 Toast 移至右上铜币下方（绝不遮挡顶栏与设施标题） ---------- */
+.v4-toast.tac-frame {
+  top: 66px !important;
+  right: 22px !important;
+  left: auto !important;
+  transform: none !important;
+  max-width: min(420px, calc(100vw - 44px)) !important;
+  background: linear-gradient(135deg, rgba(28, 22, 18, 0.96), rgba(18, 14, 11, 0.96)) !important;
+  border: 1px solid var(--v21-brass-line-strong) !important;
+  border-left: 3px solid var(--v21-brass) !important;
+  color: var(--v21-vellum-ink) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.56) !important;
+  backdrop-filter: blur(10px);
+  animation: v21-toast-in 220ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+  z-index: 260 !important;
+}
+
+.v4-toast.tac-frame.error {
+  border-left-color: var(--v21-wax-bright) !important;
+}
+
+.v4-toast.tac-frame.success {
+  border-left-color: var(--v21-emerald) !important;
+}
+
+@keyframes v21-toast-in {
+  from {
+    opacity: 0;
+    transform: translateX(20px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* ---------- 3. 顶栏瘦身 + 左下/右侧可读性墨韵衬底 + 底部黑铁切角 Dock ---------- */
+.zen-top-hud {
+  padding: 12px 22px !important;
+  gap: 12px;
+  background: linear-gradient(180deg, rgba(14, 11, 9, 0.72) 0%, rgba(14, 11, 9, 0.28) 68%, transparent 100%);
+}
+
+.zen-top-right {
+  gap: 10px !important;
+  flex-shrink: 0;
+}
+
+.v21-top-day-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 11px !important;
+  border-radius: 3px;
+  background: rgba(24, 18, 14, 0.72) !important;
+  border: 1px solid var(--v21-brass-line) !important;
+  color: var(--v21-brass-bright) !important;
+  white-space: nowrap;
+}
+
+.v21-top-day-btn:hover {
+  background: rgba(42, 31, 22, 0.88) !important;
+  border-color: var(--v21-brass-line-strong) !important;
+}
+
+/* 底部居中黑铁切角边缘 Dock */
+.v21-edge-dock {
+  position: fixed;
+  bottom: 16px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 42;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 6px 10px;
+  background: linear-gradient(180deg, rgba(24, 19, 16, 0.92), rgba(14, 11, 9, 0.94));
+  border: 1px solid var(--v21-brass-line);
+  clip-path: polygon(10px 0, calc(100% - 10px) 0, 100% 10px, 100% 100%, 0 100%, 0 10px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.58), inset 0 1px 0 rgba(231, 201, 134, 0.16);
+  backdrop-filter: blur(12px);
+  max-width: calc(100vw - 32px);
+}
+
+.v21-dock-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border: 1px solid transparent;
+  border-radius: 2px;
+  background: transparent;
+  color: var(--v21-vellum-ink);
+  font-family: var(--font-serif);
+  font-size: 0.84rem;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 140ms ease, border-color 140ms ease, color 140ms ease, transform 140ms ease;
+}
+
+.v21-dock-btn:hover,
+.v21-dock-btn.active {
+  background: rgba(201, 162, 89, 0.14);
+  border-color: var(--v21-brass-line);
+  color: var(--v21-brass-bright);
+  transform: translateY(-1px);
+}
+
+.v21-dock-btn .zen-nav-dot {
+  position: absolute;
+  top: 4px;
+  right: 4px;
+}
+
+/* 左下角生存条 + 右侧行动栏加装柔和暗色羽化衬底，解决亮景白字看不清 */
+.zen-hero {
+  padding: 10px 16px 10px 10px !important;
+  border-radius: 8px;
+  background: linear-gradient(90deg, rgba(16, 12, 10, 0.84) 0%, rgba(16, 12, 10, 0.66) 76%, transparent 100%) !important;
+  backdrop-filter: blur(4px);
+}
+
+.zen-action-rail {
+  padding: 14px 16px 14px 28px !important;
+  border-radius: 6px;
+  background: linear-gradient(270deg, rgba(14, 11, 9, 0.84) 0%, rgba(14, 11, 9, 0.56) 78%, transparent 100%) !important;
+}
+
+.zen-action-rail button:focus-visible {
+  outline: 1px solid var(--v21-brass-bright);
+  outline-offset: 2px;
+}
+
+@media (max-width: 1280px) {
+  .zen-action-rail {
+    bottom: 78px !important;
+  }
+  .v21-edge-dock {
+    left: auto;
+    right: 18px;
+    transform: none;
+    bottom: 14px;
+    padding: 5px 8px;
+    gap: 2px;
+  }
+  .v21-dock-btn {
+    padding: 6px 9px;
+    font-size: 0.78rem;
+    gap: 4px;
+  }
+}
+
+@media (max-width: 960px) {
+  .v21-edge-dock {
+    bottom: 10px;
+    right: 12px;
+  }
+  .v21-dock-btn span {
+    font-size: 0.74rem;
+  }
+}
+
+/* ---------- 4. 统一全局手账材质：外黑铁镶铜切角框 + 内深暖烟熏羊皮 ---------- */
+.editorial-drawer-backdrop {
+  background: rgba(8, 6, 5, 0.74) !important;
+  backdrop-filter: blur(8px) !important;
+}
+
+.editorial-drawer {
+  background: linear-gradient(180deg, var(--v21-vellum-surface) 0%, var(--v21-vellum-deep) 100%) !important;
+  border: 1px solid var(--v21-brass-line-strong) !important;
+  box-shadow: 0 24px 72px rgba(0, 0, 0, 0.74), inset 0 0 0 1px rgba(201, 162, 89, 0.14) !important;
+  color: var(--v21-vellum-ink) !important;
+}
+
+.editorial-drawer::before {
+  opacity: 0.08 !important;
+}
+
+.editorial-drawer-head h2,
+.editorial-drawer h3,
+.editorial-drawer h4,
+.editorial-drawer strong,
+.editorial-drawer .ledger-row-title,
+.editorial-drawer .tome-choice-label {
+  color: var(--v21-vellum-ink) !important;
+}
+
+.editorial-drawer-subtitle,
+.editorial-drawer p,
+.editorial-drawer .ledger-row-desc,
+.editorial-drawer .tome-page-sub,
+.editorial-drawer .tome-story-subtitle,
+.editorial-drawer .tome-choice-meta {
+  color: var(--v21-vellum-muted) !important;
+}
+
+.editorial-drawer .kicker-tag {
+  color: var(--v21-brass-bright) !important;
+}
+
+.editorial-drawer .tome-close-btn {
+  white-space: nowrap !important;
+  flex-shrink: 0 !important;
+  color: var(--v21-vellum-ink) !important;
+  border-color: var(--v21-brass-line) !important;
+  background: rgba(18, 14, 11, 0.55) !important;
+}
+
+.editorial-drawer .tome-close-btn:hover {
+  border-color: var(--v21-brass-bright) !important;
+  background: rgba(201, 162, 89, 0.16) !important;
+}
+
+.editorial-drawer .editorial-tabs {
+  border-bottom-color: var(--v21-brass-line) !important;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.editorial-drawer .editorial-tab {
+  color: var(--v21-vellum-muted) !important;
+  background: transparent !important;
+  white-space: nowrap;
+}
+
+.editorial-drawer .editorial-tab.active {
+  color: var(--v21-brass-bright) !important;
+  background: rgba(201, 162, 89, 0.14) !important;
+  border-color: var(--v21-brass-line-strong) !important;
+}
+
+.editorial-drawer .ledger-row,
+.editorial-drawer .codex-showcase-card,
+.editorial-drawer .tome-section-block,
+.editorial-drawer .tome-outcome-box,
+.editorial-drawer .tome-choice-btn,
+.editorial-drawer .option-group,
+.editorial-drawer .tome-codex-toc,
+.editorial-drawer .tome-codex-page {
+  background: rgba(18, 14, 11, 0.56) !important;
+  border-color: var(--v21-brass-line) !important;
+  color: var(--v21-vellum-ink) !important;
+}
+
+.editorial-drawer .tome-choice-btn:hover {
+  background: rgba(201, 162, 89, 0.14) !important;
+  border-color: var(--v21-brass-bright) !important;
+}
+
+.editorial-drawer .ink-stamp-badge,
+.editorial-drawer .status-tag,
+.editorial-drawer .codex-drop-pill,
+.editorial-drawer .tome-relation-pill {
+  background: rgba(49, 40, 32, 0.86) !important;
+  border-color: var(--v21-brass-line) !important;
+  color: var(--v21-brass-bright) !important;
+}
+
+.editorial-drawer .v4-input {
+  background: rgba(14, 11, 9, 0.82) !important;
+  border-color: var(--v21-brass-line) !important;
+  color: var(--v21-vellum-ink) !important;
+}
+
+.editorial-drawer .btn-ink-line {
+  color: var(--v21-vellum-ink) !important;
+  border-color: var(--v21-brass-line) !important;
+  background: rgba(20, 15, 12, 0.6) !important;
+}
+
+.editorial-drawer .btn-ink-line:hover {
+  border-color: var(--v21-brass-bright) !important;
+  background: rgba(201, 162, 89, 0.16) !important;
+}
+
+.editorial-drawer .option-segmented button {
+  background: rgba(18, 14, 11, 0.65) !important;
+  border-color: var(--v21-brass-line) !important;
+  color: var(--v21-vellum-muted) !important;
+}
+
+.editorial-drawer .option-segmented button.active {
+  background: rgba(156, 43, 59, 0.38) !important;
+  border-color: var(--v21-brass-bright) !important;
+  color: var(--v21-vellum-ink) !important;
+}
+
+/* 角色/行囊 (CharacterBagModal) 同步融入深暖烟熏羊皮 + 黑铁镶铜体系 */
+.cb-sanctuary {
+  background: radial-gradient(circle at 26% 18%, rgba(46, 36, 28, 0.96) 0%, rgba(22, 17, 14, 0.98) 68%, rgba(14, 11, 9, 0.99) 100%) !important;
+  border: 1px solid var(--v21-brass-line-strong) !important;
+}
+
+.cb-section,
+.cb-inspector-card,
+.cb-stat-box {
+  background: rgba(39, 32, 26, 0.72) !important;
+  border-color: var(--v21-brass-line) !important;
+}
+
+/* 北境舆图弹窗按钮禁止「时）」孤字折行 */
+.v7-atlas-backdrop button,
+.atlas-go-btn {
+  white-space: nowrap;
+}
+
+/* ---------- 5. 城镇四大设施防透底 + 铁匠铺中窄屏防截断 ---------- */
+.v11-facility-modal {
+  background: #0e0b09 !important;
+  animation-duration: 160ms !important;
+}
+
+.v11-facility-bg,
+.v13-facility-bg {
+  background: #0e0b09 !important;
+}
+
+.v13-facility-scrim {
+  background: linear-gradient(90deg, rgba(14, 11, 9, 0.22) 0%, rgba(14, 11, 9, 0.76) 38%, rgba(14, 11, 9, 0.92) 64%, rgba(14, 11, 9, 0.96) 100%) !important;
+}
+
+/* 铁匠铺主从响应式：绝不把蓝图名字挤成「萃…」 */
+.v10-forge-bench {
+  grid-template-columns: minmax(250px, 0.95fr) minmax(300px, 1.15fr) !important;
+  gap: 14px !important;
+}
+
+.v10-forge-list {
+  min-width: 240px;
+}
+
+@media (max-width: 1320px) {
+  .v13-facility-grid {
+    grid-template-columns: minmax(230px, 28%) minmax(0, 1fr) !important;
+    gap: 14px !important;
+  }
+}
+
+@media (max-width: 1080px) {
+  .v13-facility-grid {
+    grid-template-columns: minmax(200px, 26%) minmax(0, 1fr) !important;
+  }
+  .v10-forge-bench {
+    grid-template-columns: 1fr !important;
+    grid-template-rows: minmax(150px, 195px) minmax(0, 1fr) !important;
+    overflow: hidden !important;
+  }
+  .v10-forge-list {
+    min-height: 150px !important;
+    max-height: 195px !important;
+    overflow-y: auto !important;
+    min-width: 0;
+  }
+  .v10-forge-inspector {
+    min-height: 0 !important;
+    overflow-y: auto !important;
+  }
+}
+
+/* 战后结算卡片同步融入外黑铁镶铜 + 深暖烟熏羊皮体系 */
+.v10-settlement-card {
+  background: linear-gradient(180deg, var(--v21-vellum-surface) 0%, var(--v21-vellum-deep) 100%) !important;
+  border: 1px solid var(--v21-brass-line-strong) !important;
+  color: var(--v21-vellum-ink) !important;
+  box-shadow: 0 24px 64px rgba(0, 0, 0, 0.76) !important;
+}
+
+.v10-settlement-card h2,
+.v10-settlement-card strong,
+.v10-settlement-card .v10-settlement-narrative {
+  color: var(--v21-vellum-ink) !important;
+}
+
+.v10-settlement-card .v10-reward-box {
+  background: rgba(18, 14, 11, 0.62) !important;
+  border-color: var(--v21-brass-line) !important;
+  color: var(--v21-vellum-ink) !important;
+}
+
+/* ---------- 6. 战斗舞台防重叠 + 暗铁意图铭牌 + 硬派打击感 (Juice) + 空间特效 ---------- */
+.v17-top-bar {
+  position: relative;
+  z-index: 24;
+  align-items: flex-start !important;
+}
+
+.v21-combat-phase-banner {
+  position: relative !important;
+  top: auto !important;
+  left: auto !important;
+  transform: none !important;
+  margin: 2px auto 0 !important;
+  width: fit-content;
+  max-width: min(560px, calc(100vw - 48px));
+  padding: 6px 20px !important;
+  border-radius: 3px;
+  background: linear-gradient(90deg, transparent, rgba(16, 12, 10, 0.86) 16%, rgba(16, 12, 10, 0.86) 84%, transparent) !important;
+  border-top: 1px solid rgba(201, 162, 89, 0.34);
+  border-bottom: 1px solid rgba(201, 162, 89, 0.28);
+  text-align: center;
+  z-index: 22;
+}
+
+.v21-combat-phase-banner strong {
+  font-size: 1.02rem !important;
+  letter-spacing: 0.08em;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.85);
+}
+
+.v21-combat-phase-banner small {
+  display: block;
+  margin-top: 2px;
+  color: var(--v21-vellum-ink) !important;
+  opacity: 0.92;
+  font-size: 0.78rem;
+}
+
+/* 右上角 1x / 2x 战斗倍速开关 */
+.v21-combat-top-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+}
+
+.v21-speed-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 48px;
+  height: 36px;
+  padding: 0 11px;
+  border-radius: 18px;
+  border: 1px solid var(--v21-brass-line);
+  background: rgba(18, 14, 11, 0.84);
+  color: var(--v21-vellum-ink);
+  font-family: var(--font-serif);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  cursor: pointer;
+  transition: border-color 140ms ease, background 140ms ease, color 140ms ease;
+}
+
+.v21-speed-btn.is-fast {
+  border-color: var(--v21-brass-bright);
+  background: rgba(156, 43, 59, 0.74);
+  color: #fff7e8;
+}
+
+/* 敌方意图挂载暗铁铭牌，彻底解决亮天空/瀑布下白字看不清 */
+.v17-enemy-intent-float {
+  padding: 7px 14px !important;
+  border-radius: 4px !important;
+  background: rgba(16, 12, 10, 0.84) !important;
+  border: 1px solid var(--v21-brass-line) !important;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.48) !important;
+  backdrop-filter: blur(6px);
+  max-width: min(320px, 42vw);
+}
+
+.v17-enemy-intent-float.charge,
+.v17-enemy-intent-float.special {
+  border-color: rgba(214, 86, 101, 0.68) !important;
+  background: rgba(34, 14, 17, 0.88) !important;
+}
+
+/* 怪名与血量禁止折行，技能说明限宽防撞护甲菱形 */
+.v17-enemy-name,
+.v17-enemy-hp,
+.v17-enemy-niche {
+  white-space: nowrap !important;
+}
+
+.v17-skill-caption {
+  max-width: min(440px, 46vw) !important;
+  padding: 4px 10px;
+  border-radius: 3px;
+  background: rgba(14, 11, 9, 0.76);
+  border-left: 2px solid var(--v21-brass);
+}
+
+/* 战斗立绘脚底接触阴影（消除漂浮贴纸感） */
+.v17-actor-sprite-wrap::after {
+  content: '';
+  position: absolute;
+  bottom: 4%;
+  left: 50%;
+  transform: translateX(-50%);
+  width: 66%;
+  height: 18px;
+  border-radius: 50%;
+  background: radial-gradient(ellipse at center, rgba(8, 6, 4, 0.62) 0%, transparent 72%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+/* 硬派克制打击感：干脆前冲 + 命中卡肉停顿 + 受击闪白击退 + 微幅定向震屏 */
+.v21-lunge-right {
+  animation: v21-hero-lunge 280ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.v21-lunge-left {
+  animation: v21-enemy-lunge 280ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.v21-hit-flash-right {
+  animation: v21-hit-recoil-right 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.v21-hit-flash-left {
+  animation: v21-hit-recoil-left 260ms cubic-bezier(0.22, 1, 0.36, 1) both !important;
+}
+
+.v21-stage-shake-light {
+  animation: v21-shake-x 180ms ease-out both;
+}
+
+.v21-stage-shake-break {
+  animation: v21-shake-y 240ms ease-out both;
+}
+
+@keyframes v21-hero-lunge {
+  0% { transform: translateX(0) scale(1); }
+  26% { transform: translateX(30px) scale(1.03); }
+  45% { transform: translateX(30px) scale(1.03); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes v21-enemy-lunge {
+  0% { transform: translateX(0) scale(1); }
+  26% { transform: translateX(-30px) scale(1.03); }
+  45% { transform: translateX(-30px) scale(1.03); }
+  100% { transform: translateX(0) scale(1); }
+}
+
+@keyframes v21-hit-recoil-right {
+  0% { transform: translateX(0); filter: brightness(1); }
+  18% { transform: translateX(14px); filter: brightness(2.35) contrast(1.18); }
+  40% { transform: translateX(14px); filter: brightness(1.85); }
+  68% { transform: translateX(-4px); filter: brightness(1.1); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+
+@keyframes v21-hit-recoil-left {
+  0% { transform: translateX(0); filter: brightness(1); }
+  18% { transform: translateX(-14px); filter: brightness(2.35) contrast(1.18); }
+  40% { transform: translateX(-14px); filter: brightness(1.85); }
+  68% { transform: translateX(4px); filter: brightness(1.1); }
+  100% { transform: translateX(0); filter: brightness(1); }
+}
+
+@keyframes v21-shake-x {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  25% { transform: translate3d(4px, 0, 0); }
+  55% { transform: translate3d(-4px, 0, 0); }
+  80% { transform: translate3d(2px, 0, 0); }
+}
+
+@keyframes v21-shake-y {
+  0%, 100% { transform: translate3d(0, 0, 0); }
+  20% { transform: translate3d(0, -6px, 0); }
+  45% { transform: translate3d(3px, 5px, 0); }
+  75% { transform: translate3d(-2px, -2px, 0); }
+}
+
+/* 破甲菱形崩碎飞溅 */
+.v21-armor-shatter-burst {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+}
+
+.v21-shatter-shard {
+  position: absolute;
+  top: 46%;
+  left: 50%;
+  width: 11px;
+  height: 11px;
+  background: linear-gradient(135deg, #f7df9d, #b88332);
+  border: 1px solid #fff4d2;
+  transform: rotate(45deg);
+  animation: v21-shard-fly 520ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.v21-shatter-shard.s1 { --dx: -64px; --dy: -44px; --rot: 150deg; }
+.v21-shatter-shard.s2 { --dx: 58px; --dy: -52px; --rot: -130deg; }
+.v21-shatter-shard.s3 { --dx: -42px; --dy: 38px; --rot: 200deg; }
+.v21-shatter-shard.s4 { --dx: 68px; --dy: 26px; --rot: -175deg; }
+
+@keyframes v21-shard-fly {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) rotate(45deg) scale(1.1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(var(--rot)) scale(0.35);
+  }
+}
+
+/* 游侠 90ms 贯穿箭矢轨迹 */
+.v21-arrow-trajectory {
+  position: absolute;
+  top: 52%;
+  left: 28%;
+  width: 44%;
+  height: 4px;
+  pointer-events: none;
+  z-index: 26;
+  transform-origin: left center;
+  background: linear-gradient(90deg, transparent 0%, rgba(168, 232, 186, 0.45) 35%, #f4ffe8 92%, #ffffff 100%);
+  box-shadow: 0 0 12px rgba(126, 219, 158, 0.72);
+  animation: v21-arrow-zip 180ms cubic-bezier(0.12, 0.9, 0.2, 1) forwards;
+}
+
+.v21-arrow-trajectory.star {
+  background: linear-gradient(90deg, transparent 0%, rgba(142, 198, 255, 0.5) 35%, #eef7ff 92%, #ffffff 100%);
+  box-shadow: 0 0 14px rgba(142, 198, 255, 0.8);
+}
+
+@keyframes v21-arrow-zip {
+  0% { opacity: 0; transform: scaleX(0.12) translateX(0); }
+  25% { opacity: 1; transform: scaleX(1) translateX(0); }
+  100% { opacity: 0; transform: scaleX(0.35) translateX(185%); }
+}
+
+/* 星术师 [咏唱] 蓄力脚底旋转几何星轨阵（克制不刺眼） */
+.v21-chant-circle {
+  position: absolute;
+  bottom: 2%;
+  left: 50%;
+  width: 240px;
+  height: 76px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  z-index: 1;
+  opacity: 0.84;
+}
+
+.v21-chant-circle svg {
+  width: 100%;
+  height: 100%;
+  animation: v21-chant-spin 14s linear infinite;
+}
+
+@keyframes v21-chant-spin {
+  from { transform: rotateX(68deg) rotateZ(0deg); }
+  to { transform: rotateX(68deg) rotateZ(360deg); }
+}
+
+/* 卷首开幕页：城墙火炬暖光呼吸与峡谷晨雾微流 */
+.v21-title-torch-glow {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 2;
+  background:
+    radial-gradient(circle at 75% 56%, rgba(255, 168, 76, 0.22) 0%, transparent 15%),
+    radial-gradient(circle at 93% 50%, rgba(255, 152, 62, 0.28) 0%, transparent 18%);
+  mix-blend-mode: screen;
+  animation: v21-torch-breathe 3.6s ease-in-out infinite alternate;
+}
+
+.v21-title-mist-band {
+  position: absolute;
+  left: -10%;
+  right: -10%;
+  bottom: 0;
+  height: 36%;
+  pointer-events: none;
+  z-index: 2;
+  background: radial-gradient(ellipse at 44% 100%, rgba(235, 224, 200, 0.14) 0%, transparent 64%);
+  animation: v21-mist-drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes v21-torch-breathe {
+  0% { opacity: 0.52; transform: scale(0.98); }
+  50% { opacity: 0.92; transform: scale(1.02); }
+  100% { opacity: 0.68; transform: scale(1.0); }
+}
+
+@keyframes v21-mist-drift {
+  0% { transform: translateX(-2.5%) translateY(0); opacity: 0.5; }
+  100% { transform: translateX(2.5%) translateY(-6px); opacity: 0.85; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .v21-lunge-right,
+  .v21-lunge-left,
+  .v21-hit-flash-right,
+  .v21-hit-flash-left,
+  .v21-stage-shake-light,
+  .v21-stage-shake-break,
+  .v21-arrow-trajectory,
+  .v21-chant-circle svg,
+  .v21-title-torch-glow,
+  .v21-title-mist-band {
+    animation: none !important;
+  }
+}

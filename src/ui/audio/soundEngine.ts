@@ -347,28 +347,6 @@ export function playNpcVoice(
     return;
   }
 
-  if (options?.fallbackText && typeof window !== 'undefined' && 'speechSynthesis' in window) {
-    try {
-      const utter = new SpeechSynthesisUtterance(options.fallbackText);
-      utter.lang = 'zh-CN';
-      utter.onstart = () => {
-        setAmbienceDucked(true);
-        options?.onStart?.();
-      };
-      utter.onend = () => {
-        setAmbienceDucked(false);
-        options?.onEnd?.();
-      };
-      utter.onerror = () => {
-        setAmbienceDucked(false);
-        options?.onEnd?.();
-      };
-      window.speechSynthesis.speak(utter);
-    } catch {
-      setAmbienceDucked(false);
-      options?.onEnd?.();
-    }
-  } else {
-    options?.onEnd?.();
-  }
+  // 不再回退至机械感极强的浏览器 window.speechSynthesis，仅使用精选 Neural 原声配音
+  options?.onEnd?.();
 }

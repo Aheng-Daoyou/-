@@ -11,9 +11,11 @@ import {
 export function SystemOptionsDrawer({
   initialTab = 'settings',
   onClose,
+  onOpenTrialArena,
 }: {
   readonly initialTab?: 'settings' | 'lore' | 'mechanics';
   readonly onClose: () => void;
+  readonly onOpenTrialArena?: () => void;
 }) {
   const [tab, setTab] = useState<'settings' | 'lore' | 'mechanics'>(initialTab);
   const motionLevel = useUiSettingsStore((s) => s.motionLevel);
@@ -236,7 +238,14 @@ export function SystemOptionsDrawer({
             </div>
           </div>
 
-          <div style={{ display: 'flex', justifyContent: 'flex-end' }}>
+          <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 10, flexWrap: 'wrap' }}>
+            {onOpenTrialArena ? (
+              <button type="button" className="btn-ink-line" onClick={onOpenTrialArena}>
+                进入战术试炼场（自由演练）
+              </button>
+            ) : (
+              <span />
+            )}
             <button type="button" className="btn-ink-line" onClick={resetDefaults}>
               恢复默认界面选项
             </button>

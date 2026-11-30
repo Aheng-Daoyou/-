@@ -23,23 +23,23 @@ function buildPalette(preset: AmbientPreset): {
 } {
   switch (preset) {
     case 'title':
-      // Gentle sunlit golden dust motes & occasional warm hearth sparks drifting with northern breeze
+      // Gentle sunlit golden dust motes & warm drifting hearth embers along the castle wall
       return {
-        count: 18,
+        count: 30,
         spawn: (w, h, initial) => {
-          const isSpark = Math.random() < 0.35;
+          const isSpark = Math.random() < 0.45;
           return {
-            x: initial ? Math.random() * w : Math.random() * w * 0.9,
+            x: initial ? Math.random() * w : w * (0.25 + Math.random() * 0.72),
             y: initial ? Math.random() * h : h + 16,
-            vx: 0.16 + Math.random() * 0.24,
-            vy: -(0.14 + Math.random() * 0.34),
-            size: isSpark ? 1.8 + Math.random() * 2.2 : 1.6 + Math.random() * 2.6,
+            vx: 0.22 + Math.random() * 0.34,
+            vy: -(0.22 + Math.random() * 0.48),
+            size: isSpark ? 2.0 + Math.random() * 2.6 : 1.8 + Math.random() * 2.8,
             rot: Math.random() * Math.PI * 2,
-            vRot: (Math.random() - 0.5) * 0.01,
-            alpha: isSpark ? 0.28 + Math.random() * 0.34 : 0.18 + Math.random() * 0.26,
+            vRot: (Math.random() - 0.5) * 0.012,
+            alpha: isSpark ? 0.36 + Math.random() * 0.38 : 0.22 + Math.random() * 0.28,
             phase: Math.random() * Math.PI * 2,
             kind: isSpark ? 'ember' : 'spore',
-            color: isSpark ? '#f5b864' : '#f7e5b4',
+            color: isSpark ? '#ffbe6b' : '#f7e5b4',
           };
         },
       };

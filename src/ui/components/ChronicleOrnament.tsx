@@ -50,7 +50,14 @@ export function MedievalGlyph({
     | 'log'
     | 'sun'
     | 'coin'
-    | 'sword';
+    | 'sword'
+    | 'lock'
+    | 'unlock'
+    | 'sparkle'
+    | 'chest'
+    | 'volume'
+    | 'mute'
+    | 'hammer';
   readonly size?: number;
 }) {
   const common = {
@@ -137,6 +144,55 @@ export function MedievalGlyph({
         <svg {...common}>
           <circle cx="12" cy="12" r="8" fill="currentColor" fillOpacity="0.18" />
           <path d="M12 7.5L14.5 12L12 16.5L9.5 12Z" />
+        </svg>
+      );
+    case 'lock':
+      return (
+        <svg {...common}>
+          <rect x="5" y="11" width="14" height="10" rx="1.5" fill="currentColor" fillOpacity="0.16" />
+          <path d="M8 11V8a4 4 0 0 1 8 0v3" />
+          <circle cx="12" cy="16" r="1.2" fill="currentColor" />
+        </svg>
+      );
+    case 'unlock':
+      return (
+        <svg {...common}>
+          <rect x="5" y="11" width="14" height="10" rx="1.5" fill="currentColor" fillOpacity="0.12" />
+          <path d="M8 11V8a4 4 0 0 1 7.6-1.6" />
+        </svg>
+      );
+    case 'sparkle':
+      return (
+        <svg {...common}>
+          <path d="M12 3l2.2 6.8L21 12l-6.8 2.2L12 21l-2.2-6.8L3 12l6.8-2.2Z" fill="currentColor" fillOpacity="0.18" />
+        </svg>
+      );
+    case 'chest':
+      return (
+        <svg {...common}>
+          <rect x="3" y="8" width="18" height="12" rx="1.5" fill="currentColor" fillOpacity="0.16" />
+          <path d="M3 12h18M9 12v3h6v-3M5 8l1.5-3h11L19 8" />
+        </svg>
+      );
+    case 'volume':
+      return (
+        <svg {...common}>
+          <path d="M5 9.5h3.5L13 5.5v13l-4.5-4H5z" fill="currentColor" fillOpacity="0.18" />
+          <path d="M16.5 9a4.5 4.5 0 0 1 0 6M19 6.8a7.5 7.5 0 0 1 0 10.4" />
+        </svg>
+      );
+    case 'mute':
+      return (
+        <svg {...common}>
+          <path d="M5 9.5h3.5L13 5.5v13l-4.5-4H5z" fill="currentColor" fillOpacity="0.12" />
+          <path d="M16.5 9.5l4 5M20.5 9.5l-4 5" />
+        </svg>
+      );
+    case 'hammer':
+      return (
+        <svg {...common}>
+          <path d="M14 4l6 6-3 3-6-6 3-3z" fill="currentColor" fillOpacity="0.18" />
+          <path d="M12.5 8.5L5 16l3 3 7.5-7.5" />
         </svg>
       );
     case 'sword':

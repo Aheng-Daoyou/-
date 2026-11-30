@@ -8,6 +8,7 @@ import TrialArena from './ui/TrialArena.tsx';
 import './ui/trialArena.css';
 import './ui/styles/chronicle-theme.css';
 import './ui/styles/kalain-vnext.css';
+import './ui/styles/phase-ab-polish.css';
 
 type ScreenRoute = 'title' | 'registry' | 'workspace';
 

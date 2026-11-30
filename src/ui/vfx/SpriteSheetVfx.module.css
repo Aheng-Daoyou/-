@@ -19,7 +19,7 @@
 
 .spriteScreen {
   mix-blend-mode: screen;
-  filter: none;
+  filter: brightness(1.18) contrast(1.08) drop-shadow(0 0 8px rgba(245, 224, 170, 0.32));
 }
 
 .spriteBreak {

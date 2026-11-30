@@ -217,19 +217,20 @@ export default function GameWorkspace({
       if (sysDrawer || facilityOverlayOpen) return;
 
       const key = e.key.toLowerCase();
-      if (key === 'escape' && activeDock) {
-        setActiveDock(null);
+      if (key === 'escape') {
+        if (activeDock) setActiveDock(null);
+        else if (characterBagTab) setCharacterBagTab(null);
+        else if (ascensionOpen) setAscensionOpen(false);
         return;
       }
-      if (activeDock) return;
+      if (activeDock || characterBagTab || ascensionOpen) return;
 
-      if (key === 'b') openDock('bag');
+      if (key === 'b' || key === 'i') openCharacterBag('bag');
+      else if (key === 'h') openCharacterBag('status');
       else if (key === 'g') openDock('map');
       else if (key === 'c') openDock('codex');
       else if (key === 'm') openDock('market');
       else if (key === 'l') openDock('log');
-      else if (key === 'i') openCharacterBag('bag');
-      else if (key === 'h') openCharacterBag('status');
       else if (key === 'p') openAscension();
       else if (key === 'n' && getNodeById(gameState.world.currentNodeId).type === 'TOWN') {
         advanceDay();
@@ -237,7 +238,7 @@ export default function GameWorkspace({
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [gameState, activeDock, sysDrawer, facilityOverlayOpen, advanceDay]);
+  }, [gameState, activeDock, characterBagTab, ascensionOpen, sysDrawer, facilityOverlayOpen, advanceDay]);
 
   if (!gameState) return null;
 
@@ -361,80 +362,22 @@ export default function GameWorkspace({
                 {staminaInfo.fatigued
                   ? '精力枯竭（建议酒馆休整）'
                   : `精力 ${staminaInfo.stamina}/${staminaInfo.maxStamina}`}
-                {isNight && !isInTown ? ' · 🌙 深夜高危' : ''}
+                {isNight && !isInTown ? ' · 深夜高危' : ''}
               </span>
             </div>
           </div>
 
           <div className="zen-top-right">
-            {!inCombat && (
-              <nav className="zen-top-nav" aria-label="编年史卷册导航">
-                <button
-                  type="button"
-                  className={`zen-nav-btn ${characterBagTab === 'status' ? 'active' : ''}`}
-                  title="检视角色六维属性、觉醒特性与战技谱系 [H]"
-                  onClick={() => openCharacterBag('status')}
-                >
-                  <MedievalGlyph kind="sword" size={17} />
-                  <span>角色</span>
-                </button>
-                <button
-                  type="button"
-                  className={`zen-nav-btn ${characterBagTab === 'bag' ? 'active' : ''}`}
-                  title="展开兵甲与详尽行囊 [B]"
-                  onClick={() => openCharacterBag('bag')}
-                >
-                  <MedievalGlyph kind="bag" size={17} />
-                  <span>行囊</span>
-                </button>
-                {(
-                  [
-                    ['map', '舆图'],
-                    ['codex', '图鉴'],
-                    ['market', '行市'],
-                    ['log', '编年'],
-                  ] as const
-                ).map(([id, label]) => {
-                  const hasStoryAlert =
-                    id === 'log' &&
-                    buildStoryChapterViews(gameState).some((v) => v.status === 'AVAILABLE');
-                  return (
-                    <button
-                      key={id}
-                      type="button"
-                      className={`zen-nav-btn ${activeDock === id ? 'active' : ''}`}
-                      onClick={() => openDock(id)}
-                    >
-                      <MedievalGlyph kind={id} size={17} />
-                      <span>{label}</span>
-                      {hasStoryAlert && <span className="zen-nav-dot" aria-label="有新主线可抉择" />}
-                    </button>
-                  );
-                })}
-
-                <button
-                  type="button"
-                  className={`zen-nav-btn ${ascensionOpen ? 'active' : ''}`}
-                  title="星阶转职殿 · 预览与举行二阶职业晋升仪式 [P]"
-                  onClick={openAscension}
-                >
-                  <MedievalGlyph kind="guild" size={17} />
-                  <span>转职</span>
-                  {canPromoteAny && <span className="zen-nav-dot" aria-label="可举行转职仪式" />}
-                </button>
-
-                {isInTown && (
-                  <button
-                    type="button"
-                    className="zen-nav-btn is-day"
-                    title="推进至次日清晨 08:00，刷新北境生态与行市"
-                    onClick={advanceDay}
-                  >
-                    <MedievalGlyph kind="sun" size={17} />
-                    <span>次日</span>
-                  </button>
-                )}
-              </nav>
+            {!inCombat && isInTown && (
+              <button
+                type="button"
+                className="zen-nav-btn is-day v21-top-day-btn"
+                title="推进至次日清晨 08:00，刷新北境生态与行市 [N]"
+                onClick={advanceDay}
+              >
+                <MedievalGlyph kind="sun" size={16} />
+                <span>次日</span>
+              </button>
             )}
 
             <div className="zen-utility">
@@ -643,6 +586,63 @@ export default function GameWorkspace({
                 </div>
               </div>
             </section>
+
+            {/* 底部居中黑铁切角边缘 Dock（V4 规范落地：战斗态自动收起让位技能栏） */}
+            <nav className="v21-edge-dock" aria-label="开拓者卷册边缘坞">
+              <button
+                type="button"
+                className={`v21-dock-btn ${characterBagTab === 'status' ? 'active' : ''}`}
+                title="角色六维属性与战技谱系 [H]"
+                onClick={() => openCharacterBag('status')}
+              >
+                <MedievalGlyph kind="sword" size={16} />
+                <span>角色</span>
+              </button>
+              <button
+                type="button"
+                className={`v21-dock-btn ${characterBagTab === 'bag' ? 'active' : ''}`}
+                title="兵甲与随身行囊 [B]"
+                onClick={() => openCharacterBag('bag')}
+              >
+                <MedievalGlyph kind="bag" size={16} />
+                <span>行囊</span>
+              </button>
+              {(
+                [
+                  ['map', '舆图', 'G'],
+                  ['codex', '图鉴', 'C'],
+                  ['market', '行市', 'M'],
+                  ['log', '编年', 'L'],
+                ] as const
+              ).map(([id, label, shortcut]) => {
+                const hasStoryAlert =
+                  id === 'log' &&
+                  buildStoryChapterViews(gameState).some((v) => v.status === 'AVAILABLE');
+                return (
+                  <button
+                    key={id}
+                    type="button"
+                    className={`v21-dock-btn ${activeDock === id ? 'active' : ''}`}
+                    title={`${label} [${shortcut}]`}
+                    onClick={() => openDock(id)}
+                  >
+                    <MedievalGlyph kind={id} size={16} />
+                    <span>{label}</span>
+                    {hasStoryAlert && <span className="zen-nav-dot" aria-label="有新主线可抉择" />}
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                className={`v21-dock-btn ${ascensionOpen ? 'active' : ''}`}
+                title="星阶转职殿 [P]"
+                onClick={openAscension}
+              >
+                <MedievalGlyph kind="guild" size={16} />
+                <span>转职</span>
+                {canPromoteAny && <span className="zen-nav-dot" aria-label="可举行转职仪式" />}
+              </button>
+            </nav>
           </>
         )}
       </div>

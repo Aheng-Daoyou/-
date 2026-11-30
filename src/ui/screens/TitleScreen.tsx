@@ -3,7 +3,7 @@ import { getClassById, getNodeById } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import titleKeyArtUrl from '../art/scenes/title_key_art.webp';
 import titleLoopVideoUrl from '../art/scenes/title_loop.webm';
-import { AstralSeal } from '../components/ChronicleOrnament.tsx';
+import { AstralSeal, EditorialDrawer } from '../components/ChronicleOrnament.tsx';
 import { CloseIcon } from '../components/Icons.tsx';
 import { SaveArchiveDrawer, SystemOptionsDrawer } from '../modals/SystemDrawers.tsx';
 import AmbientCanvasFX from '../motion/AmbientCanvasFX.tsx';
@@ -71,6 +71,7 @@ export default function TitleScreen({
   const motionLevel = useUiSettingsStore((s) => s.motionLevel);
 
   const [drawer, setDrawer] = useState<'save' | 'options' | 'lore' | null>(null);
+  const [confirmOverwrite, setConfirmOverwrite] = useState(false);
   const [videoReady, setVideoReady] = useState(false);
 
   const savedClass = gameState ? getClassById(gameState.player.classId) : null;
@@ -106,6 +107,8 @@ export default function TitleScreen({
           />
         )}
         <div className="v7-title-scrim" />
+        <div className="v21-title-torch-glow" aria-hidden="true" />
+        <div className="v21-title-mist-band" aria-hidden="true" />
         <DiegeticAstrolabeBackdrop />
         <AmbientCanvasFX preset="title" />
         <div className={styles.openingCurtain} aria-hidden="true" />
@@ -197,26 +200,15 @@ export default function TitleScreen({
               type="button"
               className={`v7-menu-row ${!gameState ? 'primary' : ''} ${styles.introNavItem}`}
               style={nextDelay()}
-              onClick={onOpenRegistry}
+              onClick={() => {
+                if (gameState) setConfirmOverwrite(true);
+                else onOpenRegistry();
+              }}
             >
               <span className="v7-menu-seal" />
               <span className="v7-menu-copy">
                 <strong>开启新篇 · 开拓者建档</strong>
                 <small>择定剑士、游侠或星素学徒，签署契约</small>
-              </span>
-              <span className="v7-menu-caret">›</span>
-            </button>
-
-            <button
-              type="button"
-              className={`v7-menu-row ${styles.introNavItem}`}
-              style={nextDelay()}
-              onClick={() => setShowTrialArena(true)}
-            >
-              <span className="v7-menu-seal" />
-              <span className="v7-menu-copy">
-                <strong>战术试炼场</strong>
-                <small>自由演练纯回合破甲、咏唱、附魔与反击</small>
               </span>
               <span className="v7-menu-caret">›</span>
             </button>
@@ -238,6 +230,52 @@ export default function TitleScreen({
         </section>
       </main>
 
+      {confirmOverwrite && gameState && savedClass && savedNode && (
+        <EditorialDrawer
+          indexCode="星环档案馆 · 覆写确认"
+          title="确认开启全新开拓者编年史？"
+          subtitle="当前本地已存在一份进行中的冒险卷宗，签署新契约后将覆盖主槽位记录（建议先导出 JSON 备份）。"
+          onClose={() => setConfirmOverwrite(false)}
+        >
+          <div className="ledger-row" style={{ marginBottom: 16 }}>
+            <div className="ledger-row-head">
+              <strong className="ledger-row-title">
+                当前卷宗：{gameState.player.name} · {savedClass.name} Lv.{gameState.player.level}
+              </strong>
+              <span className="status-tag gold">第 {gameState.world.day} 日</span>
+            </div>
+            <p className="ledger-row-desc">
+              驻留「{savedNode.name}」 · 持有 {gameState.player.copper} 铜币
+            </p>
+          </div>
+          <div style={{ display: 'flex', gap: 10, justifyContent: 'flex-end', flexWrap: 'wrap' }}>
+            <button
+              type="button"
+              className="btn-ink-line"
+              onClick={() => {
+                setConfirmOverwrite(false);
+                setDrawer('save');
+              }}
+            >
+              先去导出备份
+            </button>
+            <button type="button" className="btn-ink-line" onClick={() => setConfirmOverwrite(false)}>
+              取消并保留
+            </button>
+            <button
+              type="button"
+              className="btn-wine"
+              onClick={() => {
+                setConfirmOverwrite(false);
+                onOpenRegistry();
+              }}
+            >
+              确认开启新篇
+            </button>
+          </div>
+        </EditorialDrawer>
+      )}
+
       {drawer === 'save' && (
         <SaveArchiveDrawer
           onClose={() => setDrawer(null)}
@@ -248,7 +286,14 @@ export default function TitleScreen({
         />
       )}
       {drawer === 'options' && (
-        <SystemOptionsDrawer initialTab="settings" onClose={() => setDrawer(null)} />
+        <SystemOptionsDrawer
+          initialTab="settings"
+          onClose={() => setDrawer(null)}
+          onOpenTrialArena={() => {
+            setDrawer(null);
+            setShowTrialArena(true);
+          }}
+        />
       )}
       {drawer === 'lore' && (
         <SystemOptionsDrawer initialTab="lore" onClose={() => setDrawer(null)} />

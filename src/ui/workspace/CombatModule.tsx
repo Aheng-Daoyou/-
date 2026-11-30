@@ -221,6 +221,7 @@ export default function CombatModule() {
   const [targetIdx, setTargetIdx] = useState(0);
   const [preferReagent, setPreferReagent] = useState(false);
   const [showLog, setShowLog] = useState(false);
+  const [fastMode, setFastMode] = useState(false);
   const [hitFx, setHitFx] = useState<CombatFxState | null>(null);
   const [turnPhase, setTurnPhase] = useState<TurnPhase>('IDLE');
   const [canConfirmSettlement, setCanConfirmSettlement] = useState(false);
@@ -384,6 +385,9 @@ export default function CombatModule() {
       else playCombatSfx(presentation.sfxKind, voiceEnabled);
     };
 
+    const pace = fastMode ? 0.5 : 0.78;
+    const ms = (v: number) => Math.round(v * pace);
+
     if (playerFirst || !enemyActed) {
       // 玩家先手
       setTurnPhase('PLAYER_TURN');
@@ -393,22 +397,22 @@ export default function CombatModule() {
         const tEnemy = window.setTimeout(() => {
           setTurnPhase('ENEMY_TURN');
           playCombatSfx(enemyDmg > 0 ? 'enemy_hit' : 'counter', voiceEnabled);
-        }, 680);
+        }, ms(620));
         fxTimersRef.current.push(tEnemy);
 
         if (countered) {
           const tCounter = window.setTimeout(() => {
             setTurnPhase('COUNTER_BEAT');
             playCombatSfx('slash', voiceEnabled);
-          }, 1260);
-          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1820);
+          }, ms(1140));
+          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), ms(1640));
           fxTimersRef.current.push(tCounter, tDone);
         } else {
-          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1320);
+          const tDone = window.setTimeout(() => setTurnPhase('IDLE'), ms(1180));
           fxTimersRef.current.push(tDone);
         }
       } else {
-        const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 760);
+        const tDone = window.setTimeout(() => setTurnPhase('IDLE'), ms(680));
         fxTimersRef.current.push(tDone);
       }
     } else {
@@ -419,8 +423,8 @@ export default function CombatModule() {
       const tPlayer = window.setTimeout(() => {
         setTurnPhase('PLAYER_TURN');
         playPlayerSfx();
-      }, 640);
-      const tDone = window.setTimeout(() => setTurnPhase('IDLE'), 1360);
+      }, ms(580));
+      const tDone = window.setTimeout(() => setTurnPhase('IDLE'), ms(1220));
       fxTimersRef.current.push(tPlayer, tDone);
     }
   };
@@ -429,6 +433,10 @@ export default function CombatModule() {
     if (!combat || combat.status !== 'ONGOING') return;
     const onKey = (e: KeyboardEvent) => {
       if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
+      if (e.key === 'Escape' && showLog) {
+        setShowLog(false);
+        return;
+      }
       if (!combat.player.chanting) {
         const n = Number(e.key);
         if (n >= 1 && n <= classSkills.length) {
@@ -459,7 +467,7 @@ export default function CombatModule() {
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [combat, classSkills, selectedIdx, preferReagent, targetIdx]);
+  }, [combat, classSkills, selectedIdx, preferReagent, targetIdx, showLog, fastMode]);
 
   if (!gameState || !combat) return null;
 
@@ -626,38 +634,7 @@ export default function CombatModule() {
         <div key={`hrt-${hitFx.key}`} className={styles.hurtVignette} aria-hidden="true" />
       )}
 
-      {/* 顶部羽化无框回合阶段铭文 */}
-      {ongoing && (
-        <div
-          key={`phase-${turnPhase}-${hitFx?.key ?? 0}`}
-          className={`${styles.phaseBanner} ${
-            turnPhase === 'PLAYER_TURN'
-              ? styles.phasePlayerTurn
-              : turnPhase === 'ENEMY_TURN'
-                ? styles.phaseEnemyTurn
-                : turnPhase === 'COUNTER_BEAT'
-                  ? styles.phaseCounterBeat
-                  : ''
-          }`}
-          aria-live="polite"
-        >
-          <span aria-hidden="true" />
-          <strong>
-            {turnPhase === 'IDLE'
-              ? `第 ${combat.turn} 回合 · 你的回合`
-              : turnPhase === 'PLAYER_TURN'
-                ? `${gameState.player.name} · ${hitFx?.castName || '发起攻击'}`
-                : turnPhase === 'COUNTER_BEAT'
-                  ? `精准格挡 · 迎击反斩！`
-                  : `敌方回合 · ${enemy.name}「${hitFx?.enemyActionName || '反击'}」`}
-          </strong>
-          {turnPhase === 'IDLE' && intent && (
-            <small>敌方下回合将发动「{intent.label}」· 请见招拆招</small>
-          )}
-        </div>
-      )}
-
-      {/* 1. 顶部极简回合序 + 战报圆章 */}
+      {/* 1. 顶部极简回合序 + 倍速开关 + 战报圆章 */}
       <div className="v17-top-bar">
         <div className="v17-top-left">
           <div className="v17-turn-ribbon" aria-label="本回合先攻行动顺序">
@@ -704,30 +681,104 @@ export default function CombatModule() {
           )}
         </div>
 
-        <button
-          type="button"
-          className={`v8-round-crest ${showLog ? 'active' : ''}`}
-          onClick={() => setShowLog((v) => !v)}
-          title="展开/收起交锋明细"
-        >
-          <span className="v8-round-rim" style={{ width: 38, height: 38 }}>
-            <MedievalGlyph kind="log" size={16} />
-          </span>
-          <em>战报 {combat.log.length}</em>
-        </button>
+        <div className="v21-combat-top-controls">
+          <button
+            type="button"
+            className={`v21-speed-btn v10-num ${fastMode ? 'is-fast' : ''}`}
+            onClick={() => setFastMode((v) => !v)}
+            title={fastMode ? '当前 2x 疾速演算，点击切回 1x' : '点击切换 2x 疾速回合演算'}
+          >
+            {fastMode ? '2x' : '1x'}
+          </button>
+
+          <button
+            type="button"
+            className={`v8-round-crest ${showLog ? 'active' : ''}`}
+            onClick={() => setShowLog((v) => !v)}
+            title="展开/收起交锋明细 [Esc 关闭]"
+          >
+            <span className="v8-round-rim" style={{ width: 38, height: 38 }}>
+              <MedievalGlyph kind="log" size={16} />
+            </span>
+            <em>战报 {combat.log.length}</em>
+          </button>
+        </div>
       </div>
 
+      {/* 顶部羽化无框回合阶段铭文（独立分行于先攻条下方，绝不碰撞重叠） */}
+      {ongoing && (
+        <div
+          key={`phase-${turnPhase}-${hitFx?.key ?? 0}`}
+          className={`${styles.phaseBanner} v21-combat-phase-banner ${
+            turnPhase === 'PLAYER_TURN'
+              ? styles.phasePlayerTurn
+              : turnPhase === 'ENEMY_TURN'
+                ? styles.phaseEnemyTurn
+                : turnPhase === 'COUNTER_BEAT'
+                  ? styles.phaseCounterBeat
+                  : ''
+          }`}
+          aria-live="polite"
+        >
+          <span aria-hidden="true" />
+          <strong>
+            {turnPhase === 'IDLE'
+              ? `第 ${combat.turn} 回合 · 你的回合`
+              : turnPhase === 'PLAYER_TURN'
+                ? `${gameState.player.name} · ${hitFx?.castName || '发起攻击'}`
+                : turnPhase === 'COUNTER_BEAT'
+                  ? `精准格挡 · 迎击反斩！`
+                  : `敌方回合 · ${enemy.name}「${hitFx?.enemyActionName || '反击'}」`}
+          </strong>
+          {turnPhase === 'IDLE' && intent && (
+            <small>敌方下回合将发动「{intent.label}」· 请见招拆招</small>
+          )}
+        </div>
+      )}
+
       {/* 2. 共享同一地面图层的对峙舞台：主角与魔物踩在同一条地平线上，吃同一束环境光与脚底接触影 */}
-      <div className={`${styles.sharedGroundLayer} ${arenaStyleCls}`}>
+      <div
+        className={`${styles.sharedGroundLayer} ${arenaStyleCls} ${
+          combatShakeEnabled && playerPhase && hitFx?.armorBroken
+            ? 'v21-stage-shake-break'
+            : combatShakeEnabled && ((playerPhase && hitFx && hitFx.playerDmg > 0) || (enemyPhase && hitFx && hitFx.enemyDmg > 0))
+              ? 'v21-stage-shake-light'
+              : ''
+        }`}
+      >
+        {/* 游侠 90ms 疾风/星矢贯穿弹道（主角→敌方） */}
+        {playerPhase &&
+          hitFx &&
+          (hitFx.targetVfx === 'ranger_volley' ||
+            hitFx.targetVfx === 'starfall_salvo' ||
+            hitFx.targetVfx === 'venom_barrage') && (
+            <div
+              key={`traj-${hitFx.key}`}
+              className={`v21-arrow-trajectory ${hitFx.targetVfx === 'starfall_salvo' ? 'star' : ''}`}
+              aria-hidden="true"
+            />
+          )}
+
         {/* 左侧主角（原版人物立绘柔和羽化融入背景，与右侧魔物处于同一舞台层与环境光） */}
         <div
-          className={`${styles.groundActor} ${styles.groundActorHero} ${
-            playerPhase || counterPhase ? styles.heroLunging : ''
-          } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? styles.heroHit : ''} ${
+          className={`${styles.groundActor} ${styles.groundActorHero} v17-actor-sprite-wrap ${
+            playerPhase || counterPhase ? `${styles.heroLunging} v21-lunge-right` : ''
+          } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? `${styles.heroHit} v21-hit-flash-left` : ''} ${
             turnPhase === 'IDLE' ? styles.heroActiveTurn : ''
           }`}
           aria-hidden="true"
         >
+          {/* 星术师 [咏唱] 蓄力脚底旋转几何星轨法阵 */}
+          {player.chanting && (
+            <div className="v21-chant-circle" aria-hidden="true">
+              <svg viewBox="0 0 240 240" fill="none">
+                <circle cx="120" cy="120" r="102" stroke="#8ec8ff" strokeWidth="1.8" strokeDasharray="16 8" strokeOpacity="0.85" />
+                <circle cx="120" cy="120" r="78" stroke="#e7c986" strokeWidth="1.2" strokeDasharray="6 6" strokeOpacity="0.72" />
+                <polygon points="120,24 203,168 37,168" stroke="#8ec8ff" strokeWidth="1.2" strokeOpacity="0.65" />
+                <polygon points="120,216 203,72 37,72" stroke="#e7c986" strokeWidth="1.1" strokeOpacity="0.52" />
+              </svg>
+            </div>
+          )}
           <div className={`${styles.castShadow} ${styles.castShadowHero}`} aria-hidden="true" />
           <img
             src={heroSpriteUrl}
@@ -790,7 +841,12 @@ export default function CombatModule() {
             )}
 
             {ongoing && intent && (
-              <div className={`${styles.framelessIntent} ${isCalmIntent ? styles.framelessIntentCalm : ''}`} aria-live="polite">
+              <div
+                className={`${styles.framelessIntent} v17-enemy-intent-float ${
+                  isCalmIntent ? styles.framelessIntentCalm : 'charge'
+                }`}
+                aria-live="polite"
+              >
                 <span className={styles.intentKicker}>
                   <MedievalGlyph kind={isCalmIntent ? 'codex' : 'sword'} size={13} />
                   <span>下回合意图 · {INTENT_NAMES[intent.type] ?? intent.type}</span>
@@ -807,14 +863,14 @@ export default function CombatModule() {
           {/* 魔物本体（与左侧主角严格齐平站在同一片地面上） */}
           <div
             key={playerPhase && hitFx ? `enemy-fx-${hitFx.key}` : enemyPhase && hitFx ? `enemy-lunge-${hitFx.key}` : 'enemy-idle'}
-            className={`${styles.enemyBody} ${ongoing ? 'v14-grounded-breath' : 'v10-enemy-defeated'} ${
+            className={`${styles.enemyBody} v17-actor-sprite-wrap ${ongoing ? 'v14-grounded-breath' : 'v10-enemy-defeated'} ${
               isBoss ? styles.enemyBodyBoss : ''
             } ${
               playerPhase && hitFx && (hitFx.playerDmg > 0 || hitFx.armorBroken)
-                ? styles.enemyHitFlash
+                ? `${styles.enemyHitFlash} v21-hit-flash-right`
                 : ''
             } ${playerPhase && hitFx && hitFx.evaded ? 'v16-enemy-evade' : ''} ${
-              enemyPhase && hitFx && hitFx.enemyDmg > 0 ? styles.enemyLunge : ''
+              enemyPhase && hitFx && hitFx.enemyDmg > 0 ? `${styles.enemyLunge} v21-lunge-left` : ''
             }`}
           >
             <div className={`${styles.castShadow} ${styles.castShadowEnemy} ${isBoss ? styles.castShadowEnemyBoss : ''}`} aria-hidden="true" />
@@ -834,9 +890,17 @@ export default function CombatModule() {
               </div>
             )}
             {playerPhase && hitFx && hitFx.armorBroken && (
-              <div className={styles.breakCallout}>
-                {hitFx.interrupted ? 'INTERRUPT! 打断蓄力' : 'BREAK! 破防'}
-              </div>
+              <>
+                <div className="v21-armor-shatter-burst" aria-hidden="true">
+                  <span className="v21-shatter-shard s1" />
+                  <span className="v21-shatter-shard s2" />
+                  <span className="v21-shatter-shard s3" />
+                  <span className="v21-shatter-shard s4" />
+                </div>
+                <div className={styles.breakCallout}>
+                  {hitFx.interrupted ? 'INTERRUPT! 打断蓄力' : 'BREAK! 破防'}
+                </div>
+              </>
             )}
             {counterPhase && hitFx && (
               <SpriteSheetVfx
@@ -855,8 +919,8 @@ export default function CombatModule() {
               <span className={`v17-shield-diamond v10-num ${enemy.brokenTurns > 0 ? 'broken' : ''}`} title="重岩护甲层数">
                 <b>{enemy.brokenTurns > 0 ? '破' : enemy.armorStacks}</b>
               </span>
-              <strong>{enemy.name}</strong>
-              <span className={`v8-wax-chip ${isBoss ? 'wine' : ''}`}>
+              <strong className="v17-enemy-name">{enemy.name}</strong>
+              <span className={`v8-wax-chip v17-enemy-niche ${isBoss ? 'wine' : ''}`}>
                 {isBoss ? '区域领主' : enemy.nicheLabel}
               </span>
               <span className="v17-enemy-hp v10-num">{enemy.hp} / {enemy.maxHp}</span>
@@ -952,8 +1016,8 @@ export default function CombatModule() {
 
         {ongoing && (
           <div className={`v18-gbf-deck ${styles.framelessDeck}`} aria-label="碧蓝雕金手绘战技铭牌">
-            {/* 选中技策 1 行无黑框纯净浮字说明 */}
-            <div className={`v18-gbf-brief ${styles.framelessBrief}`}>
+            {/* 选中技策 1 行限宽说明（带暗色护栏，绝不撞上右侧护甲菱形） */}
+            <div className={`v18-gbf-brief v17-skill-caption ${styles.framelessBrief}`}>
               <div className="v18-brief-line">
                 <strong className="v18-brief-name">
                   {player.chanting ? `✦ 咏唱就绪 · ${player.chanting.skillName}` : activeSkill.name}

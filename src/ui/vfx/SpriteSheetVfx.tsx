@@ -44,7 +44,7 @@ interface SpriteSheetSpec {
 }
 
 const SPRITE_SHEETS: Readonly<Record<SpriteVfxId, SpriteSheetSpec>> = {
-  squire_slash: { url: squireSlashSheet, cols: 4, rows: 3, frameCount: 12, fps: 24, blendMode: 'normal' },
+  squire_slash: { url: squireSlashSheet, cols: 4, rows: 3, frameCount: 12, fps: 22, blendMode: 'screen', isBreakScale: true },
   squire_break: { url: squireBreakSheet, cols: 4, rows: 4, frameCount: 16, fps: 24, blendMode: 'normal', isBreakScale: true },
   ranger_volley: { url: rangerVolleySheet, cols: 4, rows: 3, frameCount: 12, fps: 24, blendMode: 'normal' },
   arcanist_bolt: { url: arcanistBoltSheet, cols: 4, rows: 3, frameCount: 12, fps: 24, blendMode: 'screen' },

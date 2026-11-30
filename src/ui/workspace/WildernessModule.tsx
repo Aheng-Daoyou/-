@@ -98,7 +98,7 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
             meta={
               lordMonster
                 ? `岩甲 ${lordMonster.initialArmorStacks} 层 · 生命 ${lordMonster.stats.hp}`
-                : `${node.encounterPool.map((e) => getMonsterById(e.monsterId).name).join(' / ')} · 1时${isNight ? ' · 🌙 深夜高危+10%掉率' : ''}${staminaInfo.fatigued ? ' · 疲惫' : ''}`
+                : `${node.encounterPool.map((e) => getMonsterById(e.monsterId).name).join(' / ')} · 1时${isNight ? ' · 深夜高危+10%掉率' : ''}${staminaInfo.fatigued ? ' · 疲惫' : ''}`
             }
             metaTone="crimson"
             disabled={exploreBlocked}
@@ -208,7 +208,7 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
                       {ch.etherDelta !== 0 ? `星素 ${ch.etherDelta > 0 ? `+${ch.etherDelta}` : ch.etherDelta} · ` : ''}
                       {ch.reputationDelta > 0 ? `声望 +${ch.reputationDelta} · ` : ''}
                       {ch.grantMaterialId ? `获得素材×${ch.grantMaterialQty} · ` : ''}
-                      {ch.triggerCombatMonsterId ? '⚔ 可能触发战斗' : '安全结算'}
+                      {ch.triggerCombatMonsterId ? '✦ 可能触发战斗' : '安全结算'}
                     </div>
                   </button>
                 );

@@ -274,7 +274,11 @@ export default function CharacterBagModal({
                 </span>
                 <span>{SLOT_LABELS[eq.slot]}</span>
                 {isThisEquipped && <em className="is-eq">当前已穿戴</em>}
-                {inst.locked && <em className="is-eq">🔒 已锁定</em>}
+                {inst.locked && (
+                  <em className="is-eq" style={{ display: 'inline-flex', alignItems: 'center', gap: 3 }}>
+                    <MedievalGlyph kind="lock" size={12} /> 已锁定
+                  </em>
+                )}
                 {!allowed && <em className="is-warn">当前职业不可穿戴</em>}
               </div>
               <h4 style={{ color: rCfg.colorHex }}>{formatInstanceDisplayName(inst)}</h4>
@@ -374,7 +378,8 @@ export default function CharacterBagModal({
               className="cb-action-btn subtle"
               onClick={() => toggleEquipmentLock(inst.instanceId)}
             >
-              {inst.locked ? '🔓 解锁' : '🔒 锁定'}
+              <MedievalGlyph kind={inst.locked ? 'unlock' : 'lock'} size={13} />
+              <span>{inst.locked ? '解锁' : '锁定'}</span>
             </button>
             {isInBag && !isThisEquipped && (
               <button
@@ -383,7 +388,14 @@ export default function CharacterBagModal({
                 disabled={inst.locked}
                 onClick={() => salvageEquipment(inst.instanceId)}
               >
-                {inst.locked ? '锁定防拆' : `✨ 拆解 (+${rCfg.salvageDust}星尘)`}
+                {inst.locked ? (
+                  '锁定防拆'
+                ) : (
+                  <>
+                    <MedievalGlyph kind="sparkle" size={13} />
+                    <span>拆解 (+{rCfg.salvageDust}星尘)</span>
+                  </>
+                )}
               </button>
             )}
           </div>
@@ -600,14 +612,14 @@ export default function CharacterBagModal({
             className={`cb-main-tab ${activeTab === 'skills' ? 'active' : ''}`}
             onClick={() => setActiveTab('skills')}
           >
-            ⚔ 战技谱系
+            <MedievalGlyph kind="sword" size={14} /> 战技谱系
             <em>{masteredSkills.length}</em>
           </button>
         </nav>
 
         <div className="cb-top-right">
           <span className="cb-coin-readout" title="拆解装备获得的锻造星尘">
-            ✨ <b>{player.forgeDust ?? 0}</b> 星尘
+            <MedievalGlyph kind="sparkle" size={14} /> <b>{player.forgeDust ?? 0}</b> 星尘
           </span>
           <span className="cb-coin-readout">
             <MedievalGlyph kind="coin" size={15} />
@@ -944,10 +956,11 @@ export default function CharacterBagModal({
                       <button
                         type="button"
                         className="cb-filter-tab"
-                        style={{ marginLeft: 'auto', color: '#f5b841', borderColor: 'rgba(245,184,65,0.45)' }}
+                        style={{ marginLeft: 'auto', color: '#f5b841', borderColor: 'rgba(245,184,65,0.45)', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                         onClick={() => batchSalvageEquipment('UNCOMMON')}
                       >
-                        ✨ 一键拆白/绿 ({batchSalvageCandidates.length}件 → +{batchSalvageDustPreview}尘)
+                        <MedievalGlyph kind="sparkle" size={13} />
+                        <span>一键拆白/绿 ({batchSalvageCandidates.length}件 → +{batchSalvageDustPreview}尘)</span>
                       </button>
                     )}
                   </div>
@@ -980,7 +993,7 @@ export default function CharacterBagModal({
                               )}
                               {inst.locked && (
                                 <span className="cb-cell-qty" style={{ left: 4, right: 'auto' }}>
-                                  🔒
+                                  <MedievalGlyph kind="lock" size={11} />
                                 </span>
                               )}
                               {hasGreater && (

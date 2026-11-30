@@ -42,6 +42,14 @@ import blacksmithSceneUrl from '../art/scenes/blacksmith.webp';
 import guildSceneUrl from '../art/scenes/guild.webp';
 import marketSceneUrl from '../art/scenes/market.webp';
 import tavernSceneUrl from '../art/scenes/tavern.webp';
+
+// 预载四座城镇设施画布，打开瞬间零解码闪烁与底层透影
+if (typeof window !== 'undefined' && typeof Image !== 'undefined') {
+  for (const url of [blacksmithSceneUrl, guildSceneUrl, marketSceneUrl, tavernSceneUrl]) {
+    const pre = new Image();
+    pre.src = url;
+  }
+}
 import {
   playNpcVoice,
   stopNpcVoice,
@@ -565,7 +573,10 @@ export default function TownModule({
               }}
               title={voiceEnabled ? '点击静音 NPC 语音' : '点击开启 NPC 语音'}
             >
-              <span>{voiceEnabled ? '🔊 语音开' : '🔇 已静音'}</span>
+              <span style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}>
+                <MedievalGlyph kind={voiceEnabled ? 'volume' : 'mute'} size={14} />
+                {voiceEnabled ? '语音开' : '已静音'}
+              </span>
             </button>
 
             <button type="button" className="btn-ink-line" onClick={closeFacility}>
@@ -854,14 +865,15 @@ export default function TownModule({
                     </div>
 
                     <div style={{ display: 'flex', gap: 8, alignItems: 'center', flexWrap: 'wrap' }}>
-                      <span className="status-tag gold v10-num" title="拆解装备获得的锻造星尘">
-                        ✨ 星尘 {player.forgeDust ?? 0}
+                      <span className="status-tag gold v10-num" title="拆解装备获得的锻造星尘" style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                        <MedievalGlyph kind="sparkle" size={13} /> 星尘 {player.forgeDust ?? 0}
                       </span>
                       <span
                         className="status-tag ether v10-num"
                         title="锻炉兄弟会声望可提高打造时暴击升阶至精良/稀有/传奇的概率"
+                        style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                       >
-                        🔨 精工暴击 +{Math.round(craftBonusChance * 100)}%
+                        <MedievalGlyph kind="hammer" size={13} /> 精工暴击 +{Math.round(craftBonusChance * 100)}%
                       </span>
                       {blacksmithMode === 'forge' && (
                         <>
@@ -898,8 +910,10 @@ export default function TownModule({
                           className="btn-gold"
                           disabled={salvageableLowGear.length === 0}
                           onClick={() => batchSalvageEquipment('UNCOMMON')}
+                          style={{ display: 'inline-flex', alignItems: 'center', gap: 5 }}
                         >
-                          ✨ 一键拆解白/绿装 ({salvageableLowGear.length} 件 → +{salvageLowDust} 星尘)
+                          <MedievalGlyph kind="sparkle" size={14} />
+                          <span>一键拆解白/绿装 ({salvageableLowGear.length} 件 → +{salvageLowDust} 星尘)</span>
                         </button>
                       </div>
 
@@ -963,17 +977,26 @@ export default function TownModule({
                                     type="button"
                                     className="btn-ink-line sm"
                                     onClick={() => toggleEquipmentLock(inst.instanceId)}
+                                    style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                                   >
-                                    {inst.locked ? '🔓 解锁' : '🔒 锁定'}
+                                    <MedievalGlyph kind={inst.locked ? 'unlock' : 'lock'} size={12} />
+                                    <span>{inst.locked ? '解锁' : '锁定'}</span>
                                   </button>
                                   <button
                                     type="button"
                                     className="btn-wine"
-                                    style={{ padding: '5px 12px', fontSize: '0.76rem' }}
+                                    style={{ padding: '5px 12px', fontSize: '0.76rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}
                                     disabled={inst.locked}
                                     onClick={() => salvageEquipment(inst.instanceId)}
                                   >
-                                    {inst.locked ? '已锁定' : `✨ 拆解 (+${rCfg.salvageDust}星尘)`}
+                                    {inst.locked ? (
+                                      '已锁定'
+                                    ) : (
+                                      <>
+                                        <MedievalGlyph kind="sparkle" size={12} />
+                                        <span>拆解 (+{rCfg.salvageDust}星尘)</span>
+                                      </>
+                                    )}
                                   </button>
                                 </div>
                               </div>
@@ -1278,7 +1301,9 @@ export default function TownModule({
                     >
                       <div className="v10-trade-card-top">
                         <div className="stall-icon-frame item-rarity-rare" style={{ borderColor: '#f5b841' }}>
-                          <span style={{ fontSize: '1.35rem' }}>🎁</span>
+                          <span style={{ display: 'inline-flex', alignItems: 'center', color: 'var(--gold-accent)' }}>
+                          <MedievalGlyph kind="chest" size={22} />
+                        </span>
                         </div>
                         <div style={{ flex: 1 }}>
                           <div className="ledger-row-head">
@@ -1637,8 +1662,8 @@ export default function TownModule({
                               <strong style={{ color: rCfg.colorHex, display: 'block', fontSize: '0.94rem' }}>
                                 {formatInstanceDisplayName(inst)}
                               </strong>
-                              <span className="status-tag gold v10-num" style={{ marginTop: 4 }}>
-                                收购 {price} 铜 {inst.locked ? '· 🔒 已锁定' : ''}
+                              <span className="status-tag gold v10-num" style={{ marginTop: 4, display: 'inline-flex', alignItems: 'center', gap: 4 }}>
+                                收购 {price} 铜 {inst.locked ? '· 已锁定' : ''}
                               </span>
                             </div>
                           </div>
@@ -1656,11 +1681,19 @@ export default function TownModule({
                                 sellEquipment(inst.instanceId, 1);
                                 triggerNpcSpeech({
                                   voiceKey: 'market_sell',
-                                  text: `「这件「${formatInstanceDisplayName(inst)}」品相极佳，${price} 铜已经全数点清啦。」`,
+                                  text: `「这件『${formatInstanceDisplayName(inst)}』品相极佳，${price} 铜已经全数点清啦。」`,
                                 });
                               }}
+                              style={{ display: 'inline-flex', alignItems: 'center', gap: 4 }}
                             >
-                              {inst.locked ? '🔒 锁定' : `售出 (+${price}铜)`}
+                              {inst.locked ? (
+                                <>
+                                  <MedievalGlyph kind="lock" size={12} />
+                                  <span>锁定</span>
+                                </>
+                              ) : (
+                                `售出 (+${price}铜)`
+                              )}
                             </button>
                           </div>
                         </div>
