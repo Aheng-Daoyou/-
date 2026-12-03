@@ -32,9 +32,9 @@ const AUDIT_DIR = path.join(ROOT, 'docs/art_audit');
 
 const TARGET_W = 1920;
 const TARGET_H = 1080;
-const SAT_TARGET = 0.72; // p90 饱和度上限（arena_moss 为 0.662）
-const PROBE_TARGET = 0.68; // 480px 探针上的保守目标（下采样会削平极值，留出安全余量）
-const CHROMA_CEIL = 0.13; // OKLab 色度上限（arena_moss p99 ≈ 0.1325）
+const SAT_TARGET = 0.76; // p90 饱和度上限（保留原画清朗暖金石板路质感）
+const PROBE_TARGET = 0.72; // 480px 探针上的保守目标（下采样会削平极值，留出安全余量）
+const CHROMA_CEIL = 0.145; // OKLab 色度上限
 const KNEE_CANDIDATES = [0.005, 0.01, 0.015, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.08, 0.09, 0.10, 0.11, 0.12];
 const LUM_COMPENSATION = 0.85;
 const WEBP_QUALITY = 92;
@@ -52,7 +52,7 @@ for (let i = 0; i < 256; i++) {
   const c = i / 255;
   LIN[i] = c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4;
 }
-const gam = (x) => (x <= 0 ? 0 : x >= 1 ? 1 : 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
+const gam = (x) => (x <= 0 ? 0 : x >= 1 ? 255 : 255 * (x <= 0.0031308 ? 12.92 * x : 1.055 * x ** (1 / 2.4) - 0.055));
 
 function toOklab(r, g, b) {
   const R = LIN[r], G = LIN[g], B = LIN[b];
@@ -67,16 +67,36 @@ function toOklab(r, g, b) {
   ];
 }
 
-function fromOklab(L, a, b) {
+function oklabToLinearSrgb(L, a, b) {
   const l_ = L + 0.3963377774 * a + 0.2158037573 * b;
   const m_ = L - 0.1055613458 * a - 0.0638541728 * b;
   const s_ = L - 0.0894841775 * a - 1.291485548 * b;
   const l = l_ ** 3, m = m_ ** 3, s = s_ ** 3;
   return [
-    gam(4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s),
-    gam(-1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s),
-    gam(-0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s),
+    4.0767416621 * l - 3.3077115913 * m + 0.2309699292 * s,
+    -1.2684380046 * l + 2.6097574011 * m - 0.3413193965 * s,
+    -0.0041960863 * l - 0.7034186147 * m + 1.707614701 * s,
   ];
+}
+
+/** 等色相色度二分收敛（Gamut Mapping by Chroma Bisection）：严禁单通道截断导致高光偏青 */
+function fromOklab(L, a, b) {
+  let [rl, gl, bl] = oklabToLinearSrgb(L, a, b);
+  if (rl < 0 || rl > 1 || gl < 0 || gl > 1 || bl < 0 || bl > 1) {
+    let lo = 0;
+    let hi = 1;
+    for (let iter = 0; iter < 8; iter++) {
+      const mid = (lo + hi) * 0.5;
+      const [tr, tg, tb] = oklabToLinearSrgb(L, a * mid, b * mid);
+      if (tr >= 0 && tr <= 1 && tg >= 0 && tg <= 1 && tb >= 0 && tb <= 1) {
+        lo = mid;
+      } else {
+        hi = mid;
+      }
+    }
+    [rl, gl, bl] = oklabToLinearSrgb(L, a * lo, b * lo);
+  }
+  return [gam(rl), gam(gl), gam(bl)];
 }
 
 const pctOf = (arr, q) => {
@@ -131,7 +151,7 @@ function calibrate(rgb, width, height, knee) {
     if (k < 1) {
       const l0 = 0.2126 * r + 0.7152 * g + 0.0722 * b;
       const l1 = 0.2126 * nr + 0.7152 * ng + 0.0722 * nb;
-      if (l1 < l0 && l0 > 1) {
+      if (l1 < l0 && l0 > 1 && l0 <= 215) {
         const f = 1 + (l0 / Math.max(l1, 1e-6) - 1) * LUM_COMPENSATION;
         nr = Math.min(255, nr * f);
         ng = Math.min(255, ng * f);
@@ -340,6 +360,33 @@ async function main() {
   console.log(
     `\n[SUMMARY] ${rows.length} 张场景：${summary.totals.beforeMB} MB → ${summary.totals.afterMB} MB（净减 ${summary.totals.savedMB} MB / ${summary.totals.savedPct}%）`,
   );
+
+  // 像素级荧光青坏点断言：R < 35 && G > 215 && B > 215
+  const strictZeroSet = new Set(['town', 'frost_ridge', 'moss_trail']);
+  const allSceneFiles = (await fs.readdir(SCENES_DIR)).filter((f) => /\.webp$/i.test(f)).sort();
+  let hasStrictFailure = false;
+  console.log('\n[PIXEL_AUDIT] 扫描 src/ui/art/scenes/*.webp 异常荧光青像素 (R<35 && G>215 && B>215)...');
+  for (const sf of allSceneFiles) {
+    const sname = path.parse(sf).name;
+    const { data, info } = await sharp(path.join(SCENES_DIR, sf))
+      .removeAlpha()
+      .raw()
+      .toBuffer({ resolveWithObject: true });
+    let cyanDefects = 0;
+    const total = info.width * info.height;
+    for (let i = 0; i < total; i++) {
+      const r = data[i * 3];
+      const g = data[i * 3 + 1];
+      const b = data[i * 3 + 2];
+      if (r < 35 && g > 215 && b > 215) cyanDefects++;
+    }
+    const mustZero = strictZeroSet.has(sname);
+    console.log(`  · ${sf.padEnd(22)} cyanDefects=${cyanDefects}${mustZero ? ' (STRICT=0)' : ''}`);
+    if (mustZero && cyanDefects > 0) hasStrictFailure = true;
+  }
+  if (hasStrictFailure) {
+    throw new Error('[PIXEL_AUDIT] 检测到 town / frost_ridge / moss_trail 存在荧光青坏点！');
+  }
 }
 
 main().catch((err) => {

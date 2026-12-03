@@ -145,9 +145,11 @@ export default function CharacterCreateScreen({
               <h2 style={{ margin: 0, fontFamily: 'var(--font-display)', fontSize: '1.46rem', color: '#fff9ee', letterSpacing: '0.08em' }}>
                 {cls.name}
               </h2>
-              <span style={{ fontSize: '0.76rem', color: '#e6c67c', letterSpacing: '0.08em' }}>
-                每回合自动回星 +{lv1Stats.etherRegenPerTurn}
-              </span>
+              {lv1Stats.etherRegenPerTurn > 0 && (
+                <span style={{ fontSize: '0.76rem', color: '#e6c67c', letterSpacing: '0.08em' }}>
+                  每回合自动回星 +{lv1Stats.etherRegenPerTurn}
+                </span>
+              )}
             </div>
             <p style={{ margin: '6px 0 0', fontSize: '0.82rem', color: '#d4c4a8', lineHeight: 1.6 }}>
               {cls.description}

@@ -43,9 +43,13 @@ export function FramelessActionItem({
           </span>
         )}
       </span>
-      {highlightBadge && <span className="v23-action-guide-pill">{highlightBadge}</span>}
-      {meta && (
-        <span className={`zen-action-meta tone-${metaTone}`}>{meta}</span>
+      {highlightBadge ? (
+        <span className="v24-action-guide-note">
+          <span>{highlightBadge}</span>
+          <i className="v24-guide-dot" aria-hidden="true" />
+        </span>
+      ) : (
+        meta && <span className={`zen-action-meta tone-${metaTone}`}>{meta}</span>
       )}
       <span className="zen-action-rule" aria-hidden="true" />
     </button>

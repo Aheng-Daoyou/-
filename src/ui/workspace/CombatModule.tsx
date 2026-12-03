@@ -123,6 +123,8 @@ interface CombatFxState {
   evaded: boolean;
   countered: boolean;
   playerFirst: boolean;
+  companionAssisted: boolean;
+  companionAssistNote: string;
   label: string;
 }
 
@@ -358,6 +360,12 @@ export default function CombatModule() {
     const interrupted = newEvents.some((e) => e.type === 'ENEMY_CHARGE_INTERRUPTED');
     const evaded = newEvents.some((e) => e.type === 'ATTACK_EVADED' && e.actor === 'PLAYER');
     const countered = newEvents.some((e) => e.type === 'COUNTER_TRIGGERED');
+    const companionAssistEvt = newEvents.find((e) => e.type === 'COMPANION_ASSIST');
+    const companionAssisted = Boolean(companionAssistEvt);
+    const companionAssistNote =
+      Array.isArray(companionAssistEvt?.payload.notes)
+        ? companionAssistEvt.payload.notes.join(' · ')
+        : '';
     const enemyActed =
       enemyDmg > 0 ||
       newEvents.some((e) => e.actor === 'ENEMY' && !['ENEMY_CHARGE_INTERRUPTED'].includes(e.type));
@@ -401,6 +409,8 @@ export default function CombatModule() {
       evaded,
       countered,
       playerFirst,
+      companionAssisted,
+      companionAssistNote,
       label: notable?.message ?? newEvents[0]?.message ?? '',
     });
 
@@ -716,15 +726,6 @@ export default function CombatModule() {
                   [构装 · {combat.activeConstruct.skillName}] 余{combat.activeConstruct.remainingTurns}
                 </span>
               )}
-              {activeCompanionData && (
-                <span
-                  className="v8-wax-chip moss"
-                  style={{ padding: '2px 9px', fontSize: '0.68rem', display: 'inline-flex', alignItems: 'center', gap: 4 }}
-                >
-                  <MedievalGlyph kind="guild" size={12} />
-                  <span>{activeCompanionData.name}</span>
-                </span>
-              )}
             </div>
           </div>
 
@@ -825,6 +826,31 @@ export default function CombatModule() {
               aria-hidden="true"
             />
           )}
+
+        {/* 随行同伴协战立绘徽章（回合末触发协战时金光微弹） */}
+        {activeCompanionData && (
+          <div
+            key={hitFx?.companionAssisted ? `comp-assist-${hitFx.key}` : 'comp-idle'}
+            className={`v24-combat-companion-badge ${hitFx?.companionAssisted ? 'assisting' : ''}`}
+            aria-label={`协战同伴：${activeCompanionData.name}`}
+          >
+            <div className="v24-comp-badge-avatar">
+              {ART_ASSET_OVERRIDES[activeCompanionData.id] ? (
+                <img src={ART_ASSET_OVERRIDES[activeCompanionData.id]} alt={activeCompanionData.name} />
+              ) : (
+                <MedievalGlyph kind="guild" size={20} />
+              )}
+            </div>
+            <div className="v24-comp-badge-copy">
+              <strong>{activeCompanionData.name}</strong>
+              <small>
+                {hitFx?.companionAssisted && hitFx.companionAssistNote
+                  ? `✦ 协战触发 · ${hitFx.companionAssistNote}`
+                  : activeCompanionData.role.replace(/^[^·]+·\s*/, '')}
+              </small>
+            </div>
+          </div>
+        )}
 
         {/* 左侧主角（左前景英雄特写构图，无悬空脚底黑影） */}
         <div

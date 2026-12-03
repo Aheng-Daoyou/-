@@ -6,6 +6,7 @@ import './ui/styles/chronicle-theme.css';
 import './ui/styles/kalain-vnext.css';
 import './ui/styles/phase-ab-polish.css';
 import './ui/styles/v23-stage-overhaul.css';
+import './ui/styles/v24-tachie-theater.css';
 
 // 路由级按需分包：卷首 / 创角 / 主工作区 / 战术试炼场各自 lazy，
 // 主入口 JS 只保留状态桥接与主题样式，首屏不再一次性吃下 1 MB 工作区代码。

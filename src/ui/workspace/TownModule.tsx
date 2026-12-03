@@ -59,7 +59,7 @@ import {
 } from '../audio/soundEngine.ts';
 import EcologyBriefingCard from '../codex/EcologyBriefingCard.tsx';
 import MarketBoard from '../codex/MarketBoard.tsx';
-import { getItemIconUrl } from '../components/ArtSlot.tsx';
+import { ART_ASSET_OVERRIDES, getItemIconUrl } from '../components/ArtSlot.tsx';
 import { MedievalGlyph } from '../components/ChronicleOrnament.tsx';
 import { FramelessActionItem } from '../components/HeraldicRibbon.tsx';
 import { CloseIcon } from '../components/Icons.tsx';
@@ -78,6 +78,7 @@ const FACILITY_INFO: Record<
   {
     code: string;
     name: string;
+    npcPlateKey: string;
     npcName: string;
     npcTitle: string;
     subtitle: string;
@@ -90,6 +91,7 @@ const FACILITY_INFO: Record<
   guild: {
     code: '星环分部',
     name: '星环冒险者公会',
+    npcPlateKey: 'npc_erin',
     npcName: '艾琳 · 星徽',
     npcTitle: '首席接待小姐',
     subtitle: '悬赏委任 · 讨伐通缉 · 赏金交付',
@@ -127,6 +129,7 @@ const FACILITY_INFO: Record<
   blacksmith: {
     code: '铁砧工坊',
     name: '霍尔格铁匠铺',
+    npcPlateKey: 'npc_holger',
     npcName: '霍尔格 · 赤锤',
     npcTitle: '铁砧匠师',
     subtitle: '高炉熔炼 · 导魔兵装 · 战地药膏',
@@ -168,6 +171,7 @@ const FACILITY_INFO: Record<
   market: {
     code: '天平分号',
     name: '金色天平商行',
+    npcPlateKey: 'npc_liana',
     npcName: '莉亚娜 · 银秤',
     npcTitle: '灰棘掌柜',
     subtitle: '实时生态行市收售物资',
@@ -205,6 +209,7 @@ const FACILITY_INFO: Record<
   tavern: {
     code: '北境旅宿',
     name: '断剑与麦酒酒馆',
+    npcPlateKey: 'npc_mira',
     npcName: '米拉 · 琥珀杯',
     npcTitle: '酒馆老板娘',
     subtitle: '炉火整休 · 打探边疆风声',
@@ -641,16 +646,27 @@ export default function TownModule({
 
         <div className="v11-facility-grid v13-facility-grid">
           <section className="v11-npc-column v13-npc-column" aria-label={`${meta.npcName}对话区`}>
-            {/* 一体画布上的无遮挡交互热区：直接点击画面中的 NPC 即可触发闲聊与语音，零抠图贴片 */}
-            <button
-              type="button"
-              className="v13-npc-hotspot"
-              onClick={() => triggerNextChat(overlay)}
-              title={`点击与${meta.npcName}闲聊`}
-              aria-label={`与${meta.npcName}闲聊`}
-            >
-              <span className="v13-hotspot-hint">点击与{meta.npcName.split(' ')[0]}闲聊</span>
-            </button>
+            {/* JRPG 立绘本位舞台：纯净无人手绘室内前景之上伫立高清透明底日系半身立绘 */}
+            <div className="v24-facility-npc-stage">
+              {ART_ASSET_OVERRIDES[meta.npcPlateKey] && (
+                <img
+                  key={`npc-${meta.npcPlateKey}`}
+                  src={ART_ASSET_OVERRIDES[meta.npcPlateKey]}
+                  alt={`${meta.npcName}（${meta.npcTitle}）`}
+                  className={`v24-facility-npc-tachie ${speaking ? 'speaking' : ''}`}
+                />
+              )}
+              <div className="v24-facility-npc-aura" aria-hidden="true" />
+              <button
+                type="button"
+                className="v13-npc-hotspot v24-npc-hotspot"
+                onClick={() => triggerNextChat(overlay)}
+                title={`点击与${meta.npcName}闲聊`}
+                aria-label={`与${meta.npcName}闲聊`}
+              >
+                <span className="v13-hotspot-hint">点击与{meta.npcName.split(' ')[0]}闲聊</span>
+              </button>
+            </div>
 
             <div className={`v11-npc-dialogue v13-npc-dialogue ${speaking ? 'speaking' : ''}`}>
               <div className="v11-dialogue-head">
@@ -1946,16 +1962,26 @@ export default function TownModule({
                     {COMPANIONS_DATA.map((comp) => {
                       const isActive = gameState.activeCompanion?.companionId === comp.id;
                       const canAfford = player.copper >= comp.hireCost;
+                      const compArtUrl = ART_ASSET_OVERRIDES[comp.id];
                       return (
                         <div key={comp.id} className="v4-module-card tone-ether tavern-comp-card">
-                          <div className="ledger-row-head">
-                            <strong style={{ color: 'var(--ink-light)' }}>{comp.name}</strong>
-                            <span className="status-tag gold v10-num">
-                              {comp.hireCost} 铜 / {comp.durationDays}日
-                            </span>
-                          </div>
-                          <div style={{ fontSize: '0.75rem', color: 'var(--emerald)', marginBottom: 4 }}>
-                            {comp.role}
+                          <div className="v24-comp-card-row">
+                            {compArtUrl && (
+                              <div className="v24-comp-bust">
+                                <img src={compArtUrl} alt={comp.name} />
+                              </div>
+                            )}
+                            <div style={{ flex: '1 1 auto', minWidth: 0 }}>
+                              <div className="ledger-row-head" style={{ marginBottom: 2 }}>
+                                <strong style={{ color: 'var(--ink-light)' }}>{comp.name}</strong>
+                                <span className="status-tag gold v10-num">
+                                  {comp.hireCost} 铜 / {comp.durationDays}日
+                                </span>
+                              </div>
+                              <div style={{ fontSize: '0.75rem', color: 'var(--emerald)' }}>
+                                {comp.role}
+                              </div>
+                            </div>
                           </div>
                           <p className="ledger-row-desc" style={{ marginBottom: 8, flex: '1 1 auto' }}>{comp.description}</p>
                           <button

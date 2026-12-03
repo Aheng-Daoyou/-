@@ -30,6 +30,19 @@ const ARENA_ART_MAP = import.meta.glob('../art/arenas/*.webp', {
   import: 'default',
 }) as Record<string, string>;
 
+const SCENE_ART_MAP = import.meta.glob('../art/scenes/*.webp', {
+  eager: true,
+  import: 'default',
+}) as Record<string, string>;
+
+const STORY_THEATER_MAP: Readonly<Record<string, { readonly sceneKey: string; readonly npcs: readonly string[] }>> = {
+  ch1_greythorn_arrival: { sceneKey: 'town', npcs: ['npc_erin', 'npc_holger'] },
+  ch2_starmoss_omen: { sceneKey: 'moss_hollow', npcs: ['npc_aldor', 'npc_liana'] },
+  ch3_iron_gorge_tremor: { sceneKey: 'iron_gorge', npcs: ['npc_holger', 'npc_liana'] },
+  ch4_faith_crossroads: { sceneKey: 'tavern', npcs: ['npc_selina', 'npc_aldor'] },
+  ch5_froststar_echo: { sceneKey: 'frost_sanctum', npcs: ['npc_erin', 'npc_mira'] },
+};
+
 const ARENA_BY_REGION: Readonly<Record<string, string>> = {
   region_greythorn: 'arena_moss',
   region_moss_trail: 'arena_moss',
@@ -295,11 +308,39 @@ export default function DockModulesOverlay({
                     {chapter.subtitle} —— {chapter.summary}
                   </div>
 
-                  {status !== 'LOCKED' && (
-                    <p className="ledger-row-desc tome-story-prose">
-                      {chapter.prose}
-                    </p>
-                  )}
+                  {status !== 'LOCKED' && (() => {
+                    const theater = STORY_THEATER_MAP[chapter.id];
+                    const sceneUrl = theater ? SCENE_ART_MAP[`../art/scenes/${theater.sceneKey}.webp`] : undefined;
+                    return (
+                      <>
+                        {theater && sceneUrl && (
+                          <div className="v24-story-theater-head">
+                            <img src={sceneUrl} alt={chapter.title} className="v24-story-theater-bg" />
+                            <div className="v24-story-theater-scrim" aria-hidden="true" />
+                            <div className="v24-story-theater-copy">
+                              <strong>{chapter.title}</strong>
+                              <small>{chapter.summary}</small>
+                            </div>
+                            <div className="v24-story-theater-npcs" aria-hidden="true">
+                              {theater.npcs.map((npcId) =>
+                                ART_ASSET_OVERRIDES[npcId] ? (
+                                  <img
+                                    key={npcId}
+                                    src={ART_ASSET_OVERRIDES[npcId]}
+                                    alt={npcId}
+                                    className="v24-story-theater-npc"
+                                  />
+                                ) : null,
+                              )}
+                            </div>
+                          </div>
+                        )}
+                        <p className="ledger-row-desc tome-story-prose">
+                          {chapter.prose}
+                        </p>
+                      </>
+                    );
+                  })()}
 
                   {status === 'AVAILABLE' && (
                     <div className="tome-choice-stack">
@@ -378,57 +419,70 @@ export default function DockModulesOverlay({
         {logSub === 'bonds' && (
           <div className="ledger-list" style={{ maxHeight: '62vh', overflowY: 'auto', paddingRight: 4 }}>
             {bondViews.map(({ npc, factionName, affinity, maxAffinity, currentTier, progressPct, unlockedSecretIndices }) => (
-              <article key={npc.id} className="ledger-row">
-                <div className="ledger-row-head">
-                  <span className="ledger-row-title">
-                    <span className="ink-stamp-badge">{npc.title}</span>
-                    {npc.name}
-                    <small style={{ color: 'var(--ink-dim)', fontWeight: 400, marginLeft: 6 }}>
-                      {factionName} · {npc.location}
-                    </small>
-                  </span>
-                  <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 700 }}>
-                    {currentTier ? `「${currentTier.title}」` : '初识'} · 好感 {affinity}/{maxAffinity} ({progressPct}%)
-                  </span>
+              <article key={npc.id} className="ledger-row v24-bond-card">
+                <div className="v24-bond-portrait">
+                  {ART_ASSET_OVERRIDES[npc.id] && (
+                    <img src={ART_ASSET_OVERRIDES[npc.id]} alt={npc.name} />
+                  )}
+                  <div className="v24-bond-portrait-label">
+                    {npc.name.split(' ')[0]} · 好感 {affinity}/{maxAffinity}
+                  </div>
                 </div>
-                <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', fontWeight: 600, marginBottom: 4 }}>
-                  性格特质：{npc.personality}
-                </div>
-                <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
-                  {npc.bio}
-                </p>
+                <div className="v24-bond-detail">
+                  <div className="ledger-row-head">
+                    <span className="ledger-row-title">
+                      <span className="ink-stamp-badge">{npc.title}</span>
+                      {npc.name}
+                      <small style={{ color: 'var(--ink-dim)', fontWeight: 400, marginLeft: 6 }}>
+                        {factionName} · {npc.location}
+                      </small>
+                    </span>
+                    <span style={{ color: 'var(--gold-accent)', fontSize: '0.8rem', fontWeight: 700 }}>
+                      {currentTier ? `「${currentTier.title}」` : '初识'} · ({progressPct}%)
+                    </span>
+                  </div>
+                  <div className="v24-bond-progress-track" aria-hidden="true">
+                    <i style={{ width: `${Math.min(100, Math.max(4, progressPct))}%` }} />
+                  </div>
+                  <div style={{ fontSize: '0.76rem', color: 'var(--emerald)', fontWeight: 600, marginBottom: 4 }}>
+                    性格特质：{npc.personality}
+                  </div>
+                  <p className="ledger-row-desc" style={{ marginBottom: 8 }}>
+                    {npc.bio}
+                  </p>
 
-                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
-                  {npc.relations.map((rel) => {
-                    const targetName =
-                      NPCS_DATA.find((n) => n.id === rel.targetNpcId)?.name ?? rel.targetNpcId;
-                    return (
-                      <span
-                        key={`${npc.id}-${rel.targetNpcId}`}
-                        title={rel.detail}
-                        className="tome-relation-pill"
-                      >
-                        与 {targetName}：<b>{rel.relationLabel}</b> — {rel.detail}
-                      </span>
-                    );
-                  })}
-                </div>
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
+                    {npc.relations.map((rel) => {
+                      const targetName =
+                        NPCS_DATA.find((n) => n.id === rel.targetNpcId)?.name ?? rel.targetNpcId;
+                      return (
+                        <span
+                          key={`${npc.id}-${rel.targetNpcId}`}
+                          title={rel.detail}
+                          className="tome-relation-pill"
+                        >
+                          与 {targetName}：<b>{rel.relationLabel}</b> — {rel.detail}
+                        </span>
+                      );
+                    })}
+                  </div>
 
-                <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
-                  {npc.bondTiers.map((tier, idx) => {
-                    const unlocked = unlockedSecretIndices.includes(idx) || affinity >= tier.minAffinity;
-                    return (
-                      <div
-                        key={`${npc.id}-tier-${tier.minAffinity}`}
-                        className={`tome-secret-row ${unlocked ? 'unlocked' : 'locked'}`}
-                      >
-                        <strong>
-                          [{unlocked ? `已解锁 · 好感 ${tier.minAffinity}` : `未解锁 · 需好感 ${tier.minAffinity}`}] {tier.title}：
-                        </strong>
-                        {unlocked ? tier.secretNote : '继续完成其所属势力委托、主线抉择或日常交互即可揭开这段往事。'}
-                      </div>
-                    );
-                  })}
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: 5 }}>
+                    {npc.bondTiers.map((tier, idx) => {
+                      const unlocked = unlockedSecretIndices.includes(idx) || affinity >= tier.minAffinity;
+                      return (
+                        <div
+                          key={`${npc.id}-tier-${tier.minAffinity}`}
+                          className={`tome-secret-row ${unlocked ? 'unlocked' : 'locked'}`}
+                        >
+                          <strong>
+                            [{unlocked ? `已解锁 · 好感 ${tier.minAffinity}` : `未解锁 · 需好感 ${tier.minAffinity}`}] {tier.title}：
+                          </strong>
+                          {unlocked ? tier.secretNote : '继续完成其所属势力委托、主线抉择或日常交互即可揭开这段往事。'}
+                        </div>
+                      );
+                    })}
+                  </div>
                 </div>
               </article>
             ))}

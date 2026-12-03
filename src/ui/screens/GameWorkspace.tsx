@@ -118,6 +118,7 @@ export default function GameWorkspace({
   const [characterBagTab, setCharacterBagTab] = useState<CharacterBagTab | null>(null);
   const [ascensionOpen, setAscensionOpen] = useState(false);
   const [sysDrawer, setSysDrawer] = useState<'save' | 'options' | null>(null);
+  const [trackerExpanded, setTrackerExpanded] = useState(false);
   const [sysMenuOpen, setSysMenuOpen] = useState(false);
   const [facilityOverlayOpen, setFacilityOverlayOpen] = useState(false);
   const [travelFx, setTravelFx] = useState<TravelTransitionState | null>(null);
@@ -364,13 +365,26 @@ export default function GameWorkspace({
           <AmbientCanvasFX preset={ambientPreset} />
         </div>
 
-        {/* 左上常驻「开拓目标微缩追踪丝带」（最多 2 条委任 + 1 条已钉选蓝图缺口） */}
-        {!inCombat && (trackedQuests.length > 0 || pinnedRecipe) && (
-          <div
-            className={`v23-tracker-ribbon ${!isInTown && regionNodes.length > 1 ? 'has-stepper' : ''}`}
-            aria-label="开拓目标实时追踪"
-          >
-            {trackedQuests.map((q) => {
+        {/* 左上常驻「开拓目标微缩追踪丝带」（超过 1 项默认折叠为紧凑金签，不遮挡左侧风景） */}
+        {!inCombat && (trackedQuests.length > 0 || pinnedRecipe) && (() => {
+          const trackedCount = trackedQuests.length + (pinnedRecipe ? 1 : 0);
+          const showRows = trackedCount <= 1 || trackerExpanded;
+          return (
+            <div
+              className={`v23-tracker-ribbon ${!isInTown && regionNodes.length > 1 ? 'has-stepper' : ''}`}
+              aria-label="开拓目标实时追踪"
+            >
+              {trackedCount > 1 && (
+                <button
+                  type="button"
+                  className="v24-tracker-toggle"
+                  aria-expanded={trackerExpanded}
+                  onClick={() => setTrackerExpanded((v) => !v)}
+                >
+                  <span>★ 拓荒追踪 ({trackedCount}) {trackerExpanded ? '▴' : '▾'}</span>
+                </button>
+              )}
+              {showRows && trackedQuests.map((q) => {
               const progText = q.objectives
                 .map((o) => `${o.label} ${o.current}/${o.required}`)
                 .join(' · ');
@@ -402,7 +416,7 @@ export default function GameWorkspace({
               );
             })}
 
-            {pinnedRecipe && (
+            {showRows && pinnedRecipe && (
               <div
                 className={`v23-tracker-row ${pinnedRecipeCraftable ? 'ready' : ''}`}
                 role="button"
@@ -466,8 +480,9 @@ export default function GameWorkspace({
                 </button>
               </div>
             )}
-          </div>
-        )}
+            </div>
+          );
+        })()}
 
         {/* 野外区域古道三节点路线进度条（无框纯文字标示） */}
         {!inCombat && !isInTown && regionNodes.length > 1 && (

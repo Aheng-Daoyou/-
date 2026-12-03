@@ -1,0 +1,614 @@
+/* ============================================================================
+   《卡莱恩编年史》V24 日系幻想立绘本位（JRPG Tachie-First）剧场舞台与配色统一
+   引入顺序：chronicle-theme.css -> kalain-vnext.css -> phase-ab-polish.css -> v23-stage-overhaul.css -> v24-tachie-theater.css
+   ============================================================================ */
+
+/* ---------- 1. 城镇四大设施：纯净室内场景 + 左侧大幅日系 NPC 半身立绘舞台 ---------- */
+.v13-facility-scrim {
+  background: linear-gradient(
+    90deg,
+    rgba(14, 10, 7, 0.02) 0%,
+    rgba(14, 10, 7, 0.08) 38%,
+    rgba(16, 12, 9, 0.56) 54%,
+    rgba(14, 10, 8, 0.86) 100%
+  ) !important;
+}
+
+.v11-facility-stage .v11-work-glass {
+  background: linear-gradient(
+    270deg,
+    rgba(16, 12, 9, 0.84) 0%,
+    rgba(16, 12, 9, 0.72) 78%,
+    rgba(16, 12, 9, 0) 100%
+  ) !important;
+  backdrop-filter: blur(8px);
+}
+
+.v13-facility-grid {
+  grid-template-columns: minmax(340px, 38%) minmax(0, 62%) !important;
+  gap: clamp(16px, 2.2vw, 32px) !important;
+  padding-bottom: 0 !important;
+}
+
+.v13-npc-column {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  min-height: 0;
+  height: 100%;
+  padding-bottom: 14px;
+  overflow: visible;
+}
+
+.v24-facility-npc-stage {
+  position: relative;
+  width: 100%;
+  height: clamp(420px, 80vh, 760px);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.v24-facility-npc-aura {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  width: 86%;
+  height: 36%;
+  transform: translateX(-50%);
+  background: radial-gradient(
+    ellipse 64% 72% at 50% 82%,
+    rgba(242, 198, 114, 0.24) 0%,
+    rgba(216, 166, 86, 0.08) 54%,
+    transparent 100%
+  );
+  filter: blur(10px);
+  z-index: 1;
+  pointer-events: none;
+}
+
+.v24-facility-npc-tachie {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  max-height: clamp(430px, 80vh, 760px);
+  max-width: 100%;
+  width: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 84%, rgba(0, 0, 0, 0.6) 94%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 84%, rgba(0, 0, 0, 0.6) 94%, transparent 100%);
+  filter: drop-shadow(0 18px 34px rgba(0, 0, 0, 0.72)) drop-shadow(0 0 18px rgba(242, 206, 128, 0.14));
+  animation: v24NpcBreathe 4.5s ease-in-out infinite;
+  transition: transform 280ms cubic-bezier(0.22, 1, 0.36, 1), filter 280ms ease;
+}
+
+.v24-facility-npc-tachie.speaking {
+  animation: none;
+  transform: translateY(-4px) scale(1.014);
+  filter:
+    drop-shadow(0 22px 40px rgba(0, 0, 0, 0.8))
+    drop-shadow(0 0 26px rgba(248, 214, 134, 0.38));
+}
+
+@keyframes v24NpcBreathe {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+.v24-npc-hotspot {
+  position: absolute !important;
+  inset: 0 !important;
+  z-index: 4;
+  pointer-events: auto;
+  justify-content: center !important;
+  align-items: flex-end !important;
+  padding: 0 0 176px 0 !important;
+}
+
+.v13-npc-column .v13-npc-dialogue {
+  position: relative;
+  z-index: 6;
+  width: 100%;
+  margin-top: -150px;
+  background: linear-gradient(
+    180deg,
+    rgba(22, 17, 13, 0.86) 0%,
+    rgba(14, 11, 8, 0.94) 100%
+  ) !important;
+  border: 1px solid rgba(216, 178, 104, 0.44) !important;
+  border-left: 3px solid #d8b268 !important;
+  backdrop-filter: blur(10px);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.68) !important;
+}
+
+/* 酒馆协战同伴立绘胸像卡片 */
+.v24-comp-card-row {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  margin-bottom: 6px;
+}
+
+.v24-comp-bust {
+  width: 56px;
+  height: 56px;
+  border-radius: 6px;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid rgba(226, 192, 120, 0.68);
+  background: radial-gradient(circle at 50% 25%, #2b2118 0%, #140f0b 100%);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.56);
+}
+
+.v24-comp-bust img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+}
+
+/* ---------- 2. 灰棘堡广场公会柔和引导点（移除刺眼亮橙胶囊） ---------- */
+.v24-guide-dot {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  margin-left: 6px;
+  background: #f5d88e;
+  box-shadow: 0 0 0 0 rgba(245, 216, 142, 0.72);
+  vertical-align: middle;
+  animation: v24GuidePulse 2.2s ease-in-out infinite;
+}
+
+@keyframes v24GuidePulse {
+  0% { box-shadow: 0 0 0 0 rgba(245, 216, 142, 0.68); opacity: 0.9; }
+  65% { box-shadow: 0 0 0 7px rgba(245, 216, 142, 0); opacity: 1; }
+  100% { box-shadow: 0 0 0 0 rgba(245, 216, 142, 0); opacity: 0.9; }
+}
+
+.v24-action-guide-note {
+  font-size: 0.72rem;
+  color: #edd08c;
+  letter-spacing: 0.04em;
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* ---------- 3. 战斗舞台：9 职业头高一致 + 左下柔雾托底 + 同伴协战立绘徽章 ---------- */
+.v17-combat-shell [class*="actorSpriteHero"] {
+  width: 100%;
+  height: 100%;
+  object-fit: contain !important;
+  object-position: center top !important;
+}
+
+.v17-combat-shell .v17-hero-hud {
+  background: linear-gradient(
+    90deg,
+    rgba(14, 10, 8, 0.88) 0%,
+    rgba(16, 12, 9, 0.74) 76%,
+    transparent 100%
+  );
+  padding: 8px 18px 8px 10px;
+  border-radius: 4px;
+  border-left: 2px solid rgba(216, 178, 104, 0.56);
+}
+
+.v24-combat-companion-badge {
+  position: absolute;
+  left: clamp(16px, 2.2vw, 32px);
+  bottom: clamp(192px, 23.5svh, 226px);
+  z-index: 22;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  padding: 5px 12px 5px 5px;
+  max-width: min(270px, 28vw);
+  border-radius: 999px 6px 6px 999px;
+  background: linear-gradient(90deg, rgba(22, 17, 13, 0.94) 0%, rgba(18, 14, 10, 0.82) 100%);
+  border: 1px solid rgba(216, 178, 104, 0.62);
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 240, 200, 0.14);
+  pointer-events: none;
+  transition: transform 240ms cubic-bezier(0.22, 1, 0.36, 1), box-shadow 240ms ease;
+}
+
+.v24-combat-companion-badge.assisting {
+  animation: v24CompAssistPop 0.72s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+@keyframes v24CompAssistPop {
+  0% { transform: translateY(0) scale(1); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65); }
+  28% { transform: translateY(-6px) scale(1.06); box-shadow: 0 0 24px rgba(246, 214, 132, 0.82); border-color: #fff0be; }
+  100% { transform: translateY(0) scale(1); box-shadow: 0 8px 20px rgba(0, 0, 0, 0.65); }
+}
+
+.v24-comp-badge-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  overflow: hidden;
+  flex-shrink: 0;
+  border: 1.5px solid #e6c67c;
+  background: #17120e;
+}
+
+.v24-comp-badge-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center 14%;
+}
+
+.v24-comp-badge-copy {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  gap: 1px;
+}
+
+.v24-comp-badge-copy strong {
+  font-family: var(--font-serif);
+  font-size: 0.76rem;
+  color: #f6e7c6;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.v24-comp-badge-copy small {
+  font-size: 0.67rem;
+  color: #dfc07b;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* ---------- 4. 凯旋大标题提亮 + 消灭现代网页亮蓝/荧光青跳色 ---------- */
+.v10-settlement-card .v10-settlement-head h2,
+.v10-settlement-card .v10-settlement-head.victory h2,
+.v10-settlement-card .v10-settlement-head.boss h2 {
+  color: #f6dc96 !important;
+  text-shadow: 0 2px 12px rgba(216, 178, 104, 0.45) !important;
+}
+
+.v10-settlement-card .v10-settlement-head.defeat h2 {
+  color: #ff9ea9 !important;
+  text-shadow: 0 2px 12px rgba(138, 28, 44, 0.55) !important;
+}
+
+.v10-settlement-card .v7-parchment-chip {
+  background: rgba(216, 178, 104, 0.16) !important;
+  border: 1px solid rgba(236, 202, 128, 0.68) !important;
+  color: #faeccb !important;
+}
+
+/* 战斗预计「必中」标签：古铜金黑曜风格，严禁亮蓝 */
+.v23-pv-badge.hit {
+  background: #221a13 !important;
+  border: 1px solid #d8b268 !important;
+  color: #f5dfb0 !important;
+}
+
+/* 全局浮动 Toast & 荒野生态行市涟漪：黑曜底 + 古铜金左竖线 + 暖象牙白正文 */
+.v4-toast.tac-frame,
+.v4-toast.tac-frame.success {
+  background: rgba(20, 16, 12, 0.86) !important;
+  border: 1px solid rgba(216, 178, 104, 0.36) !important;
+  border-left: 3px solid #d8b268 !important;
+  color: #f4ead4 !important;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.64) !important;
+}
+
+.v4-toast.tac-frame.error {
+  background: rgba(28, 14, 16, 0.9) !important;
+  border: 1px solid rgba(214, 84, 102, 0.45) !important;
+  border-left: 3px solid #d65466 !important;
+  color: #ffe2e6 !important;
+}
+
+.zen-eco-note {
+  padding: 6px 12px 6px 14px !important;
+  background: linear-gradient(270deg, rgba(20, 16, 12, 0.84) 0%, rgba(20, 16, 12, 0.56) 72%, transparent 100%) !important;
+  border-right: 2.5px solid #d8b268 !important;
+  border-radius: 2px 0 0 2px;
+}
+
+.zen-eco-note strong {
+  color: #f6dc96 !important;
+  font-size: 0.8rem !important;
+}
+
+.zen-eco-note span {
+  color: #f4ead4 !important;
+  font-size: 0.73rem !important;
+}
+
+/* ---------- 5. 典籍抽屉无底框金线页签 + 人物羁绊立绘卡 + 主线剧场头图 ---------- */
+.editorial-drawer .editorial-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 18px;
+  border-bottom: 1px solid rgba(216, 178, 104, 0.22) !important;
+  padding-bottom: 0 !important;
+  margin-bottom: 14px !important;
+}
+
+.editorial-drawer .editorial-tab {
+  position: relative;
+  border: none !important;
+  border-radius: 0 !important;
+  background: transparent !important;
+  padding: 8px 4px 10px !important;
+  color: rgba(236, 222, 196, 0.62) !important;
+  font-family: var(--font-display);
+  font-size: 0.9rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  transition: color 160ms ease;
+}
+
+.editorial-drawer .editorial-tab::after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: linear-gradient(90deg, transparent, #f6da92, transparent);
+  transform: scaleX(0);
+  transition: transform 200ms ease;
+}
+
+.editorial-drawer .editorial-tab:hover {
+  color: #fff6e0 !important;
+  background: transparent !important;
+}
+
+.editorial-drawer .editorial-tab.active {
+  background: transparent !important;
+  color: #f6dc96 !important;
+}
+
+.editorial-drawer .editorial-tab.active::after {
+  transform: scaleX(1);
+}
+
+/* 修复编年史/羁绊/势力在深黑曜抽屉下的暗字可读性缺陷 */
+.editorial-drawer .tome-secret-row.unlocked {
+  background: rgba(186, 142, 62, 0.16) !important;
+  border: 1px solid rgba(216, 178, 104, 0.46) !important;
+  color: #f5ebd4 !important;
+}
+
+.editorial-drawer .tome-secret-row.unlocked strong {
+  color: #f6dc96 !important;
+}
+
+.editorial-drawer .tome-secret-row.locked {
+  background: rgba(30, 24, 19, 0.72) !important;
+  border: 1px solid rgba(216, 178, 104, 0.22) !important;
+  color: #c5b499 !important;
+}
+
+.editorial-drawer .tome-secret-row.locked strong {
+  color: #e2cfa8 !important;
+}
+
+.editorial-drawer .tome-perk-row.unlocked {
+  background: rgba(26, 86, 58, 0.34) !important;
+  border: 1px solid rgba(114, 224, 168, 0.44) !important;
+  color: #e6fff2 !important;
+}
+
+.editorial-drawer .tome-perk-row.locked {
+  background: rgba(30, 24, 19, 0.72) !important;
+  border: 1px solid rgba(216, 178, 104, 0.22) !important;
+  color: #cbbba0 !important;
+}
+
+.editorial-drawer .tome-outcome-box {
+  background: rgba(26, 82, 54, 0.28) !important;
+  border: 1px solid rgba(114, 224, 168, 0.4) !important;
+  border-left: 3.5px solid #72e0a8 !important;
+  color: #eef9f2 !important;
+}
+
+.editorial-drawer .tome-outcome-box strong {
+  color: #9ff5c8 !important;
+}
+
+.editorial-drawer .tome-story-state.state-available {
+  color: #f6dc96 !important;
+}
+
+.editorial-drawer .tome-story-state.state-completed {
+  color: #8bf2bc !important;
+}
+
+.editorial-drawer .tome-story-state.state-locked {
+  color: #b8a88e !important;
+}
+
+/* 人物志与羁绊网：左侧大幅日系半身立绘 + 右侧详尽档案 */
+.v24-bond-card {
+  display: grid !important;
+  grid-template-columns: 168px minmax(0, 1fr);
+  gap: 16px;
+  align-items: stretch;
+}
+
+.v24-bond-portrait {
+  position: relative;
+  border-radius: 6px;
+  overflow: hidden;
+  min-height: 224px;
+  background: radial-gradient(circle at 50% 24%, rgba(88, 66, 40, 0.34) 0%, rgba(16, 12, 9, 0.96) 86%);
+  border: 1px solid rgba(216, 178, 104, 0.42);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+}
+
+.v24-bond-portrait img {
+  width: 100%;
+  height: 100%;
+  max-height: 256px;
+  object-fit: cover;
+  object-position: center top;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.7));
+}
+
+.v24-bond-portrait-label {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  padding: 18px 8px 6px;
+  background: linear-gradient(180deg, transparent 0%, rgba(12, 9, 7, 0.92) 72%);
+  text-align: center;
+  font-size: 0.68rem;
+  color: #e6c67c;
+  letter-spacing: 0.05em;
+}
+
+.v24-bond-detail {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.v24-bond-progress-track {
+  height: 5px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+  margin: 4px 0 8px;
+}
+
+.v24-bond-progress-track > i {
+  display: block;
+  height: 100%;
+  background: linear-gradient(90deg, #986f28, #f4d686);
+}
+
+/* 五幕主线编年史：顶部场景 + NPC 半身剧场舞台 */
+.v24-story-theater-head {
+  position: relative;
+  height: 132px;
+  border-radius: 5px;
+  overflow: hidden;
+  margin: 6px 0 10px;
+  border: 1px solid rgba(216, 178, 104, 0.34);
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  padding: 10px 14px;
+}
+
+.v24-story-theater-bg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  filter: brightness(0.62) saturate(0.95);
+  z-index: 0;
+}
+
+.v24-story-theater-scrim {
+  position: absolute;
+  inset: 0;
+  z-index: 1;
+  background: linear-gradient(
+    90deg,
+    rgba(14, 10, 8, 0.88) 0%,
+    rgba(14, 10, 8, 0.56) 52%,
+    rgba(14, 10, 8, 0.28) 100%
+  );
+}
+
+.v24-story-theater-copy {
+  position: relative;
+  z-index: 3;
+  max-width: 62%;
+}
+
+.v24-story-theater-copy strong {
+  display: block;
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  color: #f8e2a6;
+  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.9);
+}
+
+.v24-story-theater-copy small {
+  display: block;
+  margin-top: 2px;
+  font-size: 0.74rem;
+  color: #e4d4b8;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.95);
+}
+
+.v24-story-theater-npcs {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  gap: 4px;
+  height: 124px;
+  margin-bottom: -10px;
+  pointer-events: none;
+}
+
+.v24-story-theater-npc {
+  height: 124px;
+  width: auto;
+  object-fit: contain;
+  object-position: center bottom;
+  -webkit-mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
+  mask-image: linear-gradient(180deg, #000 0%, #000 84%, transparent 100%);
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.8));
+}
+
+/* ---------- 6. 左上角追踪条默认折叠紧凑金签 ---------- */
+.v24-tracker-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 4px 11px;
+  border: none;
+  border-left: 2.5px solid #d8b268;
+  background: linear-gradient(90deg, rgba(20, 15, 11, 0.84) 0%, rgba(20, 15, 11, 0.45) 82%, transparent 100%);
+  color: #f5dfb0;
+  font-family: var(--font-serif);
+  font-size: 0.75rem;
+  font-weight: 700;
+  cursor: pointer;
+  letter-spacing: 0.04em;
+  transition: color 140ms ease, border-left-color 140ms ease;
+}
+
+.v24-tracker-toggle:hover {
+  color: #fff8e6;
+  border-left-color: #ffe8a2;
+}
+
+@media (max-width: 820px) {
+  .v13-facility-grid {
+    grid-template-columns: 1fr !important;
+  }
+  .v24-facility-npc-stage {
+    height: 260px;
+  }
+  .v24-bond-card {
+    grid-template-columns: 1fr;
+  }
+  .v24-combat-companion-badge {
+    display: none;
+  }
+}
