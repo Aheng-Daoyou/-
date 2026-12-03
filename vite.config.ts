@@ -6,26 +6,33 @@ import { cloudflare } from '@cloudflare/vite-plugin';
 export default defineConfig(({ mode }) => {
   const env = loadEnv(mode, process.cwd(), '');
   const serverDeepseekKey = (env.DEEPSEEK_API_KEY || process.env.DEEPSEEK_API_KEY || '').trim();
+  const isGitHubPages = env.GITHUB_PAGES === 'true' || process.env.GITHUB_PAGES === 'true';
+  const base = env.VITE_BASE_PATH || process.env.VITE_BASE_PATH || '/';
 
   return {
+    base,
     plugins: [
       react(),
-      cloudflare({
-        config: {
-          name: 'kalain-rpg',
-          compatibility_date: '2026-11-29',
-          workers_dev: true,
-          assets: {
-            not_found_handling: 'single-page-application',
-          },
-          observability: {
-            enabled: true,
-            traces: {
-              enabled: true,
-            },
-          },
-        },
-      }),
+      ...(!isGitHubPages
+        ? [
+            cloudflare({
+              config: {
+                name: 'kalain-rpg',
+                compatibility_date: '2026-11-29',
+                workers_dev: true,
+                assets: {
+                  not_found_handling: 'single-page-application',
+                },
+                observability: {
+                  enabled: true,
+                  traces: {
+                    enabled: true,
+                  },
+                },
+              },
+            }),
+          ]
+        : []),
     ],
     server: {
       port: 5173,

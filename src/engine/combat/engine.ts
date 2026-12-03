@@ -22,6 +22,7 @@ import type {
   SkillData,
 } from '../types.ts';
 import {
+  applyPassiveDamageReduction,
   buildEnemyIntentPreview,
   getCurrentEnemyIntent,
   getEffectivePlayerDef,
@@ -371,7 +372,12 @@ export function canExecuteAction(state: CombatState, action: CombatAction): Acti
   }
 
   if (action.type === 'USE_CONSUMABLE') {
-    const consumable = getConsumableById(action.consumableId);
+    let consumable;
+    try {
+      consumable = getConsumableById(action.consumableId);
+    } catch {
+      return { ok: false, reason: `未知消耗品：${action.consumableId}。` };
+    }
     if (!consumable.usableInCombat) {
       return { ok: false, reason: `「${consumable.name}」无法在战斗中使用。` };
     }
@@ -437,9 +443,9 @@ export function resolveCombatTurn(
     action.targetIndex !== undefined
       ? Math.max(0, Math.min(enemies.length - 1, Math.floor(action.targetIndex)))
       : Math.max(0, Math.min(enemies.length - 1, state.selectedTargetIndex ?? 0));
-  if (enemies[targetIdx] && enemies[targetIdx].hp <= 0) {
-    const aliveIdx = enemies.findIndex((e) => e.hp > 0);
-    if (aliveIdx >= 0) targetIdx = aliveIdx;
+  if (!enemies[targetIdx] || enemies[targetIdx].hp <= 0 || enemies[targetIdx].fled) {
+    const aliveIdx = enemies.findIndex((e) => e.hp > 0 && !e.fled);
+    targetIdx = aliveIdx >= 0 ? aliveIdx : 0;
   }
 
   let activeIdx = targetIdx;
@@ -465,6 +471,7 @@ export function resolveCombatTurn(
   const events: FactEvent[] = [];
 
   const enemyActedFlags = enemies.map(() => false);
+  const cooldownAppliedThisTurn = enemies.map(() => new Set<string>());
   const enemyInterruptedFlags = enemies.map(() => false);
   const fallenNotified = enemies.map((e) => e.hp <= 0);
 
@@ -669,14 +676,16 @@ export function resolveCombatTurn(
       overrideMultiplier?: number;
       overrideArmorBreak?: number;
       hitIndex?: number;
+      hasAppliedOnHitEffect?: boolean;
       totalHits?: number;
     } = {},
-  ) => {
-    if (enemy.hp <= 0 || status !== 'ONGOING') {
-      return;
+  ): 'HIT' | 'EVADED' | 'STOP' => {
+    if (enemy.hp <= 0 || enemy.fled || status !== 'ONGOING') {
+      return 'STOP';
     }
 
     const isCounter = options.isCounter ?? false;
+    const applyOnHitEffects = !options.hasAppliedOnHitEffect;
     const isBasic = !isCounter && isBasicAttackSkill(skill);
     const hasActiveEnchant = player.enchant !== null;
 
@@ -700,7 +709,7 @@ export function resolveCombatTurn(
             skillId: skill.id,
           },
         });
-        return;
+        return 'STOP';
       } else {
         enemy.burrowed = false;
         pushEvent({
@@ -734,7 +743,7 @@ export function resolveCombatTurn(
             skillId: skill.id,
           },
         });
-        return;
+        return 'EVADED';
       }
     }
 
@@ -757,7 +766,7 @@ export function resolveCombatTurn(
       !isCounter &&
       skill.tags.includes('ARMOR_BREAK') &&
       (hasAffix(player, 'affix_starsteel_bastion') || hasAffix(player, 'affix_rime_breaker')) &&
-      (options.hitIndex ?? 0) === 0
+      applyOnHitEffects
     ) {
       const isRime = hasAffix(player, 'affix_rime_breaker');
       const shieldReq = isRime ? 14 : 10;
@@ -1015,7 +1024,7 @@ export function resolveCombatTurn(
     }
 
     // 4c. 技能直接施加持续腐蚀（如幽林陷阵师「蚀骨毒雨」）
-    if (skill.directDotDamage && skill.directDotTurns && enemy.hp > 0 && (options.hitIndex ?? 0) === 0) {
+    if (skill.directDotDamage && skill.directDotTurns && enemy.hp > 0 && applyOnHitEffects) {
       applyEnemyDot(
         {
           sourceSkillId: skill.id,
@@ -1027,9 +1036,9 @@ export function resolveCombatTurn(
       );
     }
 
-    // 5. 结算破甲（只在最后一次命中或每次技能命中时结算：多段技能若带 armorBreak 只在第一段结算）
+    // 5. 每个目标只在本次技能的首次实际命中时结算破甲。
     let brokeOnThisHit = false;
-    if (armorBreakAmount > 0 && (options.hitIndex ?? 0) === 0) {
+    if (armorBreakAmount > 0 && applyOnHitEffects) {
       const passiveCounterName = player.passives.find(
         (p) => p.trigger === 'ON_COUNTER_SUCCESS',
       )?.name;
@@ -1061,7 +1070,7 @@ export function resolveCombatTurn(
       skill.constructExtendTurns &&
       activeConstruct &&
       activeConstruct.remainingTurns > 0 &&
-      (options.hitIndex ?? 0) === 0
+      applyOnHitEffects
     ) {
       activeConstruct = {
         ...activeConstruct,
@@ -1080,7 +1089,7 @@ export function resolveCombatTurn(
     }
 
     // 6. 附魔附加效果（星苔回能 / 酸液涂箭持续腐蚀 DoT）
-    if (player.enchant && !isCounter && (options.hitIndex ?? 0) === 0) {
+    if (player.enchant && !isCounter && applyOnHitEffects) {
       if (isBasic && player.enchant.effect.basicAttackEtherRestore) {
         const gain = player.enchant.effect.basicAttackEtherRestore;
         const beforeEther = player.ether;
@@ -1113,6 +1122,24 @@ export function resolveCombatTurn(
     }
 
     checkEnemyDefeated(brokeOnThisHit);
+    return 'HIT';
+  };
+
+  const resolveSkillHits = (skill: SkillData) => {
+    const totalHits = skill.hitCount ?? 1;
+    const targets = skill.aoe
+      ? enemies.flatMap((foe, idx) => foe.hp > 0 && !foe.fled ? [idx] : [])
+      : [targetIdx];
+    for (const idx of targets) {
+      selectEnemyContext(idx);
+      let hasAppliedOnHitEffect = false;
+      for (let hitIndex = 0; hitIndex < totalHits; hitIndex += 1) {
+        const result = resolvePlayerHitOnEnemy(skill, { hitIndex, totalHits, hasAppliedOnHitEffect });
+        if (result === 'HIT') hasAppliedOnHitEffect = true;
+        if (result === 'STOP' || status !== 'ONGOING') break;
+      }
+      if (status !== 'ONGOING') break;
+    }
   };
 
   const executePlayerAction = () => {
@@ -1136,19 +1163,8 @@ export function resolveCombatTurn(
         },
       });
 
-      const hits = skill.hitCount ?? 1;
-      const targets = skill.aoe
-        ? enemies.map((_, idx) => idx).filter((idx) => enemies[idx].hp > 0)
-        : [targetIdx];
-      for (const tIdx of targets) {
-        selectEnemyContext(tIdx);
-        for (let i = 0; i < hits; i += 1) {
-          resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hits });
-          if (status !== 'ONGOING') break;
-        }
-        if (status !== 'ONGOING') break;
-      }
-      const nextAlive = enemies.findIndex((e) => e.hp > 0);
+      resolveSkillHits(skill);
+      const nextAlive = enemies.findIndex((e) => e.hp > 0 && !e.fled);
       if (nextAlive >= 0) selectEnemyContext(nextAlive);
       return;
     }
@@ -1230,7 +1246,9 @@ export function resolveCombatTurn(
       pushEvent({
         type: 'CHANT_STARTED',
         actor: 'PLAYER',
-        message: `🔮 开始咏唱「${skill.name}」，蓄力 ${player.chanting.remainingTurns} 回合（受重击且护盾被击穿时有 ${Math.round(rules.chant.interruptChanceOnHeavyHit * 100)}% 概率被打断）。`,
+        message: `🔮 开始咏唱「${skill.name}」，蓄力 ${player.chanting.remainingTurns} 回合（${player.passives.some((p) => p.chantInterruptImmune)
+          ? '免疫重击打断'
+          : `受重击且护盾被击穿时有 ${Math.round(rules.chant.interruptChanceOnHeavyHit * 100)}% 概率被打断`}）。`,
         payload: {
           skillId: skill.id,
           chantTurns: player.chanting.remainingTurns,
@@ -1479,22 +1497,7 @@ export function resolveCombatTurn(
     }
 
     // 5. 直接攻击类技能（含多段与群体 AOE）
-    const hitCount = skill.hitCount ?? 1;
-    const targets = skill.aoe
-      ? enemies.map((_, idx) => idx).filter((idx) => enemies[idx].hp > 0)
-      : [targetIdx];
-    for (const tIdx of targets) {
-      selectEnemyContext(tIdx);
-      for (let i = 0; i < hitCount; i += 1) {
-        resolvePlayerHitOnEnemy(skill, { hitIndex: i, totalHits: hitCount });
-        if (status !== 'ONGOING') {
-          break;
-        }
-      }
-      if (status !== 'ONGOING') break;
-    }
-    const nextAlive = enemies.findIndex((e) => e.hp > 0);
-    if (nextAlive >= 0) selectEnemyContext(nextAlive);
+    resolveSkillHits(skill);
   };
 
   const executeSingleEnemyTurn = () => {
@@ -1591,6 +1594,7 @@ export function resolveCombatTurn(
     enemy.intentUseCounts[intent.id] = (enemy.intentUseCounts[intent.id] ?? 0) + 1;
     if (intent.cooldownTurns && intent.cooldownTurns > 0) {
       enemy.intentCooldowns[intent.id] = intent.cooldownTurns;
+      cooldownAppliedThisTurn[activeIdx].add(intent.id);
     }
 
     // 3. 结算意图
@@ -1720,23 +1724,7 @@ export function resolveCombatTurn(
           rawDamage = Math.max(1, Math.round(rawDamage * (1 - player.counterStance.damageReduction)));
         }
 
-        // 重装破阵骑士被动「重铠威压」：持有护盾期间受到伤害额外减免
-        if (player.shield > 0) {
-          const shieldMit = player.passives.reduce(
-            (sum, p) => sum + (p.shieldedDamageReductionRatio ?? 0),
-            0,
-          );
-          if (shieldMit > 0) {
-            rawDamage = Math.max(1, Math.round(rawDamage * (1 - Math.min(0.5, shieldMit))));
-          }
-        }
-        // 霜鳞斗篷词缀「极北冰丝护幕」+ 装备随机词条「铁幕」减伤
-        const veilMit = hasAffix(player, 'affix_frost_veil') ? 0.08 : 0;
-        const rolledMit = Math.min(0.35, player.rolledModifiers?.damageReductionRatio ?? 0);
-        const gearMit = Math.min(0.4, veilMit + rolledMit);
-        if (gearMit > 0) {
-          rawDamage = Math.max(1, Math.round(rawDamage * (1 - gearMit)));
-        }
+        rawDamage = applyPassiveDamageReduction(player, rawDamage);
 
         // 先扣护盾再扣血
         const shieldAbsorbed = Math.min(player.shield, rawDamage);
@@ -2041,8 +2029,17 @@ export function resolveCombatTurn(
     }
   }
 
-  if (status === 'ONGOING' && state.companionId) {
-    const comp = getCompanionById(state.companionId);
+  let comp;
+  let companionId = state.companionId ?? null;
+  if (companionId) {
+    try {
+      comp = getCompanionById(companionId);
+    } catch {
+      // 无效旧引用不应阻止结算，也不应随本回合快照继续保存。
+      companionId = null;
+    }
+  }
+  if (status === 'ONGOING' && comp) {
     const fx = comp.assistEffect;
     const assistNotes: string[] = [];
     if (fx.shieldGain > 0) {
@@ -2054,12 +2051,14 @@ export function resolveCombatTurn(
     if (fx.healHp > 0) {
       const before = player.hp;
       player.hp = Math.min(player.maxHp, player.hp + fx.healHp);
-      assistNotes.push(`生命 +${player.hp - before}`);
+      const actualHeal = player.hp - before;
+      if (actualHeal > 0) assistNotes.push(`生命 +${actualHeal}`);
     }
     if (fx.restoreEther > 0) {
       const before = player.ether;
       player.ether = Math.min(player.maxEther, player.ether + fx.restoreEther);
-      assistNotes.push(`星素 +${player.ether - before}`);
+      const actualRestore = player.ether - before;
+      if (actualRestore > 0) assistNotes.push(`星素 +${actualRestore}`);
     }
     let companionBroke = false;
     if (fx.bonusDamage > 0 || fx.armorBreak > 0) {
@@ -2138,7 +2137,7 @@ export function resolveCombatTurn(
     }
 
     // 4. 破防回合与敌方技能冷却递减（遍历全部存活目标）
-    for (const curEnemy of enemies) {
+    for (const [idx, curEnemy] of enemies.entries()) {
       if (curEnemy.hp <= 0 || curEnemy.fled) continue;
       if (curEnemy.brokenTurns > 0) {
         if (curEnemy.brokenJustApplied) {
@@ -2148,6 +2147,7 @@ export function resolveCombatTurn(
         }
       }
       for (const [intentId, cd] of Object.entries(curEnemy.intentCooldowns)) {
+        if (cooldownAppliedThisTurn[idx].has(intentId)) continue;
         if (cd > 1) {
           curEnemy.intentCooldowns[intentId] = cd - 1;
         } else {
@@ -2268,7 +2268,7 @@ export function resolveCombatTurn(
     nextEnemyIntent,
     nextEnemyIntents,
     selectedTargetIndex: finalTargetIdx,
-    companionId: state.companionId ?? null,
+    companionId,
     triggeredBreakKill,
     totalBreaksTriggered,
     defeatRescue,

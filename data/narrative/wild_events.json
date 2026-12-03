@@ -142,7 +142,7 @@
       {
         "id": "evt_scout_ambush",
         "label": "趁机接管斥候发现的巢穴方位，正面迎敌！",
-        "outcomeText": "循着斥候所指山隙走去，迎面扑出一头徘徊在附近觅食的灰鬃豺狼！",
+        "outcomeText": "循着斥候所指山隙走去，一头在附近觅食的掠食者迎面扑来！",
         "copperDelta": 15,
         "hpDelta": 0,
         "etherDelta": 0,

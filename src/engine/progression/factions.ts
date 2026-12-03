@@ -2,6 +2,8 @@ import { FACTIONS_DATA, getFactionById, getFactionRank } from '../data.ts';
 import { appendFactLogs } from '../logs.ts';
 import type { FactEvent, FactionData, FactionRankEntry, FactionRankId, GameState } from '../types.ts';
 
+export const ANVIL_BRONZE_CRAFT_BONUS = 0.06;
+
 export const FACTION_RANK_ORDER: Readonly<Record<FactionRankId, number>> = {
   INITIATE: 0,
   BRONZE: 1,
@@ -97,7 +99,7 @@ function buildFactionPerks(
       return [
         {
           id: 'anvil_bronze_friend',
-          label: '炉火协力者认证',
+          label: `炉火协力者认证 · 锻造精工暴击 +${Math.round(ANVIL_BRONZE_CRAFT_BONUS * 100)}%`,
           description: '获得霍尔格铁匠铺的认可，优先承接矿谷古代遗珍回收委托。',
           requiredRank: 'BRONZE',
           requiredRankLabel: bronzeLabel,
@@ -105,7 +107,7 @@ function buildFactionPerks(
         },
         {
           id: 'anvil_silver_masterwork',
-          label: `称号「大炉匠之友」· 锻造精良词条 +${fineBonusPct}%`,
+          label: `称号「大炉匠之友」· 锻造精工暴击 +${fineBonusPct}%`,
           description: '铁砧行会最高礼遇，后续高阶重铸与双槽附魔的前置认证。',
           requiredRank: 'SILVER',
           requiredRankLabel: silverLabel,

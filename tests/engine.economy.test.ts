@@ -1,17 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
   advanceWorldDay,
+  buyConsumableFromShop,
   buyMaterialFromShop,
   createNewGameState,
   debugSimulatePredatorClearance,
   debugSimulatePredatorSurge,
   debugSimulatePreyCull,
+  getConsumableMarketQuotes,
   getConsumableSellPrice,
   getEquipmentSellPrice,
   getMaterialMarketQuotes,
   MARKET_RULES_DATA,
   MATERIALS_DATA,
   RECIPES_DATA,
+  refreshDailyMarket,
+  sellConsumableToShop,
+  sellMaterialToShop,
   type GameState,
 } from '../src/engine/index.ts';
 
@@ -179,5 +184,55 @@ describe('M4 动态物价引擎 100 游戏日模拟与防套利硬校验（src/e
 
       expect(totalMinCost).toBeGreaterThan(maxOutputSell);
     }
+  });
+});
+
+
+describe('行市报价与供给来源回归', () => {
+  it('白银玩家成交字段等于实际扣款和回收单价，挂牌不受声望影响', () => {
+    const base = createNewGameState({ playerName: '行商', classId: 'class_squire', seed: 'merchant-quotes' });
+    const silver: GameState = {
+      ...base,
+      player: { ...base.player, copper: 2000 },
+      reputation: { ...base.reputation, faction_golden_scales: 300 },
+    };
+    const materialId = 'mat_refined_iron_ingot';
+    const consumableId = 'cons_hemostatic_salve';
+    for (const context of [undefined, { materialMultipliers: { [materialId]: 2.1 }, consumableMultipliers: { [consumableId]: 2.1 } }]) {
+      const matQuote = (state: GameState) => getMaterialMarketQuotes(state, context).find((q) => q.materialId === materialId)!;
+      const consQuote = (state: GameState) => getConsumableMarketQuotes(state, context).find((q) => q.consumableId === consumableId)!;
+      const quotes = [matQuote(silver), consQuote(silver)];
+      const baseQuotes = [matQuote(base), consQuote(base)];
+      const buys = [buyMaterialFromShop(silver, materialId, 1, context), buyConsumableFromShop(silver, consumableId, 1, context)];
+      const sells = [sellMaterialToShop(buys[0].state, materialId, 1, context), sellConsumableToShop(buys[1].state, consumableId, 1, context)];
+      for (const [i, quote] of quotes.entries()) {
+        expect(quote.buyPrice).toBe(baseQuotes[i].buyPrice);
+        expect(quote.sellPrice).toBe(baseQuotes[i].sellPrice);
+        expect(quote.playerBuyPrice).toBeLessThan(quote.buyPrice);
+        expect(quote.playerSellPrice).toBeGreaterThanOrEqual(quote.sellPrice);
+        expect(buys[i]).toMatchObject({ ok: true, meta: { unitPrice: quote.playerBuyPrice } });
+        expect(sells[i]).toMatchObject({ ok: true, meta: { unitPrice: quote.playerSellPrice } });
+        expect(buys[i].state.player.copper).toBe(silver.player.copper - quote.playerBuyPrice);
+        expect(sells[i].state.player.copper).toBe(buys[i].state.player.copper + quote.playerSellPrice);
+      }
+      if (context) expect(matQuote(silver).playerSellPrice).toBeLessThan(Math.floor(matQuote(silver).sellPrice * 1.1));
+      else expect(quotes.every((quote) => quote.playerSellPrice > quote.sellPrice)).toBe(true);
+    }
+  });
+
+  it('精炼铁锭供给追随底层矿产密度，同密度下不受领主存亡影响', () => {
+    const state = createNewGameState({ playerName: '矿商', classId: 'class_squire', seed: 'smelted-supply' });
+    const region = state.ecology.region_red_iron_gorge;
+    const refresh = (prey: number, lord: number) => refreshDailyMarket(state.market, {
+      ...state.ecology,
+      region_red_iron_gorge: { ...region, density: { ...region.density, prey, lord } },
+    }, state.world.edgeStatuses, 2).market.materials.mat_refined_iron_ingot;
+    const live = refresh(70, 100);
+    const dead = refresh(70, 0);
+    const depleted = refresh(30, 100);
+    expect(live.supplyFactor).toBeCloseTo(0.76);
+    expect(depleted.supplyFactor).toBeCloseTo(1.24);
+    expect(live).toEqual(dead);
+    expect(depleted.currentPrice).toBeGreaterThan(live.currentPrice);
   });
 });

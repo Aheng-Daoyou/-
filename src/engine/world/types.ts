@@ -16,6 +16,7 @@ export interface GatherResultMeta {
   readonly drops: readonly GatherDropSummary[];
   readonly bountifulActive: boolean;
   readonly bountifulBonusQty: number;
+  readonly verdantBonusQty?: number;
 }
 
 export interface TavernGossipResultMeta {

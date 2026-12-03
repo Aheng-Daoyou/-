@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+  buildEnemyIntentPreview,
   CLASSES_DATA,
   COMPANIONS_DATA,
   computePlayerStats,
@@ -12,25 +13,33 @@ import {
   createInitialStoryState,
   createRngState,
   CURRENT_SCHEMA_VERSION,
+  createInitialQuestStates,
+  EDGES_DATA,
+  EQUIPMENT_AFFIXES_DATA,
+  FACTIONS_DATA,
   generateDailyEcologyBriefings,
   generateDailyShopEquipmentOffers,
   getClassById,
   getClassGrowthTable,
   getEquippedInstanceList,
+  getEquipmentById,
   hasEquipment,
   makeEquipmentInstanceId,
   MARKET_RULES_DATA,
   MATERIALS_DATA,
   MONSTERS_DATA,
   NODES_DATA,
+  NPCS_DATA,
   QUESTS_DATA,
   RARITY_RULES_DATA,
+  REGIONS_DATA,
   resolveUnlockedEquipmentTier,
   SKILLS_DATA,
   STORY_CHAPTERS_DATA,
   syncPlayerEquipmentMirrors,
   syncStoryUnlocks,
   WILD_EVENTS_DATA,
+  type CombatState,
   type EquipmentInstance,
   type FactEvent,
   type GameState,
@@ -222,6 +231,11 @@ const MarketStateSchema = z.object({
   mysteryBoxRemaining: NonNegInt.optional(),
 });
 
+const LegacyMarketStateSchema = MarketStateSchema.extend({
+  materialStock: MarketStateSchema.shape.materialStock.optional(),
+  consumableStock: MarketStateSchema.shape.consumableStock.optional(),
+});
+
 const EcologyBriefingItemSchema = z.object({
   id: z.string().min(1),
   day: z.number().int().min(1),
@@ -252,7 +266,7 @@ export const GameStateV2Schema = z.object({
   player: PlayerStateV2Schema,
   world: WorldStateSchema,
   ecology: z.record(z.string(), RegionEcologyStateSchema),
-  market: MarketStateSchema,
+  market: LegacyMarketStateSchema,
   dailyBriefings: z.array(EcologyBriefingItemSchema),
   quests: z.record(z.string(), QuestProgressStateSchema),
   reputation: z.record(z.string(), NonNegInt),
@@ -270,7 +284,7 @@ export const GameStateV3Schema = z.object({
   player: PlayerStateV3Schema,
   world: WorldStateSchema,
   ecology: z.record(z.string(), RegionEcologyStateSchema),
-  market: MarketStateSchema,
+  market: LegacyMarketStateSchema,
   dailyBriefings: z.array(EcologyBriefingItemSchema),
   narrative: NarrativeMemoryStateSchema,
   quests: z.record(z.string(), QuestProgressStateSchema),
@@ -490,6 +504,7 @@ export const GameStateV4Schema = GameStateV3Schema.extend({
 export const GameStateV5Schema = GameStateV4Schema.extend({
   schemaVersion: z.literal(CURRENT_SCHEMA_VERSION),
   player: PlayerStateV5Schema,
+  market: MarketStateSchema,
   activeCombat: CombatStateSchema.nullable(),
 });
 
@@ -604,6 +619,61 @@ export function migrateV3toV4(v3: GameStateV3): GameStateV4 {
     .state as unknown as GameStateV4;
 }
 
+function asRecord(value: unknown): Record<string, unknown> | null {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? value as Record<string, unknown>
+    : null;
+}
+
+function migrateLegacyCombat(raw: unknown): CombatState | null {
+  const snapshot = asRecord(raw);
+  const player = asRecord(snapshot?.player);
+  const enemy = asRecord(snapshot?.enemy);
+  if (!snapshot || !player || !enemy) return null;
+
+  const withEnemyDefaults = (value: unknown) => {
+    const foe = asRecord(value);
+    return foe ? { brokenJustApplied: false, ...foe } : value;
+  };
+  const parsed = CombatStateSchema.safeParse({
+    nextEnemyIntent: null,
+    activeDomain: null,
+    triggeredBreakKill: false,
+    totalBreaksTriggered: 0,
+    defeatRescue: null,
+    ...snapshot,
+    player: { passives: [], acidResistCharges: 0, openingCritAvailable: false, corrodedJustApplied: false, ...player },
+    enemy: withEnemyDefaults(enemy),
+    enemies: Array.isArray(snapshot.enemies)
+      ? snapshot.enemies.map(withEnemyDefaults)
+      : snapshot.enemies === undefined ? [withEnemyDefaults(enemy)] : snapshot.enemies,
+  });
+  if (!parsed.success) return null;
+
+  const combat = parsed.data as unknown as CombatState;
+  try {
+    validateCombatSemantics(combat);
+  } catch {
+    return null;
+  }
+  const enemies = combat.enemies ?? [combat.enemy];
+  if (combat.status === 'ONGOING' && (combat.player.hp <= 0 || !enemies.some((foe) => foe.hp > 0 && !foe.fled))) {
+    return null;
+  }
+  const nextEnemyIntents = combat.nextEnemyIntents ?? enemies.map((foe) =>
+    combat.status === 'ONGOING' && foe.hp > 0 && !foe.fled
+      ? buildEnemyIntentPreview(combat.player, foe, MONSTERS_BY_ID.get(foe.monsterId)!)
+      : null,
+  );
+  return {
+    ...combat,
+    nextEnemyIntents,
+    nextEnemyIntent: snapshot.nextEnemyIntent === undefined
+      ? (nextEnemyIntents[combat.selectedTargetIndex ?? 0] ?? null)
+      : combat.nextEnemyIntent,
+  };
+}
+
 /**
  * 将 v4 旧存档无损迁移至 v5（独立装备实例 + 品阶词条 + 锻造星尘 + 商行每日精选货架）：
  * - 将旧版 player.equipped 与 player.inventory.equipment 全部转换为标准 COMMON 实例
@@ -665,7 +735,7 @@ export function migrateV4toV5(v4: GameStateV4): GameState {
     player: migratedPlayer,
     visitedNodeIds: v4.visitedNodeIds,
   });
-  const [generatedOffers] = existingOffers && existingOffers.length > 0
+  const [generatedOffers] = existingOffers !== undefined
     ? [existingOffers]
     : generateDailyShopEquipmentOffers(
         v4.world.day,
@@ -674,17 +744,40 @@ export function migrateV4toV5(v4: GameStateV4): GameState {
         createRngState(`kalain-migrate-shop-d${v4.world.day}-${migratedPlayer.classId}`),
       );
 
+  const baseMarket = createInitialMarketState(v4.world.day);
+  // 仅补缺失库存；若旧档已有当日购买记录，扣除后再计算缺失商品的库存。
+  const purchased = v4.world.shopDailyPurchased.day === v4.world.day ? v4.world.shopDailyPurchased : null;
+  const withMissingStock = (
+    defaults: Readonly<Record<string, number>>,
+    bought: Readonly<Record<string, number>> | undefined,
+    stock: Readonly<Record<string, number>> | undefined,
+  ) => ({
+    ...Object.fromEntries(Object.entries(defaults).map(([id, limit]) => [id, Math.max(0, limit - (bought?.[id] ?? 0))])),
+    ...stock,
+  });
   const migratedMarket = {
     ...v4.market,
+    materials: { ...baseMarket.materials, ...v4.market.materials },
+    materialStock: withMissingStock(baseMarket.materialStock, purchased?.materials, v4.market.materialStock),
+    consumableStock: withMissingStock(baseMarket.consumableStock, purchased?.consumables, v4.market.consumableStock),
     dailyEquipmentOffers: generatedOffers,
     mysteryBoxRemaining:
       v4.market.mysteryBoxRemaining ?? RARITY_RULES_DATA.shopMysteryBoxDailyLimit,
   };
 
+  const activeCombat = v4.pendingWildEvent ? null : migrateLegacyCombat(v4.activeCombat);
   return {
     ...(v4 as unknown as Omit<GameState, 'schemaVersion' | 'player' | 'market'>),
     schemaVersion: CURRENT_SCHEMA_VERSION,
-    player: migratedPlayer,
+    player: activeCombat === null && migratedPlayer.hp === 0 ? { ...migratedPlayer, hp: 1 } : migratedPlayer,
+    activeCombat,
+    ecology: { ...createInitialEcologyState(), ...v4.ecology },
+    world: {
+      ...v4.world,
+      edgeStatuses: { ...Object.fromEntries(EDGES_DATA.map((edge) => [edge.id, edge.defaultStatus])), ...v4.world.edgeStatuses },
+    },
+    reputation: { ...Object.fromEntries(FACTIONS_DATA.map((faction) => [faction.id, 0])), ...v4.reputation },
+    quests: { ...createInitialQuestStates(), ...v4.quests },
     market: migratedMarket as unknown as GameState['market'],
   };
 }
@@ -699,14 +792,61 @@ export const SaveExportEnvelopeSchema = z.object({
 
 export type SaveExportEnvelope = z.infer<typeof SaveExportEnvelopeSchema>;
 
-/**
- * 使用 Web Crypto API 计算 UTF-8 字符串的 SHA-256 十六进制摘要。
- */
+// SHA-256 的 64 个轮常量（FIPS 180-4，§4.2.2）。
+const SHA256_K = new Uint32Array([
+  0x428a2f98, 0x71374491, 0xb5c0fbcf, 0xe9b5dba5, 0x3956c25b, 0x59f111f1, 0x923f82a4, 0xab1c5ed5,
+  0xd807aa98, 0x12835b01, 0x243185be, 0x550c7dc3, 0x72be5d74, 0x80deb1fe, 0x9bdc06a7, 0xc19bf174,
+  0xe49b69c1, 0xefbe4786, 0x0fc19dc6, 0x240ca1cc, 0x2de92c6f, 0x4a7484aa, 0x5cb0a9dc, 0x76f988da,
+  0x983e5152, 0xa831c66d, 0xb00327c8, 0xbf597fc7, 0xc6e00bf3, 0xd5a79147, 0x06ca6351, 0x14292967,
+  0x27b70a85, 0x2e1b2138, 0x4d2c6dfc, 0x53380d13, 0x650a7354, 0x766a0abb, 0x81c2c92e, 0x92722c85,
+  0xa2bfe8a1, 0xa81a664b, 0xc24b8b70, 0xc76c51a3, 0xd192e819, 0xd6990624, 0xf40e3585, 0x106aa070,
+  0x19a4c116, 0x1e376c08, 0x2748774c, 0x34b0bcb5, 0x391c0cb3, 0x4ed8aa4a, 0x5b9cca4f, 0x682e6ff3,
+  0x748f82ee, 0x78a5636f, 0x84c87814, 0x8cc70208, 0x90befffa, 0xa4506ceb, 0xbef9a3f7, 0xc67178f2,
+]);
+
+function sha256Fallback(bytes: Uint8Array): string {
+  const padded = new Uint8Array(Math.ceil((bytes.length + 9) / 64) * 64);
+  padded.set(bytes);
+  padded[bytes.length] = 0x80;
+  const blocks = new DataView(padded.buffer);
+  blocks.setBigUint64(padded.length - 8, BigInt(bytes.length) * 8n);
+
+  const hash = new Uint32Array([0x6a09e667, 0xbb67ae85, 0x3c6ef372, 0xa54ff53a, 0x510e527f, 0x9b05688c, 0x1f83d9ab, 0x5be0cd19]);
+  const words = new Uint32Array(64);
+  const rotr = (x: number, n: number) => (x >>> n) | (x << (32 - n));
+  for (let offset = 0; offset < padded.length; offset += 64) {
+    for (let i = 0; i < 16; i += 1) words[i] = blocks.getUint32(offset + i * 4);
+    for (let i = 16; i < 64; i += 1) {
+      const x = words[i - 15];
+      const y = words[i - 2];
+      const sigma0 = rotr(x, 7) ^ rotr(x, 18) ^ (x >>> 3);
+      const sigma1 = rotr(y, 17) ^ rotr(y, 19) ^ (y >>> 10);
+      words[i] = words[i - 16] + sigma0 + words[i - 7] + sigma1;
+    }
+
+    let [a, b, c, d, e, f, g, h] = hash;
+    for (let i = 0; i < 64; i += 1) {
+      const sum1 = rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25);
+      const choice = (e & f) ^ (~e & g);
+      const t1 = (h + sum1 + choice + SHA256_K[i] + words[i]) >>> 0;
+      const sum0 = rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22);
+      const majority = (a & b) ^ (a & c) ^ (b & c);
+      const t2 = (sum0 + majority) >>> 0;
+      h = g; g = f; f = e; e = (d + t1) >>> 0;
+      d = c; c = b; b = a; a = (t1 + t2) >>> 0;
+    }
+    [a, b, c, d, e, f, g, h].forEach((word, i) => { hash[i] += word; });
+  }
+  return Array.from(hash, (word) => word.toString(16).padStart(8, '0')).join('');
+}
+
+/** 计算 UTF-8 内容的 SHA-256；非安全上下文没有 Web Crypto 时使用等价实现。 */
 export async function computeSha256Hex(input: string): Promise<string> {
   const bytes = new TextEncoder().encode(input);
-  const hashBuffer = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  const hashArray = Array.from(new Uint8Array(hashBuffer));
-  return hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
+  const subtle = globalThis.crypto?.subtle;
+  if (!subtle) return sha256Fallback(bytes);
+  const hashBuffer = await subtle.digest('SHA-256', bytes);
+  return Array.from(new Uint8Array(hashBuffer), (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 /**
@@ -715,9 +855,15 @@ export async function computeSha256Hex(input: string): Promise<string> {
  */
 const VALID_CLASS_IDS = new Set(CLASSES_DATA.map((c) => c.id));
 const VALID_NODE_IDS = new Set(NODES_DATA.map((n) => n.id));
+const VALID_REGION_IDS = new Set(REGIONS_DATA.map((region) => region.id));
+const VALID_EDGE_IDS = new Set(EDGES_DATA.map((edge) => edge.id));
+const VALID_NPC_IDS = new Set(NPCS_DATA.map((npc) => npc.id));
+const AFFIXES_BY_ID = new Map(EQUIPMENT_AFFIXES_DATA.map((affix) => [affix.id, affix]));
+const EQUIPMENT_SLOTS = ['WEAPON', 'ARMOR', 'ACCESSORY'] as const;
+const MAX_PERSISTED_FACT_LOGS = 500;
 const VALID_MATERIAL_IDS = new Set(MATERIALS_DATA.map((m) => m.id));
 const VALID_CONSUMABLE_IDS = new Set(CONSUMABLES_DATA.map((c) => c.id));
-const VALID_MONSTER_IDS = new Set(MONSTERS_DATA.map((m) => m.id));
+const MONSTERS_BY_ID = new Map(MONSTERS_DATA.map((monster) => [monster.id, monster]));
 const VALID_QUEST_IDS = new Set(QUESTS_DATA.map((q) => q.id));
 const VALID_WILD_EVENT_IDS = new Set(WILD_EVENTS_DATA.map((e) => e.id));
 const VALID_COMPANION_IDS = new Set(COMPANIONS_DATA.map((c) => c.id));
@@ -730,6 +876,24 @@ const MAX_SAFE_COPPER = 100_000_000;
  * 存档语义与数据真源引用完整性校验：
  * 拦截手改/版本漂移导致的幽灵 ID、越界属性、损坏战斗快照与孤儿装备实例，防止渲染层白屏崩溃。
  */
+function validateRecordKeys(record: Readonly<Record<string, unknown>>, ids: ReadonlySet<string> | ReadonlyMap<string, unknown>, path: string): void {
+  for (const id of Object.keys(record)) {
+    if (!ids.has(id)) throw new Error(`存档语义校验失败（${path}.${id}）：未知 ID「${id}」。`);
+  }
+}
+
+function validateEquipmentInstance(instance: EquipmentInstance, path: string): void {
+  if (!hasEquipment(instance.templateId)) {
+    throw new Error(`存档语义校验失败（${path}）：未知装备模板「${instance.templateId}」。`);
+  }
+  for (const [i, affix] of instance.rolledAffixes.entries()) {
+    const definition = AFFIXES_BY_ID.get(affix.affixId);
+    if (!definition || definition.statKey !== affix.statKey || !Number.isFinite(affix.value) || affix.value <= 0) {
+      throw new Error(`存档语义校验失败（${path}.rolledAffixes.${i}）：非法装备词缀「${affix.affixId}」。`);
+    }
+  }
+}
+
 function validateGameStateSemantics(state: GameState): void {
   const { player, world } = state;
 
@@ -770,14 +934,21 @@ function validateGameStateSemantics(state: GameState): void {
     }
   }
 
+  for (const templateId of Object.keys(player.inventory.equipment)) {
+    if (!hasEquipment(templateId)) {
+      throw new Error(`存档语义校验失败（player.inventory.equipment.${templateId}）：未知装备模板。`);
+    }
+  }
+  for (const [i, offer] of (state.market.dailyEquipmentOffers ?? []).entries()) {
+    validateEquipmentInstance(offer.instance, `market.dailyEquipmentOffers.${i}.instance`);
+  }
+
   const instances = player.equipmentInstances ?? {};
   for (const [instId, inst] of Object.entries(instances)) {
     if (inst.instanceId !== instId) {
       throw new Error(`存档语义校验失败（player.equipmentInstances）：键「${instId}」与实例 ID 不一致。`);
     }
-    if (!hasEquipment(inst.templateId)) {
-      throw new Error(`存档语义校验失败（player.equipmentInstances.${instId}）：未知装备模板「${inst.templateId}」。`);
-    }
+    validateEquipmentInstance(inst, `player.equipmentInstances.${instId}`);
   }
 
   const seenBag = new Set<string>();
@@ -790,14 +961,33 @@ function validateGameStateSemantics(state: GameState): void {
     }
     seenBag.add(bagId);
   }
-  for (const [slot, eqInstId] of Object.entries(player.equippedInstances ?? {})) {
-    if (!eqInstId) continue;
-    if (!instances[eqInstId]) {
-      throw new Error(`存档语义校验失败（player.equippedInstances.${slot}）：指向不存在的装备实例「${eqInstId}」。`);
+  const seenEquipped = new Set<string>();
+  for (const slot of EQUIPMENT_SLOTS) {
+    const eqInstId = player.equippedInstances[slot];
+    const path = `player.equippedInstances.${slot}`;
+    if (eqInstId === null) {
+      if (player.equipped[slot] !== null) {
+        throw new Error(`存档语义校验失败（${path}）：装备模板镜像与空槽不一致。`);
+      }
+      continue;
+    }
+    const instance = instances[eqInstId];
+    if (!instance) {
+      throw new Error(`存档语义校验失败（${path}）：指向不存在的装备实例「${eqInstId}」。`);
+    }
+    if (seenEquipped.has(eqInstId)) {
+      throw new Error(`存档语义校验失败（${path}）：实例「${eqInstId}」已穿戴在另一槽位。`);
+    }
+    if (getEquipmentById(instance.templateId).slot !== slot) {
+      throw new Error(`存档语义校验失败（${path}）：实例「${eqInstId}」的装备槽位不匹配。`);
+    }
+    if (player.equipped[slot] !== instance.templateId) {
+      throw new Error(`存档语义校验失败（${path}）：装备模板镜像与实例不一致。`);
     }
     if (seenBag.has(eqInstId)) {
-      throw new Error(`存档语义校验失败（player.equippedInstances.${slot}）：实例「${eqInstId}」同时出现在背包与已穿戴槽位。`);
+      throw new Error(`存档语义校验失败（${path}）：实例「${eqInstId}」同时出现在背包与已穿戴槽位。`);
     }
+    seenEquipped.add(eqInstId);
   }
 
   const computedStats = computePlayerStats(player.classId, player.level, getEquippedInstanceList(player));
@@ -809,6 +999,26 @@ function validateGameStateSemantics(state: GameState): void {
   }
   if (player.stamina !== undefined && player.maxStamina !== undefined && player.stamina > player.maxStamina) {
     throw new Error(`存档语义校验失败（player.stamina）：当前精力 ${player.stamina} 超过上限 ${player.maxStamina}。`);
+  }
+
+  validateRecordKeys(state.ecology, VALID_REGION_IDS, 'ecology');
+  validateRecordKeys(world.edgeStatuses, VALID_EDGE_IDS, 'world.edgeStatuses');
+  validateRecordKeys(state.codex, MONSTERS_BY_ID, 'codex');
+  validateRecordKeys(state.npcBonds, VALID_NPC_IDS, 'npcBonds');
+  for (const [regionId, region] of Object.entries(state.ecology)) {
+    for (const monsterId of Object.keys(region.eliteRespawnDaysLeft)) {
+      const monster = MONSTERS_BY_ID.get(monsterId);
+      const path = `ecology.${regionId}.eliteRespawnDaysLeft.${monsterId}`;
+      if (!monster) {
+        throw new Error(`存档语义校验失败（${path}）：未知魔物「${monsterId}」。`);
+      }
+      if (monster.regionId !== regionId || monster.regionId !== region.regionId) {
+        throw new Error(`存档语义校验失败（${path}）：魔物「${monsterId}」属于区域「${monster.regionId}」，与存档区域「${regionId}」/「${region.regionId}」不符。`);
+      }
+      if (monster.respawnCooldownDays <= 0 && monster.niche !== 'APEX' && monster.niche !== 'LORD') {
+        throw new Error(`存档语义校验失败（${path}）：魔物「${monsterId}」不具备重生冷却资格。`);
+      }
+    }
   }
 
   for (const questId of Object.keys(state.quests)) {
@@ -841,56 +1051,66 @@ function validateGameStateSemantics(state: GameState): void {
   }
 
   if (state.activeCombat !== null) {
-    const c = state.activeCombat;
-    if (!VALID_COMBAT_STATUSES.has(c.status) || !Number.isInteger(c.turn) || c.turn < 1) {
-      throw new Error('存档语义校验失败（activeCombat）：战斗状态或回合数不合法。');
+    if (state.pendingWildEvent !== null) {
+      throw new Error('存档语义校验失败（activeCombat / pendingWildEvent）：战斗与待决奇遇不能同时存在。');
     }
-    if (!VALID_CLASS_IDS.has(c.player.classId)) {
-      throw new Error(`存档语义校验失败（activeCombat.player.classId）：未知职业 ID「${c.player.classId}」。`);
+    validateCombatSemantics(state.activeCombat);
+  } else if (player.hp < 1) {
+    throw new Error('存档语义校验失败（player.hp）：非战斗状态的生命必须至少为 1。');
+  }
+}
+
+function validateCombatSemantics(c: CombatState): void {
+  validateRecordKeys(c.player.consumables, VALID_CONSUMABLE_IDS, 'activeCombat.player.consumables');
+  validateRecordKeys(c.player.reagents, VALID_MATERIAL_IDS, 'activeCombat.player.reagents');
+  if (!VALID_COMBAT_STATUSES.has(c.status) || !Number.isInteger(c.turn) || c.turn < 1) {
+    throw new Error('存档语义校验失败（activeCombat）：战斗状态或回合数不合法。');
+  }
+  if (!VALID_CLASS_IDS.has(c.player.classId)) {
+    throw new Error(`存档语义校验失败（activeCombat.player.classId）：未知职业 ID「${c.player.classId}」。`);
+  }
+  if (c.player.hp > c.player.maxHp || c.player.ether > c.player.maxEther) {
+    throw new Error('存档语义校验失败（activeCombat.player）：战斗内生命或星素超过上限。');
+  }
+  if (c.player.chanting && !VALID_SKILL_IDS.has(c.player.chanting.skillId)) {
+    throw new Error(`存档语义校验失败（activeCombat.player.chanting）：未知技能「${c.player.chanting.skillId}」。`);
+  }
+  if (c.player.enchant && !VALID_SKILL_IDS.has(c.player.enchant.skillId)) {
+    throw new Error(`存档语义校验失败（activeCombat.player.enchant）：未知技能「${c.player.enchant.skillId}」。`);
+  }
+  if (c.player.counterStance && !VALID_SKILL_IDS.has(c.player.counterStance.skillId)) {
+    throw new Error(`存档语义校验失败（activeCombat.player.counterStance）：未知技能「${c.player.counterStance.skillId}」。`);
+  }
+  if (!MONSTERS_BY_ID.has(c.enemy.monsterId) || c.enemy.hp > c.enemy.maxHp) {
+    throw new Error(`存档语义校验失败（activeCombat.enemy）：魔物「${c.enemy.monsterId}」异常或血量越界。`);
+  }
+  if (c.enemies !== undefined) {
+    if (c.enemies.length === 0) {
+      throw new Error('存档语义校验失败（activeCombat.enemies）：敌方列表不可为空数组。');
     }
-    if (c.player.hp > c.player.maxHp || c.player.ether > c.player.maxEther) {
-      throw new Error('存档语义校验失败（activeCombat.player）：战斗内生命或星素超过上限。');
-    }
-    if (c.player.chanting && !VALID_SKILL_IDS.has(c.player.chanting.skillId)) {
-      throw new Error(`存档语义校验失败（activeCombat.player.chanting）：未知技能「${c.player.chanting.skillId}」。`);
-    }
-    if (c.player.enchant && !VALID_SKILL_IDS.has(c.player.enchant.skillId)) {
-      throw new Error(`存档语义校验失败（activeCombat.player.enchant）：未知技能「${c.player.enchant.skillId}」。`);
-    }
-    if (c.player.counterStance && !VALID_SKILL_IDS.has(c.player.counterStance.skillId)) {
-      throw new Error(`存档语义校验失败（activeCombat.player.counterStance）：未知技能「${c.player.counterStance.skillId}」。`);
-    }
-    if (!VALID_MONSTER_IDS.has(c.enemy.monsterId) || c.enemy.hp > c.enemy.maxHp) {
-      throw new Error(`存档语义校验失败（activeCombat.enemy）：魔物「${c.enemy.monsterId}」异常或血量越界。`);
-    }
-    if (c.enemies !== undefined) {
-      if (c.enemies.length === 0) {
-        throw new Error('存档语义校验失败（activeCombat.enemies）：敌方列表不可为空数组。');
+    for (const foe of c.enemies) {
+      if (!MONSTERS_BY_ID.has(foe.monsterId) || foe.hp > foe.maxHp) {
+        throw new Error(`存档语义校验失败（activeCombat.enemies）：魔物「${foe.monsterId}」异常或血量越界。`);
       }
-      for (const foe of c.enemies) {
-        if (!VALID_MONSTER_IDS.has(foe.monsterId) || foe.hp > foe.maxHp) {
-          throw new Error(`存档语义校验失败（activeCombat.enemies）：魔物「${foe.monsterId}」异常或血量越界。`);
-        }
-      }
-      if (c.selectedTargetIndex !== undefined && c.selectedTargetIndex >= c.enemies.length) {
-        throw new Error('存档语义校验失败（activeCombat.selectedTargetIndex）：选中目标索引越界。');
-      }
-      if (c.nextEnemyIntents !== undefined && c.nextEnemyIntents.length !== c.enemies.length) {
-        throw new Error('存档语义校验失败（activeCombat.nextEnemyIntents）：意图数组长度与敌人数量不一致。');
-      }
     }
-    if (c.activeDomain && !VALID_SKILL_IDS.has(c.activeDomain.skillId)) {
-      throw new Error(`存档语义校验失败（activeCombat.activeDomain）：未知领域技能「${c.activeDomain.skillId}」。`);
+    if (c.selectedTargetIndex !== undefined && c.selectedTargetIndex >= c.enemies.length) {
+      throw new Error('存档语义校验失败（activeCombat.selectedTargetIndex）：选中目标索引越界。');
     }
-    if (c.activeConstruct && !VALID_SKILL_IDS.has(c.activeConstruct.skillId)) {
-      throw new Error(`存档语义校验失败（activeCombat.activeConstruct）：未知构装技能「${c.activeConstruct.skillId}」。`);
+    if (c.nextEnemyIntents !== undefined && c.nextEnemyIntents.length !== c.enemies.length) {
+      throw new Error('存档语义校验失败（activeCombat.nextEnemyIntents）：意图数组长度与敌人数量不一致。');
     }
-    if (c.companionId && !VALID_COMPANION_IDS.has(c.companionId)) {
-      throw new Error(`存档语义校验失败（activeCombat.companionId）：未知同伴 ID「${c.companionId}」。`);
-    }
-    if (c.defeatRescue && !VALID_NODE_IDS.has(c.defeatRescue.returnNodeId)) {
-      throw new Error(`存档语义校验失败（activeCombat.defeatRescue）：未知返回节点「${c.defeatRescue.returnNodeId}」。`);
-    }
+  }
+  if (c.activeDomain && !VALID_SKILL_IDS.has(c.activeDomain.skillId)) {
+    throw new Error(`存档语义校验失败（activeCombat.activeDomain）：未知领域技能「${c.activeDomain.skillId}」。`);
+  }
+  if (c.activeConstruct && !VALID_SKILL_IDS.has(c.activeConstruct.skillId)) {
+    throw new Error(`存档语义校验失败（activeCombat.activeConstruct）：未知构装技能「${c.activeConstruct.skillId}」。`);
+  }
+  if (c.companionId && !VALID_COMPANION_IDS.has(c.companionId)) {
+    throw new Error(`存档语义校验失败（activeCombat.companionId）：未知同伴 ID「${c.companionId}」。`);
+  }
+  if (c.defeatRescue && !VALID_NODE_IDS.has(c.defeatRescue.returnNodeId)) {
+    throw new Error(`存档语义校验失败（activeCombat.defeatRescue）：未知返回节点「${c.defeatRescue.returnNodeId}」。`);
   }
 }
 
@@ -1068,9 +1288,9 @@ export async function saveGameDualSlot(
   };
   await db.saves.put(activeRecord);
 
-  // 追加持久化事实日志（失败不阻塞存档主流程）
-  if (recentEvents.length > 0) {
-    const logRows = recentEvents.map((ev) => ({
+  // 主槽已保存，事实日志只做尽力追加与有界保留。
+  try {
+    const logRows = recentEvents.slice(-MAX_PERSISTED_FACT_LOGS).map((ev) => ({
       savedAt,
       day: state.world.day,
       hour: state.world.hour,
@@ -1078,7 +1298,13 @@ export async function saveGameDualSlot(
       actor: ev.actor,
       message: ev.message,
     }));
-    await db.factLogs.bulkAdd(logRows);
+    await db.transaction('rw', db.factLogs, async () => {
+      if (logRows.length > 0) await db.factLogs.bulkAdd(logRows);
+      const expired = await db.factLogs.orderBy(':id').reverse().offset(MAX_PERSISTED_FACT_LOGS).primaryKeys();
+      if (expired.length > 0) await db.factLogs.bulkDelete(expired);
+    });
+  } catch {
+    // 日志存储故障不能改变双槽已保存的结果。
   }
 
   return {
@@ -1115,17 +1341,18 @@ export async function loadGameDualSlot(db: KalainDatabase): Promise<DualSlotLoad
   // 主槽缺失或损坏 -> 回滚尝试 backup_slot
   const backupCheck = await verifyAndDecodeSlotRecord(backupRecord);
   if (backupCheck.ok && backupRecord) {
-    // 自动修复主槽
-    await db.saves.put({
-      ...backupRecord,
-      slot: 'active_slot',
-    });
+    let recoveryNote = '已从备份槽完整恢复并修复主槽。';
+    try {
+      await db.saves.put({ ...backupRecord, slot: 'active_slot' });
+    } catch {
+      recoveryNote = '已从备份槽完整恢复，但主槽自动回写失败。';
+    }
     return {
       status: 'RECOVERED_FROM_BACKUP',
       state: backupCheck.state,
       savedAt: backupRecord.savedAt,
       checksum: backupRecord.checksum,
-      warning: `检测到主槽存档异常（${activeCheck.ok ? '未知原因' : activeCheck.reason}），已自动从备份槽完整恢复并修复主槽！`,
+      warning: `检测到主槽存档异常（${activeCheck.ok ? '未知原因' : activeCheck.reason}），${recoveryNote}`,
     };
   }
 
@@ -1180,6 +1407,9 @@ export async function importSaveFromJson(
   }
 
   const envelope = envelopeCheck.data;
+  if (asRecord(envelope.state)?.schemaVersion !== envelope.schemaVersion) {
+    return { ok: false, error: '导入失败：存档信封与状态的 schemaVersion 不一致。' };
+  }
   const canonicalPayload = JSON.stringify(envelope.state);
   const computedChecksum = await computeSha256Hex(canonicalPayload);
   if (computedChecksum !== envelope.checksum) {

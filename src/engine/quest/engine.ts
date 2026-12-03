@@ -414,7 +414,10 @@ export function completeQuest(state: GameState, questId: string): EngineActionOu
 /**
  * 每日推进 Step 4：依据最新道路状态同步解锁/回收「疏通商路」紧急委托。
  */
-export function syncTriggeredEmergencyQuests(state: GameState): {
+export function syncTriggeredEmergencyQuests(
+  state: GameState,
+  options: { readonly appendToLogs?: boolean } = {},
+): {
   readonly state: GameState;
   readonly events: readonly FactEvent[];
 } {
@@ -471,13 +474,13 @@ export function syncTriggeredEmergencyQuests(state: GameState): {
     return { state, events: [] };
   }
 
-  const updatedState = appendFactLogs(
-    {
-      ...state,
-      quests: nextQuests,
-    },
-    events,
-  );
+  let updatedState: GameState = {
+    ...state,
+    quests: nextQuests,
+  };
+  if (options.appendToLogs !== false && events.length > 0) {
+    updatedState = appendFactLogs(updatedState, events);
+  }
   return { state: updatedState, events };
 }
 

@@ -1046,7 +1046,8 @@ export type FactEventType =
   | 'EQUIPMENT_DROPPED'
   | 'EQUIPMENT_SALVAGED'
   | 'EQUIPMENT_LOCK_TOGGLED'
-  | 'MYSTERY_BOX_OPENED';
+  | 'MYSTERY_BOX_OPENED'
+  | 'DEBUG_ACTION';
 
 export interface FactEvent {
   readonly turn: number;

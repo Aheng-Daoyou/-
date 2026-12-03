@@ -1,9 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import {
+  canExecuteAction,
   COMBAT_RULES_DATA,
   createCombatState,
+  createNewGameState,
   createRngState,
+  dispatchCombatAction,
+  EMPTY_ROLLED_MODIFIERS,
+  estimateEnemyIntentDamage,
+  getCurrentEnemyIntent,
   getEffectivePlayerDef,
+  getMonsterById,
   getSkillById,
   resolveCombatTurn,
   type CombatAction,
@@ -580,5 +587,129 @@ describe('M2 纯确定性战斗引擎（src/engine/combat）', () => {
       ),
     });
     expect(defeatTurn.events.some((e) => e.type === 'COMBAT_DEFEAT_RESCUE')).toBe(true);
+  });
+});
+
+
+describe('战斗结算审计回归', () => {
+  it.each([
+    ['mon_moss_beetle', 'beetle_harden'],
+    ['mon_ore_mole', 'mole_burrow'],
+    ['mon_frost_moth', 'moth_powder'],
+  ])('%s 的 %s 在施放后完整冷却两个回合', (monsterId, intentId) => {
+    const monster = getMonsterById(monsterId);
+    const intentIndex = monster.intentPattern.findIndex((intent) => intent.id === intentId);
+    const start = createCombatState({ classId: 'class_squire', level: 7, monsterId });
+    const onIntent = (state: CombatState): CombatState => {
+      const enemy = { ...state.enemy, intentIndex, armorStacks: 0 };
+      return { ...state, enemy, enemies: [enemy] };
+    };
+    const idle: CombatAction = { type: 'USE_CONSUMABLE', consumableId: 'cons_starmoss_vial' };
+    const first = resolveCombatTurn(onIntent(start), idle, createRngState(42));
+    expect(first.state.enemy.intentUseCounts?.[intentId]).toBe(1);
+    expect(first.state.enemy.intentCooldowns?.[intentId]).toBe(2);
+    const second = resolveCombatTurn(onIntent(first.state), idle, first.rng);
+    expect(second.state.enemy.intentUseCounts?.[intentId]).toBe(1);
+    expect(second.state.enemy.intentCooldowns?.[intentId]).toBe(1);
+    const third = resolveCombatTurn(onIntent(second.state), idle, second.rng);
+    expect(third.state.enemy.intentUseCounts?.[intentId]).toBe(1);
+    expect(third.state.enemy.intentCooldowns?.[intentId]).toBeUndefined();
+    expect(getCurrentEnemyIntent(onIntent(third.state).enemy, monster).id).toBe(intentId);
+  });
+
+  it('绯红乱舞首击被闪避后，破甲、武器护盾和附魔只在首次命中结算', () => {
+    const start = createCombatState({
+      classId: 'class_crimson_blademaster', level: 5, monsterId: 'mon_frost_moth',
+      equippedIds: ['equip_vanguard_starsteel_greatsword'],
+    });
+    const enemy = { ...start.enemy, armorStacks: 3 };
+    const state: CombatState = {
+      ...start, enemy, enemies: [enemy],
+      player: {
+        ...start.player, spd: 100,
+        enchant: {
+          skillId: 'skill_acid_arrow', skillName: '酸液涂箭', remainingTurns: 2, justApplied: false,
+          effect: { applyDotDamage: 6, applyDotTurns: 2 },
+        },
+      },
+    };
+    const outcome = resolveCombatTurn(state, { type: 'USE_SKILL', skillId: 'skill_crimson_flurry' }, createRngState(8));
+    const hitEvents = outcome.events.filter((event) =>
+      event.type === 'ATTACK_EVADED' || (event.type === 'DAMAGE_DEALT' && event.actor === 'PLAYER'));
+    expect(hitEvents.map((event) => event.type)).toEqual(['ATTACK_EVADED', 'DAMAGE_DEALT', 'DAMAGE_DEALT']);
+    expect(hitEvents[1]?.message).toContain('第 2/3 击');
+    expect(outcome.events.filter((event) => event.type === 'ARMOR_REDUCED').map((event) => event.payload.reduced)).toEqual([2]);
+    expect(outcome.events.filter((event) => event.type === 'SHIELD_GAINED' && event.payload.source === 'affix_starsteel_bastion')).toHaveLength(1);
+    expect(outcome.events.filter((event) => event.type === 'DEBUFF_APPLIED' && event.payload.debuff === 'ACID_DOT')).toHaveLength(1);
+  });
+
+  it('钻地规避整次疾风连射，而非仅第一支箭', () => {
+    const start = createCombatState({ classId: 'class_ranger', level: 5, monsterId: 'mon_ore_mole' });
+    const enemy = { ...start.enemy, burrowed: true };
+    const outcome = resolveCombatTurn({ ...start, enemy, enemies: [enemy] },
+      { type: 'USE_SKILL', skillId: 'skill_gale_volley' }, createRngState(9));
+    expect(outcome.state.enemy.hp).toBe(enemy.hp);
+    expect(outcome.state.enemy.burrowed).toBe(false);
+    expect(outcome.events.filter((event) => event.type === 'ATTACK_EVADED').map((event) => event.payload.reason)).toEqual(['BURROW']);
+    expect(outcome.events.some((event) => event.type === 'DAMAGE_DEALT' && event.actor === 'PLAYER')).toBe(false);
+  });
+
+  it('满状态不报 +0；仅有实际治疗时才报支援；失效同伴引用安全清空', () => {
+    const start = createCombatState({ classId: 'class_squire', level: 2, monsterId: 'mon_ironclad_bear', companionId: 'comp_elara' });
+    const enemy = { ...start.enemy, intentIndex: 1 }; // 蓄力，无入场伤害
+    const state = { ...start, enemy, enemies: [enemy] };
+    const action: CombatAction = { type: 'USE_SKILL', skillId: 'skill_diagonal_slash' };
+    const rng = createRngState(22);
+    const full = resolveCombatTurn(state, action, rng);
+    expect(full.events.some((event) => event.type === 'COMPANION_ASSIST')).toBe(false);
+    const hurt = resolveCombatTurn({ ...state, player: { ...state.player, hp: state.player.maxHp - 4 } }, action, rng);
+    expect(hurt.events.find((event) => event.type === 'COMPANION_ASSIST')?.payload.notes).toEqual(['生命 +4']);
+    const invalid = resolveCombatTurn({ ...state, companionId: 'comp_removed' }, action, rng);
+    expect(invalid.state.turn).toBe(2);
+    expect(invalid.state.companionId).toBeNull();
+    expect(invalid.events.some((event) => event.type === 'COMPANION_ASSIST')).toBe(false);
+  });
+
+  it('未知消耗品失败返回，不消耗回合或 RNG', () => {
+    const start = createCombatState({ classId: 'class_squire', level: 1, monsterId: 'mon_moss_beetle' });
+    const action: CombatAction = { type: 'USE_CONSUMABLE', consumableId: 'missing' };
+    expect(canExecuteAction(start, action)).toEqual({ ok: false, reason: '未知消耗品：missing。' });
+    const state = { ...createNewGameState({ playerName: '测试', classId: 'class_squire', seed: 'unknown-consumable' }), activeCombat: start };
+    const result = dispatchCombatAction(state, action);
+    expect(result).toMatchObject({ ok: false, reason: '未知消耗品：missing。', events: [] });
+    expect(result.state).toBe(state);
+  });
+
+  it('意图预览计入护盾被动与装备减伤上限，但不提前扣护盾值', () => {
+    const start = createCombatState({ classId: 'class_vanguard_knight', level: 5, monsterId: 'mon_ironclad_bear' });
+    const monster = getMonsterById('mon_ironclad_bear');
+    const intent = monster.intentPattern[0]!;
+    const enemy = { ...start.enemy, atk: 100 };
+    const player = {
+      ...start.player, def: 0, shield: 20, affixIds: ['affix_frost_veil'],
+      passives: start.player.passives.map((p) => p.shieldedDamageReductionRatio ? { ...p, shieldedDamageReductionRatio: 0.8 } : p),
+      rolledModifiers: { ...EMPTY_ROLLED_MODIFIERS, damageReductionRatio: 0.4 },
+    };
+    expect(estimateEnemyIntentDamage(player, enemy, monster, intent)).toBe(30); // 100 × (1 - .5) × (1 - .4)
+    expect(estimateEnemyIntentDamage({ ...player, shield: 0 }, enemy, monster, intent)).toBe(60);
+  });
+
+  it('大魔导师的咏唱提示免疫重击打断', () => {
+    const state = createCombatState({ classId: 'class_astral_archmage', level: 5, monsterId: 'mon_moss_beetle' });
+    const step = resolveCombatTurn(state, { type: 'USE_SKILL', skillId: 'skill_astral_meteor' }, createRngState(3));
+    const event = step.events.find((item) => item.type === 'CHANT_STARTED');
+    expect(event?.message).toContain('免疫重击打断');
+    expect(event?.message).not.toContain('概率');
+  });
+
+  it('目标标记为逃跑时，即便旧快照仍有血量也会切到存活对手', () => {
+    const start = createCombatState({ classId: 'class_squire', level: 5, monsterId: 'mon_rock_hare', extraMonsterIds: ['mon_moss_beetle'] });
+    const fled = { ...start.enemy, fled: true };
+    const beetle = start.enemies![1]!;
+    const outcome = resolveCombatTurn({ ...start, enemy: fled, enemies: [fled, beetle] },
+      { type: 'USE_SKILL', skillId: 'skill_diagonal_slash', targetIndex: 0 }, createRngState(81));
+    expect(outcome.state.enemies?.[0]?.hp).toBe(fled.hp);
+    expect(outcome.state.enemies?.[1]?.hp).toBeLessThan(beetle.hp);
+    expect(outcome.state.selectedTargetIndex).toBe(1);
   });
 });

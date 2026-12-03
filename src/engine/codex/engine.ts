@@ -51,6 +51,7 @@ export function recordMonsterEncounter(
 export function recordMonsterKill(
   codex: Readonly<Record<string, MonsterCodexProgress>>,
   monsterId: string,
+  killDelta = 1,
 ): Readonly<Record<string, MonsterCodexProgress>> {
   const existing = codex[monsterId];
   return {
@@ -59,7 +60,7 @@ export function recordMonsterKill(
       monsterId,
       encountered: true,
       encounters: Math.max(1, existing?.encounters ?? 1),
-      kills: (existing?.kills ?? 0) + 1,
+      kills: (existing?.kills ?? 0) + (Number.isFinite(killDelta) ? Math.max(1, Math.floor(killDelta)) : 1),
       samplesSubmitted: existing?.samplesSubmitted ?? 0,
     },
   };

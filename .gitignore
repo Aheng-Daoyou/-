@@ -41,3 +41,6 @@ tmp_audio_raw/
 tmp_vfx_preview/
 tmp_video_preview/
 assets_src/
+
+# Local MCP tooling
+.mcp/

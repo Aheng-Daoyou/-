@@ -1,13 +1,19 @@
+import { createHash } from 'node:crypto';
 import { indexedDB, IDBKeyRange } from 'fake-indexeddb';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   acceptQuest,
+  advanceWorldDay,
   craftRecipe,
   createCombatState,
   createNewGameState,
   CURRENT_SCHEMA_VERSION,
   equipItem,
+  getCurrentEnemyIntent,
+  getMonsterById,
+  resolveCombatTurn,
   travelToNode,
+  type FactEvent,
   type GameState,
 } from '../src/engine/index.ts';
 import {
@@ -213,6 +219,61 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
     const stillIntact = await loadGameDualSlot(db);
     expect(stillIntact.status).toBe('LOADED_ACTIVE');
     expect(stillIntact.state).toEqual(originalState);
+  });
+
+  it.each([
+    { monsterId: 'mon_invalid_removed', reason: '未知魔物' },
+    { monsterId: 'mon_ironclad_bear', reason: '属于区域「region_red_iron_gorge」' },
+    { monsterId: 'mon_grey_jackal', reason: '不具备重生冷却资格' },
+  ])('【P0-02】拒绝非法冷却 ID $monsterId，直接保存与导入均不覆写任何槽位', async ({ monsterId, reason }) => {
+    const db = createTestDb(`reject-cooldown-${monsterId}`);
+    const original = buildProgressedState();
+    await saveGameDualSlot(db, original);
+    const slotIds = ['active_slot', 'backup_slot'] as const;
+    const slotsBefore = await db.saves.bulkGet([...slotIds]);
+    const regionId = 'region_moss_trail';
+    const invalid: GameState = {
+      ...original,
+      ecology: {
+        ...original.ecology,
+        [regionId]: { ...original.ecology[regionId]!, eliteRespawnDaysLeft: { [monsterId]: 1 } },
+      },
+    };
+    const message = `存档语义校验失败（ecology.${regionId}.eliteRespawnDaysLeft.${monsterId}）`;
+    expect(() => migrateAndValidateGameState(invalid)).toThrow(message);
+    await expect(saveGameDualSlot(db, invalid)).rejects.toThrow(message);
+    expect(await db.saves.bulkGet([...slotIds])).toEqual(slotsBefore);
+
+    const raw = JSON.stringify({
+      format: 'kalain-rpg-save',
+      schemaVersion: CURRENT_SCHEMA_VERSION,
+      exportedAt: '2026-01-01T00:00:00.000Z',
+      checksum: await computeSha256Hex(JSON.stringify(invalid)),
+      state: invalid,
+    });
+    const result = await importSaveFromJson(db, raw);
+    expect(result.ok).toBe(false);
+    if (!result.ok) {
+      expect(result.error).toContain(message);
+      expect(result.error).toContain(reason);
+    }
+    expect(await db.saves.bulkGet([...slotIds])).toEqual(slotsBefore);
+  });
+
+  it('【P0-02】合法的本区精英和领主冷却可迁移校验，并在跨日正常到期', () => {
+    const original = buildProgressedState();
+    const validated = migrateAndValidateGameState({
+      ...original,
+      ecology: {
+        ...original.ecology,
+        region_moss_trail: { ...original.ecology.region_moss_trail, eliteRespawnDaysLeft: { mon_thorn_stag: 1 } },
+        region_red_iron_gorge: { ...original.ecology.region_red_iron_gorge, eliteRespawnDaysLeft: { mon_ironclad_bear: 1 } },
+      },
+    });
+    const result = advanceWorldDay(validated);
+    expect(result.ok).toBe(true);
+    expect(result.state.ecology.region_moss_trail?.eliteRespawnDaysLeft).toEqual({});
+    expect(result.state.ecology.region_red_iron_gorge?.eliteRespawnDaysLeft).toEqual({});
   });
 
   it('M4/M5 存档迁移：M3 旧版 v1 存档（无 ecology/market/dailyBriefings/narrative 字段）在本地读档与 JSON 导入时均安全链式升级至 v3', async () => {
@@ -444,5 +505,189 @@ describe('M3 本地双槽原子存档与导入导出（src/state/db & saveManage
       turn: 3,
     };
     expect(() => migrateAndValidateGameState(fledSave)).not.toThrow();
+  });
+});
+
+
+describe('存档迁移与恢复审计回归', () => {
+  it.each([2, 3, 4])('v%s 旧档补全霜星、行市与阵营增量，并保留可恢复的战斗', (version) => {
+    const base = buildProgressedState();
+    const combat = createCombatState({ classId: base.player.classId, level: base.player.level, monsterId: 'mon_moss_beetle' });
+    const { passives: _passives, acidResistCharges: _acid, openingCritAvailable: _crit,
+      corrodedJustApplied: _corroded, ...oldPlayer } = { ...combat.player, hp: 49, ether: 6 };
+    const { brokenJustApplied: _broken, ...oldEnemy } = { ...combat.enemy, hp: 20 };
+    const { enemies: _foes, nextEnemyIntents: _intents, nextEnemyIntent: _intent, ...oldCombat } = combat;
+    const { region_froststar_rift: _frost, ...ecology } = base.ecology;
+    const { edge_gorge_to_frost: _frostRoad, ...edgeStatuses } = base.world.edgeStatuses;
+    const { mat_froststar_shard: _shard, ...materials } = base.market.materials;
+    const { faction_emerald_vigil: _vigil, faction_verdant_root: _root, ...reputation } = base.reputation;
+    const { quest_froststar_warden_bounty: _warden, ...quests } = base.quests;
+    const raw = {
+      ...base, schemaVersion: version, ecology, quests,
+      reputation: { ...reputation, faction_astral_ring: 75 },
+      world: {
+        ...base.world, edgeStatuses: { ...edgeStatuses, edge_greythorn_moss_camp: 'HAZARD' },
+        shopDailyPurchased: { day: base.world.day, materials: { mat_refined_iron_ingot: 1 }, consumables: {} },
+      },
+      market: {
+        ...base.market, materials,
+        materialStock: undefined,
+        consumableStock: { cons_hemostatic_salve: 2 },
+      },
+      activeCombat: { ...oldCombat, player: oldPlayer, enemy: oldEnemy, turn: 3 },
+    };
+    const snapshot = structuredClone(raw);
+    const migrated = migrateAndValidateGameState(raw);
+    expect(raw).toEqual(snapshot);
+    expect(migrated.schemaVersion).toBe(CURRENT_SCHEMA_VERSION);
+    expect(migrated.ecology.region_froststar_rift).toMatchObject({ regionId: 'region_froststar_rift' });
+    expect(migrated.ecology.region_moss_trail).toEqual(base.ecology.region_moss_trail);
+    expect(migrated.world.edgeStatuses.edge_gorge_to_frost).toBe('OPEN');
+    expect(migrated.world.edgeStatuses.edge_greythorn_moss_camp).toBe('HAZARD');
+    expect(migrated.market.materials.mat_froststar_shard).toEqual(base.market.materials.mat_froststar_shard);
+    expect(migrated.market.materialStock.mat_refined_iron_ingot).toBe(base.market.materialStock.mat_refined_iron_ingot - 1);
+    expect(migrated.market.consumableStock).toMatchObject({ cons_hemostatic_salve: 2, cons_starmoss_vial: 4 });
+    expect(migrated.reputation).toMatchObject({ faction_astral_ring: 75, faction_emerald_vigil: 0, faction_verdant_root: 0 });
+    expect(migrated.quests.quest_froststar_warden_bounty).toEqual(base.quests.quest_froststar_warden_bounty);
+    expect(migrated.quests.quest_moss_jackal_cull).toEqual(base.quests.quest_moss_jackal_cull);
+    expect(migrated.rng).toEqual(base.rng);
+    expect(migrated.activeCombat).toMatchObject({
+      turn: 3,
+      player: { hp: 49, ether: 6, passives: [], acidResistCharges: 0, openingCritAvailable: false, corrodedJustApplied: false },
+      enemy: { hp: 20, brokenJustApplied: false },
+      enemies: [{ hp: 20, brokenJustApplied: false }],
+    });
+    const resumed = migrated.activeCombat!;
+    const intent = getCurrentEnemyIntent(resumed.enemy, getMonsterById('mon_moss_beetle'));
+    expect(resumed.nextEnemyIntents?.[0]?.intentId).toBe(intent.id);
+    expect(resumed.nextEnemyIntent).toEqual(resumed.nextEnemyIntents?.[0]);
+    expect(resolveCombatTurn(resumed, { type: 'USE_SKILL', skillId: 'skill_diagonal_slash' }, migrated.rng).events.length).toBeGreaterThan(0);
+  });
+
+  it('不可恢复的 v4 战斗快照安全丢弃，非战斗生命至少为 1', () => {
+    const base = buildProgressedState();
+    const result = migrateAndValidateGameState({ ...base, schemaVersion: 4, player: { ...base.player, hp: 0 }, activeCombat: { turn: 1 } });
+    expect(result.activeCombat).toBeNull();
+    expect(result.player.hp).toBe(1);
+    expect(result.player.inventory).toEqual(base.player.inventory);
+    expect(result.player.copper).toBe(base.player.copper);
+  });
+
+  function fact(i: number): FactEvent {
+    return { turn: 0, type: 'DEBUG_ACTION', actor: 'SYSTEM', message: `审计 ${i}`, payload: {} };
+  }
+
+  it('写事实日志失败时两槽仍可靠，返回成功', async () => {
+    const db = createTestDb('fact-log-failure');
+    const state = buildProgressedState();
+    const failingLogs = vi.spyOn(db.factLogs, 'bulkAdd').mockRejectedValueOnce(new Error('日志配额不足'));
+    try {
+      const result = await saveGameDualSlot(db, state, [fact(0)]);
+      expect(failingLogs).toHaveBeenCalledOnce();
+      expect(result.ok).toBe(true);
+      expect((await db.saves.get('backup_slot'))?.checksum).toBe(result.checksum);
+      expect(await loadGameDualSlot(db)).toMatchObject({ status: 'LOADED_ACTIVE', state });
+    } finally {
+      failingLogs.mockRestore();
+    }
+  });
+
+  it('事实日志保留最近 500 条，按自增主键删除最旧条目', async () => {
+    const db = createTestDb('fact-log-trim');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state, Array.from({ length: 490 }, (_, i) => fact(i)));
+    await saveGameDualSlot(db, state, Array.from({ length: 30 }, (_, i) => fact(i + 490)));
+    const logs = await db.factLogs.orderBy(':id').toArray();
+    expect(logs).toHaveLength(500);
+    expect(logs[0]?.message).toBe('审计 20');
+    expect(logs.at(-1)?.message).toBe('审计 519');
+  });
+
+  it('语义拒绝不合法的商行货架、装备镜像、外键和游玩状态', () => {
+    const base = buildProgressedState();
+    const [offer] = base.market.dailyEquipmentOffers!;
+    const weapon = base.player.equippedInstances.WEAPON!;
+    const armor = base.player.equippedInstances.ARMOR!;
+    const instance = base.player.equipmentInstances[weapon]!;
+    const combat = createCombatState({ classId: base.player.classId, level: base.player.level, monsterId: 'mon_moss_beetle' });
+    const pending = { eventId: 'evt_abandoned_campfire', nodeId: 'moss_camp', triggeredDay: 1 };
+    const affix = { affixId: 'mod_flat_atk', statKey: 'atk', valueType: 'FLAT', value: 2, name: '攻击', isGreater: false, description: '攻击+2' };
+    const withPlayer = (player: Partial<GameState['player']>) => ({ ...base, player: { ...base.player, ...player } });
+    const withOffer = (changes: Record<string, unknown>) => ({ ...base, market: { ...base.market, dailyEquipmentOffers: [{ ...offer, instance: { ...offer.instance, ...changes } }] } });
+    const cases = [
+      ['market.dailyEquipmentOffers.0.instance', withOffer({ templateId: 'equip_removed' })],
+      ['market.dailyEquipmentOffers.0.instance.rolledAffixes', withOffer({ rolledAffixes: [{ ...affix, value: Infinity }] })],
+      ['装备槽位不匹配', withPlayer({ equippedInstances: { WEAPON: armor, ARMOR: null, ACCESSORY: null } })],
+      ['已穿戴在另一槽位', withPlayer({ equippedInstances: { ...base.player.equippedInstances, ARMOR: weapon } })],
+      ['镜像与实例不一致', withPlayer({ equipped: { ...base.player.equipped, WEAPON: 'equip_starter_iron_blade' } })],
+      ['player.inventory.equipment.equip_removed', withPlayer({ inventory: { ...base.player.inventory, equipment: { equip_removed: 1 } } })],
+      ['rolledAffixes', { ...base, player: { ...base.player, equipmentInstances: { ...base.player.equipmentInstances, [weapon]: { ...instance, rolledAffixes: [{ ...affix, statKey: 'def' }] } } } }],
+      ['rolledAffixes', withOffer({ rolledAffixes: [{ ...affix, affixId: 'mod_removed' }] })],
+      ['rolledAffixes', withOffer({ rolledAffixes: [{ ...affix, value: 0 }] })],
+      ['ecology.region_removed', { ...base, ecology: { ...base.ecology, region_removed: base.ecology.region_moss_trail } }],
+      ['world.edgeStatuses.edge_removed', { ...base, world: { ...base.world, edgeStatuses: { ...base.world.edgeStatuses, edge_removed: 'OPEN' } } }],
+      ['codex.mon_removed', { ...base, codex: { mon_removed: { monsterId: 'mon_removed', encountered: true, encounters: 1, kills: 0, samplesSubmitted: 0 } } }],
+      ['npcBonds.npc_removed', { ...base, npcBonds: { ...base.npcBonds, npc_removed: Object.values(base.npcBonds)[0] } }],
+      ['activeCombat.player.consumables.cons_removed', { ...base, activeCombat: { ...combat, player: { ...combat.player, consumables: { cons_removed: 1 } } } }],
+      ['activeCombat.player.reagents.mat_removed', { ...base, activeCombat: { ...combat, player: { ...combat.player, reagents: { mat_removed: 1 } } } }],
+      ['activeCombat / pendingWildEvent', { ...base, activeCombat: combat, pendingWildEvent: pending }],
+      ['非战斗状态的生命必须至少为 1', withPlayer({ hp: 0 })],
+    ] as const;
+    for (const [reason, candidate] of cases) expect(() => migrateAndValidateGameState(candidate)).toThrow(reason);
+    expect(() => migrateAndValidateGameState(base)).not.toThrow();
+  });
+
+  it('主槽自动回写失败时，已验证的备份仍可直接游玩', async () => {
+    const db = createTestDb('backup-write-failure');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state);
+    await db.saves.delete('active_slot');
+    const before = await db.saves.get('backup_slot');
+    const failWrite = vi.spyOn(db.saves, 'put').mockRejectedValueOnce(new Error('无法回写主槽'));
+    try {
+      const loaded = await loadGameDualSlot(db);
+      expect(loaded).toMatchObject({ status: 'RECOVERED_FROM_BACKUP', state });
+      expect(loaded.status === 'RECOVERED_FROM_BACKUP' && loaded.warning).toContain('主槽自动回写失败');
+      expect(await db.saves.get('active_slot')).toBeUndefined();
+      expect(await db.saves.get('backup_slot')).toEqual(before);
+    } finally {
+      failWrite.mockRestore();
+    }
+  });
+
+  it('信封版本与快照版本不一致时拒绝导入，不覆写任一槽', async () => {
+    const db = createTestDb('envelope-version');
+    const state = buildProgressedState();
+    await saveGameDualSlot(db, state);
+    const before = await db.saves.toArray();
+    const valid = JSON.parse(await exportSaveToJson(state));
+    const imported = await importSaveFromJson(db, JSON.stringify({ ...valid, schemaVersion: 4 }));
+    expect(imported).toEqual({ ok: false, error: '导入失败：存档信封与状态的 schemaVersion 不一致。' });
+    expect(await db.saves.toArray()).toEqual(before);
+  });
+
+  it('没有 crypto.subtle 时 SHA-256 与标准向量及 UTF-8 Web Crypto 一致', async () => {
+    const vectors = [
+      ['', 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855'],
+      ['abc', 'ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad'],
+      ['abcdbcdecdefdefgefghfghighijhijkijkljklmklmnlmnomnopnopq', '248d6a61d20638b8e5c026930c3e6039a33ce45964ff2167f6ecedd419db06c1'],
+      ['卡莱恩编年史·🌟'.repeat(13), null],
+    ] as const;
+    const expected = await Promise.all(vectors.map(async ([input, digest]) => {
+      const webCrypto = await computeSha256Hex(input);
+      expect(webCrypto).toBe(digest ?? createHash('sha256').update(input, 'utf8').digest('hex'));
+      return webCrypto;
+    }));
+    vi.stubGlobal('crypto', {});
+    try {
+      for (const [i, [input]] of vectors.entries()) expect(await computeSha256Hex(input)).toBe(expected[i]);
+      const db = createTestDb('fallback-digest');
+      const state = buildProgressedState();
+      const exported = await exportSaveToJson(state);
+      expect(await importSaveFromJson(db, exported)).toMatchObject({ ok: true, state });
+      expect(await loadGameDualSlot(db)).toMatchObject({ status: 'LOADED_ACTIVE', state });
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });

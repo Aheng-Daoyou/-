@@ -1,5 +1,7 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
+import * as random from '../src/engine/rng.ts';
 import {
+  addEquipmentInstancesToPlayer,
   advanceWorldDay,
   batchSalvageEquipmentByRarity,
   buyFeaturedEquipmentFromShop,
@@ -9,6 +11,7 @@ import {
   computePlayerStats,
   craftRecipe,
   createCombatState,
+  createFixedEquipmentInstance,
   createNewGameState,
   createRngState,
   CURRENT_SCHEMA_VERSION,
@@ -24,6 +27,7 @@ import {
   getMysteryBoxPriceForTier,
   getPlayerStamina,
   getRarityConfig,
+  makeEquipmentInstanceId,
   MAX_DAILY_WILD_CHESTS,
   RARITY_RULES_DATA,
   resolveCombatTurn,
@@ -469,5 +473,67 @@ describe('Equipment Phase 1: Instanced Gear, Rarity, Multi-Channel Drops & Salva
     expect(soldExact.state.player.nextEquipmentSeq).toBeGreaterThan(
       mintedForSell.state.player.nextEquipmentSeq,
     );
+  });
+});
+
+
+describe('装备词条与实例完整性回归', () => {
+  it('固定各 Roll 200 次：纯攻武器排除废攻击词条，双攻和饰品保留两类', () => {
+    for (const [templateId, expectedAtk, expectedMatk] of [
+      ['equip_froststar_scepter', false, true],
+      ['equip_vanguard_starsteel_greatsword', true, false],
+      ['equip_venom_thorn_longbow', true, true],
+      ['equip_jackal_fang_talisman', true, true],
+    ] as const) {
+      let rng = createRngState(`affixes-${templateId}`);
+      const seen = new Set<string>();
+      let sawBothTogether = false;
+      for (let i = 0; i < 200; i += 1) {
+        const [instance, next] = rollEquipmentInstance({
+          templateId, instanceId: makeEquipmentInstanceId(i + 1), rarity: 'LEGENDARY', source: 'CRAFT',
+        }, rng);
+        rng = next;
+        const ids = instance.rolledAffixes.map((affix) => affix.affixId);
+        ids.forEach((id) => seen.add(id));
+        sawBothTogether ||= ids.includes('mod_flat_atk') && ids.includes('mod_flat_matk');
+      }
+      expect(seen.has('mod_flat_atk'), templateId).toBe(expectedAtk);
+      expect(seen.has('mod_flat_matk'), templateId).toBe(expectedMatk);
+      if (expectedAtk && expectedMatk) expect(sawBothTogether, templateId).toBe(true);
+    }
+  });
+
+  it.each([[0, 38], [100, 44], [300, 50]])('锻炉声望 %i：总权重 100，非普通权重精确为 %i', (points, nonCommonWeight) => {
+    const start = createNewGameState({ playerName: '铁匠', classId: 'class_squire', seed: 'craft-weight' });
+    const state = { ...start, reputation: { ...start.reputation, faction_anvil_hearth: points } };
+    const pick = vi.spyOn(random, 'pickWeighted');
+    try {
+      rollCraftRarity(start.rng, getBlacksmithCraftBonusChance(state));
+      const candidates = pick.mock.calls[0]![1];
+      expect(candidates.reduce((sum, entry) => sum + entry.weight, 0)).toBe(100);
+      expect(candidates.filter((entry) => entry.item !== 'COMMON').reduce((sum, entry) => sum + entry.weight, 0)).toBe(nonCommonWeight);
+    } finally {
+      pick.mockRestore();
+    }
+  });
+
+  it('背包及已穿戴实例不会被撞号覆盖，同批重复 ID 会重新分配并通过存档校验', () => {
+    const start = createNewGameState({ playerName: '开拓者', classId: 'class_squire', seed: 'instance-collisions' });
+    const weaponId = start.player.equippedInstances.WEAPON!;
+    const existingBagId = makeEquipmentInstanceId(start.player.nextEquipmentSeq);
+    const make = (instanceId: string) => createFixedEquipmentInstance({
+      instanceId, templateId: 'equip_red_iron_longsword', rarity: 'COMMON', source: 'CRAFT',
+    });
+    const first = addEquipmentInstancesToPlayer(start.player, [make(existingBagId)]);
+    const nextFreeId = makeEquipmentInstanceId(first.nextEquipmentSeq);
+    const player = addEquipmentInstancesToPlayer(first, [make(weaponId), make(existingBagId), make(nextFreeId), make(nextFreeId)]);
+    expect(player.equipmentInstances[weaponId]).toBe(start.player.equipmentInstances[weaponId]);
+    expect(player.equipmentInstances[existingBagId]).toBe(first.equipmentInstances[existingBagId]);
+    expect(player.bagEquipmentInstanceIds).toContain(nextFreeId);
+    expect(player.bagEquipmentInstanceIds).toHaveLength(5);
+    expect(new Set(player.bagEquipmentInstanceIds).size).toBe(5);
+    expect(player.inventory.equipment.equip_red_iron_longsword).toBe(5);
+    for (const id of player.bagEquipmentInstanceIds) expect(player.equipmentInstances[id]?.instanceId).toBe(id);
+    expect(() => migrateAndValidateGameState({ ...start, player })).not.toThrow();
   });
 });

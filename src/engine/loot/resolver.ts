@@ -189,14 +189,15 @@ export function resolveLoot(
     )
     .join('、');
 
+  const expReward = options.expRewardOverride ?? monster.expReward;
   const lootEvent: FactEvent = {
     turn,
     type: 'LOOT_RESOLVED',
     actor: 'SYSTEM',
-    message: `战利品结算（+${monster.expReward} EXP，+${copperReward} 铜币）：${dropText || '无材料掉落'}。`,
+    message: `战利品结算（+${expReward} EXP，+${copperReward} 铜币）：${dropText || '无材料掉落'}。`,
     payload: {
       monsterId: monster.id,
-      expReward: monster.expReward,
+      expReward,
       copperReward,
       slotBEmptyRemoved: removeEmptySlot,
       slotBRolledEmpty,
@@ -209,7 +210,7 @@ export function resolveLoot(
     result: {
       monsterId: monster.id,
       monsterName: monster.name,
-      expReward: monster.expReward,
+      expReward,
       copperReward,
       drops,
       slotBEmptyRemoved: removeEmptySlot,

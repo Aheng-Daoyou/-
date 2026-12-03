@@ -43,8 +43,12 @@ export interface MaterialMarketQuote {
   readonly basePrice: number;
   readonly previousPrice: number;
   readonly multiplier: number;
+  /** 挂牌价，用于行情波动与原价对照。 */
   readonly buyPrice: number;
   readonly sellPrice: number;
+  /** 按玩家当前特权与防套利上限计算的实际成交价。 */
+  readonly playerBuyPrice: number;
+  readonly playerSellPrice: number;
   readonly trend: PriceTrend;
   readonly changeFromBasePct: number;
   readonly changeFromYesterdayPct: number;
@@ -63,8 +67,12 @@ export interface ConsumableMarketQuote {
   readonly rarityLabel: string;
   readonly basePrice: number;
   readonly multiplier: number;
+  /** 挂牌价，用于行情波动与原价对照。 */
   readonly buyPrice: number;
   readonly sellPrice: number;
+  /** 按玩家当前特权与防套利上限计算的实际成交价。 */
+  readonly playerBuyPrice: number;
+  readonly playerSellPrice: number;
   readonly shopBuyable: boolean;
   readonly dailyLimit: number | null;
   readonly remainingStock: number | null;

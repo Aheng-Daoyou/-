@@ -1,7 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import {
   acceptQuest,
+  batchSalvageEquipmentByRarity,
   buildMonsterCodexEntry,
+  buyFeaturedEquipmentFromShop,
+  buyMysteryEquipmentBox,
   buyConsumableFromShop,
   buyMaterialFromShop,
   canCraftRecipe,
@@ -16,12 +19,17 @@ import {
   getEquippedIdList,
   getMaterialBuyPrice,
   getMaterialSellPrice,
+  makeEquipmentInstanceId,
   RECIPES_DATA,
   recordMonsterEncounter,
   recordMonsterKill,
   restAtTavern,
+  salvageEquipmentInstance,
+  sellConsumableToShop,
+  sellEquipmentToShop,
   sellMaterialToShop,
   setPityCount,
+  toggleEquipmentLock,
   travelToNode,
   unequipSlot,
   useExplorationConsumable,
@@ -429,5 +437,71 @@ describe('M3 经济、委托 FSM、探索成长与渐进图鉴闭环校验', () 
     expect(t3.slotCDrops[0].pityCount).toBe(3);
     expect(t3.slotCDrops[0].pityThreshold).toBe(4);
     expect(t3.slotCDrops[0].guaranteedNext).toBe(true);
+  });
+});
+
+
+describe('锻造、拆解与交易的动作边界', () => {
+  it('奇遇挂起时 13 个装备与商行动作均拒绝且不提交任何状态', () => {
+    const start = createNewGameState({ playerName: '开拓者', classId: 'class_squire', seed: 'trade-pending' });
+    const rich = withResources(start, {
+      copper: 5000,
+      materials: { mat_raw_red_iron: 10, mat_refined_iron_ingot: 10 },
+      consumables: { cons_hemostatic_salve: 2 },
+    });
+    const add = unequipSlot(rich, 'WEAPON');
+    const state: GameState = {
+      ...add.state,
+      pendingWildEvent: { eventId: 'evt_abandoned_campfire', nodeId: 'moss_camp', triggeredDay: 1 },
+    };
+    const before = structuredClone(state);
+    const instanceId = state.player.bagEquipmentInstanceIds[0]!;
+    const offerId = state.market.dailyEquipmentOffers![0]!.offerId;
+    const actions = {
+      craft: () => craftRecipe(state, 'recipe_smelt_refined_iron_ingot'),
+      equip: () => equipItem(state, instanceId),
+      unequip: () => unequipSlot(state, 'ARMOR'),
+      salvage: () => salvageEquipmentInstance(state, instanceId),
+      batchSalvage: () => batchSalvageEquipmentByRarity(state),
+      lock: () => toggleEquipmentLock(state, instanceId),
+      buyMaterial: () => buyMaterialFromShop(state, 'mat_refined_iron_ingot', 1),
+      buyConsumable: () => buyConsumableFromShop(state, 'cons_hemostatic_salve', 1),
+      sellMaterial: () => sellMaterialToShop(state, 'mat_refined_iron_ingot', 1),
+      sellConsumable: () => sellConsumableToShop(state, 'cons_hemostatic_salve', 1),
+      sellEquipment: () => sellEquipmentToShop(state, instanceId),
+      featured: () => buyFeaturedEquipmentFromShop(state, offerId),
+      mystery: () => buyMysteryEquipmentBox(state),
+    };
+    for (const [name, act] of Object.entries(actions)) {
+      const out = act();
+      expect(out, name).toMatchObject({ ok: false, reason: '请先处理当前的荒野奇遇抉择。', events: [] });
+      expect(out.state, name).toBe(state);
+      expect(state, name).toEqual(before);
+    }
+  });
+
+  it('卸装和单件/批量拆解均能处理只存在于旧版模板镜像的装备', () => {
+    const start = createNewGameState({ playerName: '开拓者', classId: 'class_squire', seed: 'legacy-dismantle' });
+    const base = withResources(start, { equipment: { equip_red_iron_longsword: 2 } });
+    const weaponId = base.player.equippedInstances.WEAPON;
+    const legacyEquipped: GameState = {
+      ...base,
+      player: {
+        ...base.player,
+        equippedInstances: { ...base.player.equippedInstances, WEAPON: null },
+        equipmentInstances: Object.fromEntries(Object.entries(base.player.equipmentInstances).filter(([id]) => id !== weaponId)),
+      },
+    };
+    const unequipped = unequipSlot(legacyEquipped, 'WEAPON');
+    expect(unequipped.ok).toBe(true);
+    expect(unequipped.state.player.equipped.WEAPON).toBeNull();
+    expect(unequipped.state.player.inventory.equipment).toMatchObject({ equip_starter_iron_blade: 1, equip_red_iron_longsword: 2 });
+    const single = salvageEquipmentInstance(base, makeEquipmentInstanceId(base.player.nextEquipmentSeq));
+    expect(single.ok).toBe(true);
+    expect(single.state.player.inventory.equipment.equip_red_iron_longsword).toBe(1);
+    const bulk = batchSalvageEquipmentByRarity(base, 'COMMON');
+    expect(bulk.ok).toBe(true);
+    expect(bulk.state.player.inventory.equipment.equip_red_iron_longsword).toBeUndefined();
+    expect(bulk.state.player.forgeDust).toBe(single.state.player.forgeDust * 2);
   });
 });

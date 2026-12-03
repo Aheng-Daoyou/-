@@ -25,7 +25,7 @@ import {
 } from '../equipment/instances.ts';
 import { adjustRecordCount, appendFactLogs } from '../logs.ts';
 import { addNpcAffinity, renderTemplateFromState } from '../narrative/index.ts';
-import { meetsFactionRank } from '../progression/factions.ts';
+import { ANVIL_BRONZE_CRAFT_BONUS, meetsFactionRank } from '../progression/factions.ts';
 import { syncQuestReadiness } from '../quest/engine.ts';
 import type {
   EngineActionOutcome,
@@ -56,7 +56,7 @@ export function getBlacksmithCraftBonusChance(state: GameState): number {
     return getFactionById('faction_anvil_hearth').perks['fineAffixBonusChance'] ?? 0.12;
   }
   if (meetsFactionRank('faction_anvil_hearth', rep, 'BRONZE')) {
-    return 0.06;
+    return ANVIL_BRONZE_CRAFT_BONUS;
   }
   return 0;
 }
@@ -156,6 +156,9 @@ export function craftRecipe(
   state: GameState,
   recipeId: string,
 ): EngineActionOutcome<CraftResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法进行锻造或合成。', state, events: [] };
   }
@@ -313,6 +316,9 @@ export function craftRecipe(
  * 自动校验职业限制与背包库存，替换同部位旧装备并重算属性上限。
  */
 export function equipItem(state: GameState, idOrInstanceId: string): EngineActionOutcome {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法更换装备。', state, events: [] };
   }
@@ -411,28 +417,33 @@ export function equipItem(state: GameState, idOrInstanceId: string): EngineActio
  * 卸下指定部位的当前装备，放回背包并重算属性上限。
  */
 export function unequipSlot(state: GameState, slot: EquipmentSlot): EngineActionOutcome {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法卸下装备。', state, events: [] };
   }
 
-  const currentInstanceId = state.player.equippedInstances[slot];
+  const normalizedPlayer = ensureInventoryEquipmentMaterialized(state.player);
+
+  const currentInstanceId = normalizedPlayer.equippedInstances[slot];
   if (!currentInstanceId) {
     return { ok: false, reason: '该装备槽位当前为空。', state, events: [] };
   }
 
-  const currentInstance = state.player.equipmentInstances[currentInstanceId];
+  const currentInstance = normalizedPlayer.equipmentInstances[currentInstanceId];
   if (!currentInstance) {
     return { ok: false, reason: '该装备实例记录异常。', state, events: [] };
   }
 
   const nextEquippedInstances = {
-    ...state.player.equippedInstances,
+    ...normalizedPlayer.equippedInstances,
     [slot]: null,
   };
-  const nextBagIds = [...state.player.bagEquipmentInstanceIds, currentInstanceId];
+  const nextBagIds = [...normalizedPlayer.bagEquipmentInstanceIds, currentInstanceId];
 
   let nextPlayer = syncPlayerEquipmentMirrors({
-    ...state.player,
+    ...normalizedPlayer,
     equippedInstances: nextEquippedInstances,
     bagEquipmentInstanceIds: nextBagIds,
   });
@@ -484,6 +495,9 @@ export function toggleEquipmentLock(
   state: GameState,
   instanceId: string,
 ): EngineActionOutcome<{ readonly instanceId: string; readonly locked: boolean }> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   const inst = state.player.equipmentInstances[instanceId];
   if (!inst) {
     return { ok: false, reason: `未找到装备实例：${instanceId}`, state, events: [] };
@@ -531,13 +545,18 @@ export function salvageEquipmentInstance(
   state: GameState,
   instanceId: string,
 ): EngineActionOutcome<SalvageResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法拆解装备。', state, events: [] };
   }
-  if (!state.player.bagEquipmentInstanceIds.includes(instanceId)) {
+
+  const normalizedPlayer = ensureInventoryEquipmentMaterialized(state.player);
+  if (!normalizedPlayer.bagEquipmentInstanceIds.includes(instanceId)) {
     return { ok: false, reason: '只能拆解背包中未穿戴的装备。', state, events: [] };
   }
-  const inst = state.player.equipmentInstances[instanceId];
+  const inst = normalizedPlayer.equipmentInstances[instanceId];
   if (!inst) {
     return { ok: false, reason: `未找到装备实例：${instanceId}`, state, events: [] };
   }
@@ -551,13 +570,13 @@ export function salvageEquipmentInstance(
   }
 
   const dustGained = getRarityConfig(inst.rarity).salvageDust;
-  const nextMap = { ...state.player.equipmentInstances };
+  const nextMap = { ...normalizedPlayer.equipmentInstances };
   delete nextMap[instanceId];
-  const nextBagIds = state.player.bagEquipmentInstanceIds.filter((id) => id !== instanceId);
-  const totalForgeDust = (state.player.forgeDust ?? 0) + dustGained;
+  const nextBagIds = normalizedPlayer.bagEquipmentInstanceIds.filter((id) => id !== instanceId);
+  const totalForgeDust = (normalizedPlayer.forgeDust ?? 0) + dustGained;
 
   const nextPlayer = syncPlayerEquipmentMirrors({
-    ...state.player,
+    ...normalizedPlayer,
     forgeDust: totalForgeDust,
     equipmentInstances: nextMap,
     bagEquipmentInstanceIds: nextBagIds,
@@ -598,15 +617,20 @@ export function batchSalvageEquipmentByRarity(
   state: GameState,
   maxRarity: Exclude<EquipmentRarity, 'LEGENDARY' | 'RELIC'> = 'UNCOMMON',
 ): EngineActionOutcome<SalvageResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法批量拆解装备。', state, events: [] };
   }
 
+  const normalizedPlayer = ensureInventoryEquipmentMaterialized(state.player);
+
   const maxRank = getRarityRank(maxRarity);
   const toSalvage: EquipmentInstance[] = [];
 
-  for (const instId of state.player.bagEquipmentInstanceIds) {
-    const inst = state.player.equipmentInstances[instId];
+  for (const instId of normalizedPlayer.bagEquipmentInstanceIds) {
+    const inst = normalizedPlayer.equipmentInstances[instId];
     if (!inst || inst.locked) continue;
     if (getRarityRank(inst.rarity) <= maxRank) {
       toSalvage.push(inst);
@@ -624,16 +648,16 @@ export function batchSalvageEquipmentByRarity(
 
   const salvageSet = new Set(toSalvage.map((i) => i.instanceId));
   let dustGained = 0;
-  const nextMap = { ...state.player.equipmentInstances };
+  const nextMap = { ...normalizedPlayer.equipmentInstances };
   for (const inst of toSalvage) {
     dustGained += getRarityConfig(inst.rarity).salvageDust;
     delete nextMap[inst.instanceId];
   }
-  const nextBagIds = state.player.bagEquipmentInstanceIds.filter((id) => !salvageSet.has(id));
-  const totalForgeDust = (state.player.forgeDust ?? 0) + dustGained;
+  const nextBagIds = normalizedPlayer.bagEquipmentInstanceIds.filter((id) => !salvageSet.has(id));
+  const totalForgeDust = (normalizedPlayer.forgeDust ?? 0) + dustGained;
 
   const nextPlayer = syncPlayerEquipmentMirrors({
-    ...state.player,
+    ...normalizedPlayer,
     forgeDust: totalForgeDust,
     equipmentInstances: nextMap,
     bagEquipmentInstanceIds: nextBagIds,

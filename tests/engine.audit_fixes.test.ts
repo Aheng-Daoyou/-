@@ -11,11 +11,13 @@ import {
   createNewGameState,
   createRngState,
   debugPreparePromotionExam,
+  dismissFinishedCombat,
   dispatchCombatAction,
   exploreEncounter,
   gatherAtCurrentNode,
   generateDailyEcologyBriefings,
   getCurrentEnemyIntent,
+  getEquipmentTemplateTier,
   getEquippedIdList,
   getGoldenScalesTradePerks,
   getMonsterById,
@@ -40,6 +42,55 @@ import {
 } from '../src/engine/index.ts';
 
 describe('审计修复与系统扩展专项回归测试', () => {
+  it('【P0-01】Lv.1 可首日进入霜星裂谷，但雪掩车队宝箱只产出 T1', () => {
+    let state = createNewGameState({ playerName: '开拓者', classId: 'class_squire', seed: 'audit-early-108' });
+    state = exploreEncounter(travelToNode(state, 'moss_camp').state).state;
+    for (let turn = 0; turn < 20 && state.activeCombat?.status === 'ONGOING'; turn += 1) {
+      state = dispatchCombatAction(state, { type: 'USE_SKILL', skillId: 'skill_diagonal_slash' }).state;
+    }
+    expect(state.activeCombat?.status).toBe('VICTORY');
+    state = dismissFinishedCombat(state).state;
+
+    for (const nodeId of ['town_greythorn', 'gorge_entrance', 'gorge_vent', 'frost_ridge']) {
+      const travel = travelToNode(state, nodeId);
+      expect(travel.ok).toBe(true);
+      state = travel.state;
+    }
+    expect(state.world).toMatchObject({ currentNodeId: 'frost_ridge', day: 1 });
+    expect(state.player.level).toBe(1);
+    state = exploreEncounter(state).state;
+    expect(state.pendingWildEvent?.eventId).toBe('evt_frozen_caravan');
+
+    const result = resolveWildEventChoice(state, 'evt_caravan_extract');
+    expect(result.ok).toBe(true);
+    const [chest] = Object.values(result.state.player.equipmentInstances).filter((i) => i.source === 'CHEST');
+    expect(chest?.tier).toBe(1);
+    expect(getEquipmentTemplateTier(chest!.templateId)).toBe(1);
+  });
+
+  it.each([
+    { level: 1, exp: 0, expectedTier: 1 },
+    { level: 4, exp: 410, expectedTier: 2 },
+    { level: 6, exp: 1080, expectedTier: 3 },
+  ])('【P0-01】已到霜星裂谷的 Lv.$level 玩家击败守卫时，装备掉落为 T$expectedTier', ({ level, exp, expectedTier }) => {
+    const base = createNewGameState({ playerName: '开拓者', classId: 'class_squire', seed: 'audit-frost-drop' });
+    const combat = createCombatState({ classId: base.player.classId, level, monsterId: 'mon_froststar_warden' });
+    const woundedEnemy = { ...combat.enemy, hp: 1 }; // 保留领主必掉装备规则，只缩短战斗过程
+    const state: GameState = {
+      ...base,
+      player: { ...base.player, level, exp },
+      world: { ...base.world, currentNodeId: 'frost_sanctum' },
+      visitedNodeIds: [...base.visitedNodeIds, 'frost_sanctum'],
+      activeCombat: { ...combat, enemy: woundedEnemy, enemies: [woundedEnemy] },
+    };
+
+    const result = dispatchCombatAction(state, { type: 'USE_SKILL', skillId: 'skill_diagonal_slash' });
+    expect(result.state.activeCombat?.status).toBe('VICTORY');
+    const [drop] = Object.values(result.state.player.equipmentInstances).filter((i) => i.source === 'DROP');
+    expect(drop?.tier).toBe(expectedTier);
+    expect(getEquipmentTemplateTier(drop!.templateId)).toBe(expectedTier);
+  });
+
   it('【任务 1】三大基础职业开局均自动配发初始武器与旅衣，且总属性对齐原 Lv.1 平衡基线', () => {
     const squire = createNewGameState({ playerName: '剑士', classId: 'class_squire', seed: 'starter-1' });
     const ranger = createNewGameState({ playerName: '游侠', classId: 'class_ranger', seed: 'starter-2' });

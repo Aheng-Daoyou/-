@@ -215,8 +215,13 @@ export function rollEquipmentInstance(
 
   let currentRng = rng;
   const rolledAffixes: RolledEquipmentAffix[] = [];
-  const availablePool: EquipmentAffixData[] = EQUIPMENT_AFFIXES_DATA.filter((a) =>
-    a.allowedSlots.includes(template.slot),
+  const { atk = 0, matk = 0 } = template.stats;
+  const excludedAttackStat = template.slot !== 'WEAPON' ? null
+    : matk > 0 && atk === 0 ? 'atk'
+    : atk > 0 && matk === 0 ? 'matk'
+    : null;
+  const availablePool = EQUIPMENT_AFFIXES_DATA.filter((affix) =>
+    affix.allowedSlots.includes(template.slot) && affix.statKey !== excludedAttackStat,
   );
   const usedIds = new Set<string>();
 
@@ -323,7 +328,7 @@ export function rollCraftRarity(
   fineAffixBonusChance = 0,
 ): readonly [EquipmentRarity, RngState] {
   const base = RARITY_RULES_DATA.craftBaseWeights;
-  const shift = Math.max(0, Math.round(fineAffixBonusChance * 150));
+  const shift = Math.max(0, Math.round(fineAffixBonusChance * 100));
   const commonW = Math.max(15, (base.COMMON ?? 62) - shift);
   const actualShift = Math.max(0, (base.COMMON ?? 62) - commonW);
   const uncommonW = (base.UNCOMMON ?? 28) + Math.round(actualShift * 0.5);
@@ -339,6 +344,20 @@ export function rollCraftRarity(
     },
     rng,
   );
+}
+
+function getRegionalEquipmentRewardPool(
+  regionId: string,
+  maxAllowedTier?: EquipmentInstance['tier'],
+): readonly EquipmentData[] {
+  const regionTier = getRegionEquipmentTier(regionId);
+  const effectiveTier =
+    maxAllowedTier !== undefined && maxAllowedTier < regionTier ? maxAllowedTier : regionTier;
+  const pool = getDropPoolTemplatesForTier(effectiveTier);
+  // 目标阶位没有模板时，通用池的回退也不能越过已生效的上限。
+  return maxAllowedTier === undefined
+    ? pool
+    : pool.filter((item) => getEquipmentTemplateTier(item.itemId) <= effectiveTier);
 }
 
 function pickWeightedTemplateForDrop(
@@ -365,6 +384,7 @@ export function rollMonsterEquipmentDrop(
     readonly playerClassId: string;
     readonly isNightAmbush?: boolean;
     readonly brokenKill?: boolean;
+    readonly maxAllowedTier?: EquipmentInstance['tier'];
     readonly instanceId: string;
   },
   rng: RngState,
@@ -382,8 +402,7 @@ export function rollMonsterEquipmentDrop(
     return [null, currentRng];
   }
 
-  const tier = getRegionEquipmentTier(monster.regionId);
-  const pool = getDropPoolTemplatesForTier(tier);
+  const pool = getRegionalEquipmentRewardPool(monster.regionId, options.maxAllowedTier);
   if (pool.length === 0) {
     return [null, currentRng];
   }
@@ -420,13 +439,16 @@ export function rollChestEquipment(
     readonly regionId: string;
     readonly minRarity: EquipmentRarity;
     readonly maxRarity: EquipmentRarity;
+    readonly maxAllowedTier?: EquipmentInstance['tier'];
     readonly playerClassId: string;
     readonly instanceId: string;
   },
   rng: RngState,
 ): readonly [EquipmentInstance, RngState] {
-  const tier = getRegionEquipmentTier(params.regionId);
-  const pool = getDropPoolTemplatesForTier(tier);
+  const pool = getRegionalEquipmentRewardPool(params.regionId, params.maxAllowedTier);
+  if (pool.length === 0) {
+    throw new Error(`区域「${params.regionId}」没有符合阶位上限的宝箱装备模板。`);
+  }
   let currentRng = rng;
   const [template, rngAfterTpl] = pickWeightedTemplateForDrop(
     pool,
@@ -653,17 +675,24 @@ export function addEquipmentInstancesToPlayer(
     ...(player.equipmentInstances ?? {}),
   };
   const nextBagIds = [...(player.bagEquipmentInstanceIds ?? [])];
-  for (const inst of newInstances) {
-    nextMap[inst.instanceId] = inst;
-    nextBagIds.push(inst.instanceId);
+  const occupied = new Set([...Object.keys(nextMap), ...nextBagIds]);
+  const incomingIds = new Set(newInstances.map((instance) => instance.instanceId));
+  let nextSeq = Math.max(nextSeqOverride ?? 0, allocateNextEquipmentSeq(player));
+  for (const instance of newInstances) {
+    let instanceId = instance.instanceId;
+    if (occupied.has(instanceId)) {
+      do {
+        instanceId = makeEquipmentInstanceId(nextSeq++);
+      } while (occupied.has(instanceId) || incomingIds.has(instanceId));
+    }
+    occupied.add(instanceId);
+    nextMap[instanceId] = instanceId === instance.instanceId ? instance : { ...instance, instanceId };
+    nextBagIds.push(instanceId);
   }
-  const nextSeq = Math.max(
-    nextSeqOverride ?? 0,
-    allocateNextEquipmentSeq({
-      nextEquipmentSeq: (player.nextEquipmentSeq ?? 1) + newInstances.length,
-      equipmentInstances: nextMap,
-    }),
-  );
+  nextSeq = allocateNextEquipmentSeq({
+    nextEquipmentSeq: Math.max(nextSeq, (player.nextEquipmentSeq ?? 1) + newInstances.length),
+    equipmentInstances: nextMap,
+  });
   return syncPlayerEquipmentMirrors({
     ...player,
     nextEquipmentSeq: nextSeq,
@@ -726,7 +755,17 @@ export function ensureInventoryEquipmentMaterialized(player: PlayerState): Playe
     nextEquipmentSeq: player.nextEquipmentSeq,
     equipmentInstances: instances,
   });
+  const equippedInstances = { ...player.equippedInstances };
   let mutated = false;
+  for (const slot of ['WEAPON', 'ARMOR', 'ACCESSORY'] as const) {
+    const templateId = player.equipped[slot];
+    if (!equippedInstances[slot] && templateId && hasEquipment(templateId) && getEquipmentById(templateId).slot === slot) {
+      const instanceId = makeEquipmentInstanceId(seq++);
+      instances[instanceId] = createFixedEquipmentInstance({ instanceId, templateId, rarity: 'COMMON', source: 'MIGRATED' });
+      equippedInstances[slot] = instanceId;
+      mutated = true;
+    }
+  }
   for (const [tplId, rawCount] of Object.entries(player.inventory.equipment ?? {})) {
     const desired = Math.max(0, Math.floor(rawCount));
     const current = countsInBag[tplId] ?? 0;
@@ -750,6 +789,7 @@ export function ensureInventoryEquipmentMaterialized(player: PlayerState): Playe
     ...player,
     nextEquipmentSeq: seq,
     equipmentInstances: instances,
+    equippedInstances,
     bagEquipmentInstanceIds: bagIds,
   });
 }

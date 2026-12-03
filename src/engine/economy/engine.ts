@@ -181,6 +181,10 @@ function resolveOriginSupplyDensity(
     return MARKET_RULES_DATA.supplyFactor.baselineDensity;
   }
 
+  const isSmelted = RECIPES_DATA.some((recipe) => recipe.category === 'SMELTING'
+    && recipe.output.kind === 'MATERIAL' && recipe.output.materialId === materialId);
+  if (isSmelted) return eco.density.prey;
+
   const droppingMonsters = MONSTERS_DATA.filter(
     (m) =>
       m.loot.slotA.some((s) => s.materialId === materialId) ||
@@ -617,9 +621,9 @@ export function getMaterialMarketQuotes(
     const blockaded = marketEntry?.blockaded ?? roadStatus === 'BLOCKED';
     const hazard = marketEntry?.hazard ?? roadStatus === 'HAZARD';
 
-    const buyPrice = getEffectiveMaterialBuyPriceFromState(state, mat.id, priceContext);
+    const { baseBuyPrice: buyPrice, baseSellPrice: sellPrice, buyPrice: playerBuyPrice, sellPrice: playerSellPrice } =
+      getPlayerMaterialTradePrices(state, mat.id, priceContext);
     const previousPrice = marketEntry?.previousPrice ?? mat.basePrice;
-    const sellPrice = Math.max(1, Math.floor(buyPrice * MARKET_RULES_DATA.shopSellRatio));
     const multiplier = Number((buyPrice / mat.basePrice).toFixed(4));
     const trend: PriceTrend =
       buyPrice > previousPrice ? 'UP' : buyPrice < previousPrice ? 'DOWN' : 'FLAT';
@@ -661,6 +665,8 @@ export function getMaterialMarketQuotes(
       multiplier,
       buyPrice,
       sellPrice,
+      playerBuyPrice,
+      playerSellPrice,
       trend,
       changeFromBasePct,
       changeFromYesterdayPct,
@@ -681,8 +687,8 @@ export function getConsumableMarketQuotes(
 ): readonly ConsumableMarketQuote[] {
   return CONSUMABLES_DATA.map((cons) => {
     const multiplier = normalizeMultiplier(priceContext?.consumableMultipliers?.[cons.id]);
-    const buyPrice = Math.max(1, Math.round(cons.basePrice * multiplier));
-    const sellPrice = Math.max(1, Math.floor(buyPrice * MARKET_RULES_DATA.shopSellRatio));
+    const { baseBuyPrice: buyPrice, baseSellPrice: sellPrice, buyPrice: playerBuyPrice, sellPrice: playerSellPrice } =
+      getPlayerConsumableTradePrices(state, cons.id, priceContext);
     const dailyLimit = getDailyLimitForConsumable(cons.id);
     const remainingStock = getRemainingConsumableStock(state, cons.id);
     return {
@@ -693,6 +699,8 @@ export function getConsumableMarketQuotes(
       multiplier,
       buyPrice,
       sellPrice,
+      playerBuyPrice,
+      playerSellPrice,
       shopBuyable: dailyLimit !== null,
       dailyLimit,
       remainingStock,
@@ -709,6 +717,9 @@ export function buyMaterialFromShop(
   qty: number,
   priceContext?: MarketPriceContext,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -837,6 +848,9 @@ export function buyConsumableFromShop(
   qty: number,
   priceContext?: MarketPriceContext,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -960,6 +974,9 @@ export function sellMaterialToShop(
   qty: number,
   priceContext?: MarketPriceContext,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -1042,6 +1059,9 @@ export function sellConsumableToShop(
   qty: number,
   priceContext?: MarketPriceContext,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -1129,6 +1149,9 @@ export function sellEquipmentToShop(
   idOrInstanceId: string,
   qty = 1,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -1280,6 +1303,9 @@ export function buyFeaturedEquipmentFromShop(
   state: GameState,
   offerId: string,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法交易。', state, events: [] };
   }
@@ -1368,6 +1394,9 @@ export function buyFeaturedEquipmentFromShop(
 export function buyMysteryEquipmentBox(
   state: GameState,
 ): EngineActionOutcome<TradeResultMeta> {
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
   if (state.activeCombat) {
     return { ok: false, reason: '战斗中无法开启装备盲盒。', state, events: [] };
   }

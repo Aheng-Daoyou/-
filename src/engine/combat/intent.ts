@@ -16,6 +16,27 @@ export function isPhysicalIntent(intent: MonsterIntent): boolean {
   return intent.type === 'ATTACK' || intent.type === 'HEAVY_ATTACK';
 }
 
+export function applyPassiveDamageReduction(player: PlayerCombatState, rawDamage: number): number {
+  // 重装破阵骑士被动「重铠威压」：持有护盾期间受到伤害额外减免
+  if (player.shield > 0) {
+    const shieldMit = player.passives.reduce(
+      (sum, p) => sum + (p.shieldedDamageReductionRatio ?? 0),
+      0,
+    );
+    if (shieldMit > 0) {
+      rawDamage = Math.max(1, Math.round(rawDamage * (1 - Math.min(0.5, shieldMit))));
+    }
+  }
+  // 霜鳞斗篷词缀「极北冰丝护幕」+ 装备随机词条「铁幕」减伤
+  const veilMit = player.affixIds.includes('affix_frost_veil') ? 0.08 : 0;
+  const rolledMit = Math.min(0.35, player.rolledModifiers?.damageReductionRatio ?? 0);
+  const gearMit = Math.min(0.4, veilMit + rolledMit);
+  if (gearMit > 0) {
+    rawDamage = Math.max(1, Math.round(rawDamage * (1 - gearMit)));
+  }
+  return rawDamage;
+}
+
 export function estimateEnemyIntentDamage(
   player: PlayerCombatState,
   enemy: EnemyCombatState,
@@ -50,7 +71,7 @@ export function estimateEnemyIntentDamage(
   }
 
   const raw = Math.max(1, Math.round(attackPower - effectiveDef * 0.5));
-  return raw;
+  return applyPassiveDamageReduction(player, raw);
 }
 
 export function isFleeWarningActive(enemy: EnemyCombatState, monster: MonsterData): boolean {

@@ -1,42 +1,71 @@
-import { recordMonsterEncounter } from './codex/engine.ts';
-import { createCombatState } from './combat/index.ts';
+import { getCompanionById, getNodeById } from './data.ts';
 import {
-  computePlayerStats,
-  getClassGrowthTable,
-  getCompanionById,
-  getEquippedIdList,
-  getMonsterById,
-  getRegionById,
-} from './data.ts';
-import {
-  applyMonsterKillToEcology,
   evolveAllRegionsEcology,
   generateDailyEcologyBriefings,
-  getRegionPrimaryPredatorId,
   updateRegionEventsAndRoads,
 } from './ecology/index.ts';
 import { refreshDailyMarket, resolveUnlockedEquipmentTier } from './economy/index.ts';
-import { getEquippedInstanceList } from './equipment/instances.ts';
-import { adjustRecordCount, appendFactLogs } from './logs.ts';
+import { appendFactLogs } from './logs.ts';
 import { syncStoryUnlocks } from './narrative/index.ts';
-import { addFactionReputation, applyExpAndLevelUp } from './progression/index.ts';
-import {
-  recordQuestMonsterKill,
-  syncQuestReadiness,
-  syncTriggeredEmergencyQuests,
-} from './quest/engine.ts';
+import { syncTriggeredEmergencyQuests } from './quest/engine.ts';
 import type { EngineActionOutcome, FactEvent, GameState } from './types.ts';
 
 export const MORNING_HOUR = 8;
+export const MAX_WORLD_TICK_DAYS = 3650;
+export const DEFAULT_MAX_STAMINA = 12;
+export const TOWN_PASSIVE_STAMINA_REGEN = 6;
+export const WILD_PASSIVE_STAMINA_REGEN = 4;
 
 export interface WorldTickOptions {
   readonly targetHour?: number;
+  /** 标记此次跨日发生在野外赶路途中（不享受城镇驻留的额外精力恢复）。 */
+  readonly inTransit?: boolean;
 }
 
 export interface WorldTickResultMeta {
   readonly fromDay: number;
   readonly toDay: number;
   readonly daysAdvanced: number;
+}
+
+function isTownNode(nodeId: string): boolean {
+  try {
+    return getNodeById(nodeId).type === 'TOWN';
+  } catch {
+    return false;
+  }
+}
+
+function resolveTargetHour(
+  options?: WorldTickOptions,
+): { readonly ok: true; readonly hour: number } | { readonly ok: false; readonly reason: string } {
+  if (options?.targetHour === undefined) {
+    return { ok: true, hour: MORNING_HOUR };
+  }
+  if (!Number.isFinite(options.targetHour)) {
+    return { ok: false, reason: '目标小时必须为有限数字。' };
+  }
+  return {
+    ok: true,
+    hour: Math.max(0, Math.min(23, Math.floor(options.targetHour))),
+  };
+}
+
+function formatDayAdvanceMessage(nextDay: number, nextHour: number): string {
+  const hh = String(nextHour).padStart(2, '0');
+  if (nextHour >= 5 && nextHour < 11) {
+    return `晨光越过灰棘堡城墙，世界进入第 ${nextDay} 日 ${hh}:00。`;
+  }
+  if (nextHour >= 11 && nextHour < 14) {
+    return `正午日影斜过灰棘堡城墙，世界进入第 ${nextDay} 日 ${hh}:00。`;
+  }
+  if (nextHour >= 14 && nextHour < 18) {
+    return `午后北风掠过灰棘堡城墙，世界进入第 ${nextDay} 日 ${hh}:00。`;
+  }
+  if (nextHour >= 18 && nextHour < 22) {
+    return `暮色笼罩灰棘堡城墙，世界进入第 ${nextDay} 日 ${hh}:00。`;
+  }
+  return `深夜钟声越过灰棘堡城墙，世界步入第 ${nextDay} 日 ${hh}:00。`;
 }
 
 /**
@@ -46,6 +75,7 @@ export interface WorldTickResultMeta {
  *   2. 区域互斥事件与道路状态更新（OPEN / HAZARD / BLOCKED）
  *   3. 动态物价与每日限量库存刷新（含封路停补与稀缺修正）
  *   4. 公会紧急委托同步解锁与《每日生态简报》生成
+ *   5. 主线编年史解锁与同伴同行契约倒计时结算
  */
 export function advanceWorldDay(
   state: GameState,
@@ -54,13 +84,18 @@ export function advanceWorldDay(
   if (state.activeCombat) {
     return { ok: false, reason: '战斗尚未结束，无法推进世界日。', state, events: [] };
   }
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
+
+  const resolvedHour = resolveTargetHour(options);
+  if (!resolvedHour.ok) {
+    return { ok: false, reason: resolvedHour.reason, state, events: [] };
+  }
 
   const fromDay = state.world.day;
   const nextDay = fromDay + 1;
-  const nextHour =
-    options?.targetHour !== undefined
-      ? Math.max(0, Math.min(23, Math.floor(options.targetHour)))
-      : MORNING_HOUR;
+  const nextHour = resolvedHour.hour;
 
   // Step 1: 生态演进
   const evolved = evolveAllRegionsEcology(state.ecology, state.rng);
@@ -89,7 +124,7 @@ export function advanceWorldDay(
     turn: 0,
     type: 'WORLD_DAY_ADVANCED',
     actor: 'SYSTEM',
-    message: `晨光越过灰棘堡城墙，世界进入第 ${nextDay} 日 ${String(nextHour).padStart(2, '0')}:00。`,
+    message: formatDayAdvanceMessage(nextDay, nextHour),
     payload: {
       fromDay,
       toDay: nextDay,
@@ -97,9 +132,20 @@ export function advanceWorldDay(
     },
   };
 
-  const maxStamina = state.player.maxStamina ?? 12;
-  const curStamina = state.player.stamina ?? maxStamina;
-  const passiveStaminaRegen = state.world.currentNodeId === 'town_greythorn' ? 6 : 4;
+  const rawMaxStamina = state.player.maxStamina;
+  const maxStamina =
+    rawMaxStamina !== undefined && Number.isFinite(rawMaxStamina) && rawMaxStamina >= 1
+      ? Math.floor(rawMaxStamina)
+      : DEFAULT_MAX_STAMINA;
+  const rawCurStamina = state.player.stamina;
+  const curStamina =
+    rawCurStamina !== undefined && Number.isFinite(rawCurStamina)
+      ? Math.max(0, Math.min(maxStamina, Math.floor(rawCurStamina)))
+      : maxStamina;
+  const inTownRest = !options?.inTransit && isTownNode(state.world.currentNodeId);
+  const passiveStaminaRegen = inTownRest
+    ? TOWN_PASSIVE_STAMINA_REGEN
+    : WILD_PASSIVE_STAMINA_REGEN;
   const nextStamina = Math.min(maxStamina, curStamina + passiveStaminaRegen);
 
   let workingState: GameState = {
@@ -125,10 +171,14 @@ export function advanceWorldDay(
     },
     ecology: roadPhase.ecology,
     market: marketPhase.market,
+    narrative: {
+      ...state.narrative,
+      latestTavernGossip: null,
+    },
   };
 
-  // Step 4a: 公会紧急委托解锁/同步
-  const questPhase = syncTriggeredEmergencyQuests(workingState);
+  // Step 4a: 公会紧急委托解锁/同步（延后统一写日志以严格保持因果顺序）
+  const questPhase = syncTriggeredEmergencyQuests(workingState, { appendToLogs: false });
   workingState = questPhase.state;
 
   // Step 4b: 生成 2–3 条《每日生态简报》
@@ -144,61 +194,58 @@ export function advanceWorldDay(
     },
   };
 
+  workingState = {
+    ...workingState,
+    dailyBriefings: briefings,
+  };
+
+  // Step 5: 同步主线编年史章节解锁（延后统一落日志）
+  const storySynced = syncStoryUnlocks(workingState, { appendToLogs: false });
+  workingState = storySynced.state;
+
   const orderedEvents: FactEvent[] = [
     dayEvent,
     ...roadPhase.events,
     ...marketPhase.events,
     ...questPhase.events,
     briefingEvent,
+    ...storySynced.events,
   ];
 
-  workingState = {
-    ...workingState,
-    dailyBriefings: briefings,
-  };
-
-  // questPhase.events 已经通过 syncTriggeredEmergencyQuests 写入了 logs，此处仅追加其余未落日志的事件
-  const logsToAppend: FactEvent[] = [
-    dayEvent,
-    ...roadPhase.events,
-    ...marketPhase.events,
-    briefingEvent,
-  ];
-  workingState = appendFactLogs(workingState, logsToAppend);
-
-  const storySynced = syncStoryUnlocks(workingState, { appendToLogs: true });
-  workingState = storySynced.state;
-  orderedEvents.push(...storySynced.events);
-
+  // Step 6: 酒馆同伴同行契约倒计时与到期结算
   if (workingState.activeCompanion) {
-    const nextCompDays = workingState.activeCompanion.remainingDays - 1;
-    const comp = getCompanionById(workingState.activeCompanion.companionId);
-    if (nextCompDays <= 0) {
-      const expireEvent: FactEvent = {
+    const { companionId, remainingDays } = workingState.activeCompanion;
+    const nextCompDays = remainingDays - 1;
+    const farewellPlace = inTownRest ? '在城镇暂别离队' : '于旅途中暂别离队';
+    let farewellMessage: string | undefined;
+    try {
+      const companion = getCompanionById(companionId);
+      if (nextCompDays <= 0) {
+        farewellMessage = `🤝 酒馆同伴「${companion.name}」的 ${companion.durationDays} 日同行契约已满期，${farewellPlace}。`;
+      }
+    } catch {
+      farewellMessage = `同行记录中的同伴「${companionId}」已失效，已解除契约。`;
+    }
+
+    if (farewellMessage !== undefined) {
+      workingState = { ...workingState, activeCompanion: null };
+      orderedEvents.push({
         turn: 0,
         type: 'COMPANION_EXPIRED',
         actor: 'SYSTEM',
-        message: `🤝 酒馆同伴「${comp.name}」的 3 日同行契约已满期，在灰棘堡暂别离队。`,
-        payload: { companionId: comp.id },
-      };
-      workingState = appendFactLogs(
-        {
-          ...workingState,
-          activeCompanion: null,
-        },
-        [expireEvent],
-      );
-      orderedEvents.push(expireEvent);
+        message: farewellMessage,
+        payload: { companionId },
+      });
     } else {
       workingState = {
         ...workingState,
-        activeCompanion: {
-          ...workingState.activeCompanion,
-          remainingDays: nextCompDays,
-        },
+        activeCompanion: { ...workingState.activeCompanion, remainingDays: nextCompDays },
       };
     }
   }
+
+  // 一次性按严格因果顺序写入全局编年史日志
+  workingState = appendFactLogs(workingState, orderedEvents);
 
   return {
     ok: true,
@@ -213,14 +260,42 @@ export function advanceWorldDay(
 }
 
 /**
- * 连续推进多个游戏日（供 100 天模拟测试与制作人调试抽屉使用）。
+ * 连续推进多个游戏日（供 100 天模拟测试、长途跨夜与制作人调试抽屉使用）。
  */
 export function advanceWorldDays(
   state: GameState,
   days: number,
   options?: WorldTickOptions,
 ): EngineActionOutcome<WorldTickResultMeta> {
-  const safeDays = Math.max(0, Math.floor(days));
+  if (!Number.isFinite(days) || days < 0) {
+    return {
+      ok: false,
+      reason: '推进天数必须为非负有限数字。',
+      state,
+      events: [],
+    };
+  }
+
+  const resolvedHour = resolveTargetHour(options);
+  if (!resolvedHour.ok) {
+    return {
+      ok: false,
+      reason: resolvedHour.reason,
+      state,
+      events: [],
+    };
+  }
+
+  if (days > MAX_WORLD_TICK_DAYS) {
+    return {
+      ok: false,
+      reason: `单次最多连续推进 ${MAX_WORLD_TICK_DAYS} 个游戏日。`,
+      state,
+      events: [],
+    };
+  }
+
+  const safeDays = Math.floor(days);
   if (safeDays === 0) {
     return {
       ok: true,
@@ -233,7 +308,13 @@ export function advanceWorldDays(
   let current = state;
   const allEvents: FactEvent[] = [];
   for (let i = 0; i < safeDays; i += 1) {
-    const res = advanceWorldDay(current, options);
+    // 跨越多个自然日且指定了最终落点小时时，中间过渡日保持清晨时钟，仅最后一日落至目标小时
+    const stepOptions: WorldTickOptions | undefined =
+      i < safeDays - 1 && options?.targetHour !== undefined
+        ? { inTransit: options.inTransit }
+        : options;
+
+    const res = advanceWorldDay(current, stepOptions);
     if (!res.ok) {
       return {
         ok: false,
@@ -255,317 +336,5 @@ export function advanceWorldDays(
       toDay: current.world.day,
       daysAdvanced: safeDays,
     },
-  };
-}
-
-/**
- * 制作人验收调试纯函数：模拟在指定野外区域连续清剿底层魔物（例如 5 只长耳岩兔），
- * 使底层生态密度骤降至 25 以下，便于在 1 分钟内观测次日外溢与封路连锁反应。
- */
-export function debugSimulatePreyCull(
-  state: GameState,
-  regionId: string,
-  kills = 5,
-): EngineActionOutcome {
-  if (state.activeCombat) {
-    return { ok: false, reason: '战斗中无法执行调试指令。', state, events: [] };
-  }
-  const region = getRegionById(regionId);
-  const preyId =
-    region.monsterNiches.prey.find((id) => id === 'mon_rock_hare') ?? region.monsterNiches.prey[0];
-  if (!preyId) {
-    return { ok: false, reason: `区域「${region.name}」没有底层魔物。`, state, events: [] };
-  }
-
-  let working = state;
-  const events: FactEvent[] = [];
-  const count = Math.max(1, Math.min(10, Math.floor(kills)));
-  for (let i = 0; i < count; i += 1) {
-    const res = applyMonsterKillToEcology(working, preyId);
-    working = res.state;
-    events.push(...res.events);
-  }
-
-  const preyName = getMonsterById(preyId).name;
-  const preyAfter = working.ecology[regionId]?.density.prey ?? 0;
-  const debugEvent: FactEvent = {
-    turn: 0,
-    type: 'ECOLOGY_SHIFTED',
-    actor: 'SYSTEM',
-    message: `【调试模拟】已在「${region.name}」模拟清剿 ${count} 只「${preyName}」，当前底层生态密度降至 ${preyAfter}（< 25 将于次日触发掠食者饥饿外溢）。`,
-    payload: { regionId, monsterId: preyId, kills: count, preyAfter },
-  };
-  working = appendFactLogs(working, [debugEvent]);
-
-  return {
-    ok: true,
-    state: working,
-    events: [...events, debugEvent],
-  };
-}
-
-/**
- * 制作人验收调试纯函数：模拟指定区域中层掠食者激增至 84（>= 80 阈值），便于次日立即验证 BLOCKED 封路与断货联动。
- */
-export function debugSimulatePredatorSurge(
-  state: GameState,
-  regionId: string,
-): EngineActionOutcome {
-  if (state.activeCombat) {
-    return { ok: false, reason: '战斗中无法执行调试指令。', state, events: [] };
-  }
-  const region = getRegionById(regionId);
-  const eco = state.ecology[regionId];
-  if (!eco) {
-    return { ok: false, reason: `区域「${region.name}」无生态数据。`, state, events: [] };
-  }
-
-  const nextPredator = Math.max(84, eco.density.predator);
-  const debugEvent: FactEvent = {
-    turn: 0,
-    type: 'ECOLOGY_SHIFTED',
-    actor: 'SYSTEM',
-    message: `【调试模拟】「${region.name}」中层掠食者密度激增至 ${nextPredator}（>= 80 将于次日立即触发商路封锁 BLOCKED）。`,
-    payload: { regionId, predatorAfter: nextPredator },
-  };
-
-  const nextState = appendFactLogs(
-    {
-      ...state,
-      ecology: {
-        ...state.ecology,
-        [regionId]: {
-          ...eco,
-          density: {
-            ...eco.density,
-            predator: nextPredator,
-          },
-        },
-      },
-    },
-    [debugEvent],
-  );
-
-  return { ok: true, state: nextState, events: [debugEvent] };
-}
-
-/**
- * 制作人验收调试纯函数：模拟清剿指定区域的 4 只中层掠食者（同步推进委托击杀进度与生态压制）。
- */
-export function debugSimulatePredatorClearance(
-  state: GameState,
-  regionId: string,
-  kills = 4,
-): EngineActionOutcome {
-  if (state.activeCombat) {
-    return { ok: false, reason: '战斗中无法执行调试指令。', state, events: [] };
-  }
-  const region = getRegionById(regionId);
-  const predatorId = getRegionPrimaryPredatorId(regionId);
-  if (!predatorId) {
-    return { ok: false, reason: `区域「${region.name}」没有中层掠食者。`, state, events: [] };
-  }
-
-  let working = state;
-  const events: FactEvent[] = [];
-  const count = Math.max(1, Math.min(10, Math.floor(kills)));
-  for (let i = 0; i < count; i += 1) {
-    const ecoRes = applyMonsterKillToEcology(working, predatorId);
-    working = ecoRes.state;
-    events.push(...ecoRes.events);
-
-    const questRes = recordQuestMonsterKill(working, predatorId);
-    working = questRes.state;
-    events.push(...questRes.events);
-  }
-
-  const predName = getMonsterById(predatorId).name;
-  const debugEvent: FactEvent = {
-    turn: 0,
-    type: 'ECOLOGY_SHIFTED',
-    actor: 'SYSTEM',
-    message: `【调试模拟】已在「${region.name}」模拟清剿 ${count} 只「${predName}」，已同步更新生态密度与疏通委托进度。`,
-    payload: { regionId, monsterId: predatorId, kills: count },
-  };
-  working = appendFactLogs(working, [debugEvent]);
-
-  return { ok: true, state: working, events: [...events, debugEvent] };
-}
-
-/**
- * M5 制作人验收调试纯函数：
- * 一键模拟升至 Lv.5 + 星环公会声望达「青铜」(100) + 发放「古代锻炉残片」×1（并补齐基础补给），
- * 便于快速验收赤铁矿谷 Boss 战与星环公会二转考核闭环。
- */
-export function debugPreparePromotionExam(state: GameState): EngineActionOutcome {
-  if (state.activeCombat) {
-    return { ok: false, reason: '战斗中无法执行调试指令。', state, events: [] };
-  }
-
-  const events: FactEvent[] = [];
-  let working = state;
-
-  // 1. 升至 Lv.5
-  const growthTable = getClassGrowthTable(working.player.classId);
-  const lv5Entry = growthTable.find((g) => g.level === 5);
-  const expNeeded = lv5Entry ? Math.max(0, lv5Entry.expRequired - working.player.exp) : 0;
-  if (expNeeded > 0) {
-    const levelRes = applyExpAndLevelUp(working.player, expNeeded);
-    working = {
-      ...working,
-      player: levelRes.player,
-    };
-    events.push(...levelRes.events);
-  }
-
-  // 2. 星环公会声望提升至青铜门槛（>= 100）
-  const currentAstralRep = working.reputation['faction_astral_ring'] ?? 0;
-  if (currentAstralRep < 100) {
-    const repRes = addFactionReputation(working, 'faction_astral_ring', 100 - currentAstralRep, {
-      appendToLogs: false,
-    });
-    working = repRes.state;
-    events.push(...repRes.events);
-  }
-
-  // 3. 补齐「古代锻炉残片」（幂等：仅不足 1 份时补发，防止反复点击刷钱）及测试补给与状态
-  const curShards = working.player.inventory.materials['mat_ancient_forge_shard'] ?? 0;
-  const nextMaterials =
-    curShards < 1
-      ? adjustRecordCount(working.player.inventory.materials, 'mat_ancient_forge_shard', 1 - curShards)
-      : working.player.inventory.materials;
-  const curSalve = working.player.inventory.consumables['cons_hemostatic_salve'] ?? 0;
-  const curVial = working.player.inventory.consumables['cons_starmoss_vial'] ?? 0;
-  let nextConsumables = working.player.inventory.consumables;
-  if (curSalve < 3) {
-    nextConsumables = adjustRecordCount(nextConsumables, 'cons_hemostatic_salve', 3 - curSalve);
-  }
-  if (curVial < 3) {
-    nextConsumables = adjustRecordCount(nextConsumables, 'cons_starmoss_vial', 3 - curVial);
-  }
-
-  const stats = computePlayerStats(
-    working.player.classId,
-    working.player.level,
-    getEquippedInstanceList(working.player),
-  );
-
-  const debugEvent: FactEvent = {
-    turn: 0,
-    type: 'GAME_STARTED',
-    actor: 'SYSTEM',
-    message: `【M5 调试验收】已将 ${working.player.name} 提升至 Lv.${working.player.level}、星环公会声望达「青铜」（${working.reputation['faction_astral_ring'] ?? 0}），并发放「古代锻炉残片」×1 及满状态补给。`,
-    payload: {
-      level: working.player.level,
-      astralRep: working.reputation['faction_astral_ring'] ?? 0,
-      grantedMaterialId: 'mat_ancient_forge_shard',
-    },
-  };
-
-  working = {
-    ...working,
-    player: {
-      ...working.player,
-      hp: stats.maxHp,
-      ether: stats.maxEther,
-      inventory: {
-        ...working.player.inventory,
-        materials: nextMaterials,
-        consumables: nextConsumables,
-      },
-    },
-  };
-  working = appendFactLogs(working, [...events, debugEvent]);
-
-  const synced = syncQuestReadiness(working);
-  return {
-    ok: true,
-    state: synced.state,
-    events: [...events, debugEvent, ...synced.events],
-  };
-}
-
-/**
- * M5 制作人验收调试纯函数：
- * 快捷传送至崩塌竖井（gorge_shaft），清除领主重生冷却并立即进入「铁甲岩熊」Boss 战。
- */
-export function debugStartBossEncounter(state: GameState): EngineActionOutcome {
-  if (state.activeCombat) {
-    return { ok: false, reason: '你已经在战斗中。', state, events: [] };
-  }
-
-  const boss = getMonsterById('mon_ironclad_bear');
-  const equippedInstances = getEquippedInstanceList(state.player);
-  const stats = computePlayerStats(state.player.classId, state.player.level, equippedInstances);
-
-  // 清除铁甲岩熊冷却（若处于冷却期）并确保领主生态位为 100
-  const prevGorgeEco = state.ecology['region_red_iron_gorge'];
-  const nextEcology = prevGorgeEco
-    ? {
-        ...state.ecology,
-        region_red_iron_gorge: {
-          ...prevGorgeEco,
-          density: {
-            ...prevGorgeEco.density,
-            lord: 100,
-          },
-          eliteRespawnDaysLeft: Object.fromEntries(
-            Object.entries(prevGorgeEco.eliteRespawnDaysLeft).filter(
-              ([id]) => id !== 'mon_ironclad_bear',
-            ),
-          ),
-        },
-      }
-    : state.ecology;
-
-  const combatState = createCombatState({
-    classId: state.player.classId,
-    level: state.player.level,
-    monsterId: boss.id,
-    equippedIds: getEquippedIdList(state.player.equipped),
-    equippedInstances,
-    initialCopper: state.player.copper,
-    initialHp: stats.maxHp,
-    initialEther: stats.maxEther,
-    consumables: state.player.inventory.consumables,
-    reagents: state.player.inventory.materials,
-  });
-
-  const debugBossEvent: FactEvent = {
-    turn: 0,
-    type: 'ENCOUNTER_TRIGGERED',
-    actor: 'SYSTEM',
-    message: `【M5 调试验收】已快捷抵达「崩塌竖井」并开启区域领主「${boss.name}」Boss 战（初始 4 层岩甲，蓄力重拍可破防打断）！`,
-    payload: {
-      nodeId: 'gorge_shaft',
-      monsterId: boss.id,
-      debugTriggered: true,
-    },
-  };
-
-  const nextState = appendFactLogs(
-    {
-      ...state,
-      player: {
-        ...state.player,
-        hp: stats.maxHp,
-        ether: stats.maxEther,
-      },
-      world: {
-        ...state.world,
-        currentNodeId: 'gorge_shaft',
-      },
-      ecology: nextEcology,
-      codex: recordMonsterEncounter(state.codex, boss.id),
-      activeCombat: combatState,
-      lastCombatLoot: null,
-    },
-    [debugBossEvent],
-  );
-
-  return {
-    ok: true,
-    state: nextState,
-    events: [debugBossEvent],
   };
 }
