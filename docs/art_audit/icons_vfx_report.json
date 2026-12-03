@@ -1,0 +1,97 @@
+{
+  "generatedAt": "2026-12-03T18:26:00.219Z",
+  "dryRun": false,
+  "icons": [],
+  "vfx": [
+    {
+      "name": "vfx_acid_enchant",
+      "meanSatAfter": 0.671,
+      "beforeKB": 48,
+      "afterKB": 48
+    },
+    {
+      "name": "vfx_arcanist_bolt",
+      "meanSatAfter": 0.587,
+      "beforeKB": 101,
+      "afterKB": 121
+    },
+    {
+      "name": "vfx_astral_meteor",
+      "meanSatAfter": 0.534,
+      "beforeKB": 215,
+      "afterKB": 256
+    },
+    {
+      "name": "vfx_counter_guard",
+      "meanSatAfter": 0.75,
+      "beforeKB": 187,
+      "afterKB": 226
+    },
+    {
+      "name": "vfx_crimson_flurry",
+      "meanSatAfter": 0.689,
+      "beforeKB": 79,
+      "afterKB": 89
+    },
+    {
+      "name": "vfx_ironwall_charge",
+      "meanSatAfter": 0.665,
+      "beforeKB": 220,
+      "afterKB": 205
+    },
+    {
+      "name": "vfx_leyline_converge",
+      "meanSatAfter": 0.628,
+      "beforeKB": 238,
+      "afterKB": 283
+    },
+    {
+      "name": "vfx_leyline_turret",
+      "meanSatAfter": 0.614,
+      "beforeKB": 136,
+      "afterKB": 157
+    },
+    {
+      "name": "vfx_ranger_volley",
+      "meanSatAfter": 0.464,
+      "beforeKB": 30,
+      "afterKB": 42
+    },
+    {
+      "name": "vfx_squire_break",
+      "meanSatAfter": 0.788,
+      "beforeKB": 206,
+      "afterKB": 210
+    },
+    {
+      "name": "vfx_squire_slash",
+      "meanSatAfter": 0.586,
+      "beforeKB": 44,
+      "afterKB": 55
+    },
+    {
+      "name": "vfx_starfall_salvo",
+      "meanSatAfter": 0.46,
+      "beforeKB": 53,
+      "afterKB": 78
+    },
+    {
+      "name": "vfx_starlight_aegis",
+      "meanSatAfter": 0.697,
+      "beforeKB": 229,
+      "afterKB": 241
+    },
+    {
+      "name": "vfx_thorn_snare",
+      "meanSatAfter": 0.637,
+      "beforeKB": 165,
+      "afterKB": 183
+    },
+    {
+      "name": "vfx_venom_barrage",
+      "meanSatAfter": 0.658,
+      "beforeKB": 59,
+      "afterKB": 68
+    }
+  ]
+}

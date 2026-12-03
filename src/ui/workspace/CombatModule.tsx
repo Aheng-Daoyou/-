@@ -23,6 +23,14 @@ import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
 import { SpriteSheetVfx, type SpriteVfxId } from '../vfx/SpriteSheetVfx.tsx';
 import styles from './CombatStage.module.css';
 
+/**
+ * 原画朝左、需要在战场左侧做水平镜像的职业立绘。
+ * 判定依据：逐张核对立绘面孔/武器朝向（docs/art_audit/README.md 有对照记录）。
+ * V22 已用 MOSS-Image 统一重绘见习剑士 / 林地游侠 / 星素学徒 / 魔导工匠，四者均为 3/4 朝右，
+ * 因此当前仅「风行者」原画仍朝左需要镜像；若日后重绘导致朝向变化，必须同步修正此集合。
+ */
+const HERO_PLATES_FACING_LEFT: ReadonlySet<string> = new Set(['class_verdant_warden']);
+
 const TAG_NAMES: Record<SkillTag, string> = {
   ARMOR_BREAK: '破甲',
   CHANT: '咏唱',
@@ -491,6 +499,10 @@ export default function CombatModule() {
           ? 'gorge'
           : 'moss';
   const heroSpriteUrl = ART_ASSET_OVERRIDES[player.classId];
+  // 战场立绘朝向修正：主角永远站在战场左侧、魔物在右侧，因此「原画本身朝左」的职业立绘必须镜像。
+  // 已按实测原画逐张核对（见 docs/art_audit 记录）：林地游侠与风行者的脸/弓朝向画面左侧，
+  // 而见习剑士、星素学徒、猩红剑圣、重装破阵骑士、狙翎、魔导工匠、大魔导师均朝右，不得再翻转。
+  const heroPlateFacesLeft = HERO_PLATES_FACING_LEFT.has(player.classId);
   const ongoing = combat.status === 'ONGOING';
   const lastLoot = gameState.lastCombatLoot;
   const effectiveDef = getEffectivePlayerDef(player);
@@ -783,7 +795,7 @@ export default function CombatModule() {
           <img
             src={heroSpriteUrl}
             alt={player.className}
-            className={`${styles.actorSprite} ${styles.actorSpriteHero}`}
+            className={`${styles.actorSprite} ${styles.actorSpriteHero} ${heroPlateFacesLeft ? styles.actorSpriteFacingLeft : ''}`}
           />
           <div className={styles.heroGroundVeil} aria-hidden="true" />
           {(playerPhase || enemyPhase || counterPhase) && hitFx && (

@@ -64,22 +64,37 @@
     2. `◇ 兵甲与行囊`：顶部随身补给快捷带 + 分类物品格 + 右侧详尽档案（装备同槽位属性 `▲/▼` 实时对比与换装；材料今日行市收购价、产出魔物/采集点、锻造/委托/二转/催化用途反向索引）。
     3. `⚔ 战技谱系`：全部已掌握战技（图标、快捷键、标签、消耗、倍率/削甲/穿防、附魔试剂库存）。
 
+### E. V22 美术统一改造（本次全部落地，证据见 `docs/art_audit/`）
+- **场景 OKLab 色域校准**（`npm run calibrate-scenes`）：16 张场景逐图网格搜索软拐点，`p90` 饱和度 `0.937~0.996 → 0.65~0.71`，
+  `town` 通道截断率 `24.7% → 3.3%`，`meanLum` 全部不降反升（`town 0.541 → 0.556`）；
+  8 张超重场景 `14.31 MB → 5.06 MB（−9.24 MB）`，16 张合计 `17.85 → 8.31 MB`。
+- **图标去黑方底 + VFX 双色流光**（`npm run upgrade-icons-vfx`）：12 枚黑方底装备/材料图标重建 alpha（实测透明化 39.5%~77.8%），
+  15 套战斗序列帧注入「白金核心 + 流派外焰」（`meanSat 0.000~0.33 → 0.46~0.79`）。
+- **战场立绘朝向**：新增 `.actorSpriteFacingLeft` + 把主角关键帧改为 `translate/scale/rotate` 独立属性，
+  仅镜像 `class_verdant_warden`（风行者）；实测 `class_crimson_blademaster`、`class_vanguard_knight` 本身朝右，镜像会适得其反，已剔除。
+- **图鉴生态微缩舞台**：移除 `battles/mon_*.webp`（11 张 / 4.23 MB），新建 `DockCodexStage.module.css`，
+  改为 `plates/mon_*.webp` + 区域柔焦战斗背景 + 贴地阴影，未遭遇态重度虚化 + `?` 印章。
+- **23 项 MOSS 收口补绘**（`npm run gen-v22-art`）：4 设施 + 4 职业 + 4 魔物（出图后镜像对齐朝左）+ 11 枚补齐装备图标，
+  原始成图留档 `output/v22_moss/raw/`，可断点续跑；严格纯白免抠支持「封闭白底平涂区」清除（长弓箭面/法杖星环）。
+- **工程与安全**：清除全部硬编码 `sk-...`（改 `.env` 注入）；开启战斗音效与环境 BGM；`App.tsx` 路由级 `React.lazy`，
+  主入口 `1,039 kB → 776 kB`。
+
 ---
 
 ## 3. 当前验证基线与运行环境
-
 - `npm run build-index`：通过（19 材料 / 2 消耗品反向索引同步）
-- `npm run validate-data`：通过（9 职业 / 24 技能 / 16 配方，零报错、零死链、防套利全绿）
-- `npx vitest run`：**14/14 测试文件（71/71 项测试）全绿**
-- `npm run build`：`tsc -b && vite build` 零报错通过
-- 本地开发服：`http://localhost:5173/`（当前由 Vite 守护进程运行中；若新会话重开，运行 `npm run dev -- --port 5173 --strictPort` 即可）
+- `npm run validate-data`：通过（9 职业 / 24 技能 / 23 配方，零报错、零死链、防套利全绿）
+- `npx vitest run`：**17/17 测试文件（158/158 项测试）全绿**
+- `npm run build`：`tsc -b && vite build` 零报错通过（主入口 776 kB，`GameWorkspace` 独立分包 183 kB）
+- 本地开发服：`npm run dev -- --port 5173 --strictPort`（验收用的 5199 端口实例已随本轮结束关闭）
 - 本地 ComfyUI：**已关闭**（显存已释放）
 
 ---
 
 ## 4. 下一步建议推进项（按制作人优先级选用）
 
-1. **商行 / 酒馆 / 铁匠铺室内去框精修**：将公会与角色行囊的零方框暗金质感同步统一到 `TownModule.tsx` 其余 3 个设施室内。
-2. **舆图 / 图鉴 / 行市 / 编年史弹窗统一暗金无框画廊风**：将 `DockModulesOverlay.tsx` 中剩余仍沿用旧版米白 `EditorialDrawer` 的模块逐步升级为与「转职殿 / 角色手札」一致的暗金星轨全屏体验。
+1. **商行 / 酒馆 / 铁匠铺室内去框精修**：新生成的 4 张设施场景已带右侧 55% 柔焦呼吸区，可据此把零方框暗金质感同步到 `TownModule.tsx`。
+2. **立绘朝向回归守则**：日后任何立绘重绘后，必须复核 `docs/art_audit/README.md` 的朝向表并同步 `HERO_PLATES_FACING_LEFT`，否则会再次「背对魔物」。
 3. **标题页与创角页精修**：让新开局创角与封面页与当前主城/转职殿质感完全一致。
-4. **提交前清理临时目录与 Git Commit**：确认制作人满意后，可清理临时生图目录 `output/scene_originals/`、`output/local_tier2_female/`、`output/local_tier2_branches/`（若不再需要重抠原图）并整理提交。
+4. **提交前清理**：`output/`（含 `v22_moss/raw`、`vfx_originals`、`cdp-profile*`）已被 `.gitignore` 忽略，可按需清理释放磁盘。
+

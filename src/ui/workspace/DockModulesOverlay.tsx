@@ -18,11 +18,24 @@ import { ART_ASSET_OVERRIDES, getItemIconUrl } from '../components/ArtSlot.tsx';
 import { EditorialDrawer } from '../components/ChronicleOrnament.tsx';
 import AstralNodeMapCanvas from './AstralNodeMapCanvas.tsx';
 import CharacterBagModal from './CharacterBagModal.tsx';
+import codexStyles from './DockCodexStage.module.css';
 
-const BATTLE_ART_MAP = import.meta.glob('../art/battles/*.webp', {
+/**
+ * 图鉴生态微缩舞台：区域柔焦战斗背景 + 标准魔物立绘 + 贴地阴影。
+ * 早期写实摄影风 battles/mon_*.webp 已移除（省去约 4.5 MB 打包冗余），
+ * 图鉴与实战立绘 100% 同源（plates/mon_*.webp）。
+ */
+const ARENA_ART_MAP = import.meta.glob('../art/arenas/*.webp', {
   eager: true,
   import: 'default',
 }) as Record<string, string>;
+
+const ARENA_BY_REGION: Readonly<Record<string, string>> = {
+  region_greythorn: 'arena_moss',
+  region_moss_trail: 'arena_moss',
+  region_red_iron_gorge: 'arena_gorge',
+  region_froststar_rift: 'arena_frost',
+};
 
 export type DockModuleId = 'bag' | 'map' | 'codex' | 'market' | 'log';
 
@@ -463,17 +476,32 @@ export default function DockModulesOverlay({
           ))}
         </div>
 
-        {current && (
+        {current && (() => {
+          const monster = getMonsterById(current.monsterId);
+          const isLord = monster?.niche === 'LORD';
+          const arenaKey = isLord ? 'arena_boss' : (ARENA_BY_REGION[monster?.regionId ?? ''] ?? 'arena_moss');
+          const arenaUrl = ARENA_ART_MAP[`../art/arenas/${arenaKey}.webp`];
+          const plateUrl = ART_ASSET_OVERRIDES[current.monsterId];
+          const unknown = current.tier === 0;
+          return (
           <div className="codex-showcase-card">
-            <div className="codex-portrait-stage v13-codex-plate">
-              <img
-                src={BATTLE_ART_MAP[`../art/battles/${current.monsterId}.webp`] ?? ART_ASSET_OVERRIDES[current.monsterId]}
-                alt={current.displayName}
-                className={`v13-codex-plate-img ${current.tier === 0 ? 'unknown' : ''}`}
-              />
-              {current.tier === 0 && (
-                <div className="v13-codex-unknown-seal" aria-hidden="true">?</div>
+            <div className={`${codexStyles.codexStage} ${unknown ? codexStyles.stageUnknown : ''}`}>
+              {arenaUrl && (
+                <img src={arenaUrl} alt="" aria-hidden="true" className={codexStyles.arenaBackdrop} />
               )}
+              <div className={codexStyles.arenaVignette} aria-hidden="true" />
+              <div className={codexStyles.groundShadow} aria-hidden="true" />
+              {plateUrl && (
+                <img src={plateUrl} alt={current.displayName} className={codexStyles.monsterPlate} />
+              )}
+              {unknown && (
+                <div className={codexStyles.unknownSeal} aria-hidden="true">?</div>
+              )}
+              <div className={codexStyles.stageCaption}>
+                <span>{current.regionName}</span>
+                <span className={codexStyles.captionSep} aria-hidden="true">◆</span>
+                <span className={codexStyles.captionTier}>{CODEX_TIER_NAMES[current.tier]}</span>
+              </div>
             </div>
 
             <div style={{ display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -535,7 +563,8 @@ export default function DockModulesOverlay({
               </div>
             </div>
           </div>
-        )}
+          );
+        })()}
       </EditorialDrawer>
     );
   }

@@ -91,6 +91,6 @@ npx vitest run
 
 项目中遇到任何需要生图的地方，默认直接调用以下配置：
 - **API URL**：`https://foxbeeai.com`
-- **生图专用 Key**：`sk-3d05627581a244adebd895b77e850e6abab567c8bc57d689ce464e36182af69f`
+- **生图专用 Key**：`<从 .env 的 IMAGE_API_KEY 注入，严禁硬编码进仓库>`
 - **模型名称**：`gpt-image-2.6-sunburst`
 - **调用规则**：后续凡涉及图片生成的需求，一律默认且直接调用上述配置。

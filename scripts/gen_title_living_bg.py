@@ -21,7 +21,7 @@ OUT_DIR = ROOT / 'tmp_video_preview'
 
 LOCAL_MOSS_URL = 'http://127.0.0.1:8189'
 IMG_API_URL = 'https://foxbeeai.com/v1/images/generations'
-IMG_API_KEY = 'sk-3d05627581a244adebd895b77e850e6abab567c8bc57d689ce464e36182af69f'
+IMG_API_KEY = os.environ.get("IMAGE_API_KEY", "")  # 严禁硬编码：见 .env / .env.example
 IMG_MODEL = 'gpt-image-2.6-sunburst'
 
 MOSS_KEY_ART_POSITIVE = (

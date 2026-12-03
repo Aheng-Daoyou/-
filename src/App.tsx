@@ -1,16 +1,48 @@
-import { useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useGameStore } from './state/index.ts';
-import CharacterCreateScreen from './ui/screens/CharacterCreateScreen.tsx';
-import GameWorkspace from './ui/screens/GameWorkspace.tsx';
-import TitleScreen from './ui/screens/TitleScreen.tsx';
 import { useUiSettingsStore } from './ui/settings/uiSettingsStore.ts';
-import TrialArena from './ui/TrialArena.tsx';
 import './ui/trialArena.css';
 import './ui/styles/chronicle-theme.css';
 import './ui/styles/kalain-vnext.css';
 import './ui/styles/phase-ab-polish.css';
 
+// 路由级按需分包：卷首 / 创角 / 主工作区 / 战术试炼场各自 lazy，
+// 主入口 JS 只保留状态桥接与主题样式，首屏不再一次性吃下 1 MB 工作区代码。
+const TitleScreen = lazy(() => import('./ui/screens/TitleScreen.tsx'));
+const CharacterCreateScreen = lazy(() => import('./ui/screens/CharacterCreateScreen.tsx'));
+const GameWorkspace = lazy(() => import('./ui/screens/GameWorkspace.tsx'));
+const TrialArena = lazy(() => import('./ui/TrialArena.tsx'));
+
 type ScreenRoute = 'title' | 'registry' | 'workspace';
+
+function BootVeil({ label = '正在展开编年史卷页…' }: { readonly label?: string }) {
+  return (
+    <div
+      style={{
+        minHeight: '100svh',
+        display: 'grid',
+        placeItems: 'center',
+        background: '#13100d',
+        color: '#f6ead2',
+        padding: 24,
+      }}
+    >
+      <div style={{ textAlign: 'center', display: 'grid', gap: 8 }}>
+        <span
+          className="editorial-index-tag"
+          style={{ justifyContent: 'center', color: '#dfc07b' }}
+        >
+          CALIBRATING DUAL-SLOT ARCHIVE
+        </span>
+        <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', color: '#fff8e6' }}>
+          {label}
+        </strong>
+      </div>
+    </div>
+  );
+}
+
+const withSuspense = (node: ReactNode) => <Suspense fallback={<BootVeil />}>{node}</Suspense>;
 
 export default function App() {
   const [route, setRoute] = useState<ScreenRoute>('title');
@@ -38,7 +70,7 @@ export default function App() {
     route === 'workspace' && !gameState ? 'title' : route;
 
   if (showTrialArena) {
-    return (
+    return withSuspense(
       <div style={{ background: 'var(--paper)', minHeight: '100svh' }}>
         <header
           className="workspace-topbar"
@@ -58,39 +90,16 @@ export default function App() {
           </div>
         </header>
         <TrialArena />
-      </div>
+      </div>,
     );
   }
 
   if (!hydrated) {
-    return (
-      <div
-        style={{
-          minHeight: '100svh',
-          display: 'grid',
-          placeItems: 'center',
-          background: '#13100d',
-          color: '#f6ead2',
-          padding: 24,
-        }}
-      >
-        <div style={{ textAlign: 'center', display: 'grid', gap: 8 }}>
-          <span
-            className="editorial-index-tag"
-            style={{ justifyContent: 'center', color: '#dfc07b' }}
-          >
-            CALIBRATING DUAL-SLOT ARCHIVE
-          </span>
-          <strong style={{ fontFamily: 'var(--font-display)', fontSize: '1.35rem', color: '#fff8e6' }}>
-            正在核验本地双槽编年史卷宗…
-          </strong>
-        </div>
-      </div>
-    );
+    return <BootVeil label="正在核验本地双槽编年史卷宗…" />;
   }
 
   if (effectiveRoute === 'registry') {
-    return (
+    return withSuspense(
       <CharacterCreateScreen
         onBackToTitle={() => {
           setRoute('title');
@@ -100,12 +109,12 @@ export default function App() {
           setRoute('workspace');
           window.scrollTo(0, 0);
         }}
-      />
+      />,
     );
   }
 
   if (effectiveRoute === 'workspace' && gameState) {
-    return (
+    return withSuspense(
       <GameWorkspace
         onReturnToTitle={() => {
           setRoute('title');
@@ -115,11 +124,11 @@ export default function App() {
           setRoute('registry');
           window.scrollTo(0, 0);
         }}
-      />
+      />,
     );
   }
 
-  return (
+  return withSuspense(
     <TitleScreen
       onContinueGame={
         gameState
@@ -133,6 +142,6 @@ export default function App() {
         setRoute('registry');
         window.scrollTo(0, 0);
       }}
-    />
+    />,
   );
 }

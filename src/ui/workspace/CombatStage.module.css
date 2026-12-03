@@ -64,6 +64,12 @@
   animation: cbtEnemyImpact 0.44s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
+.actorSpriteFacingLeft {
+  /* 原画朝左的职业立绘（林地游侠 / 风行者）在战场左侧需面朝右侧魔物：
+     只镜像内层 <img>，外层 .groundActorHero 的冲锋与受击位移动画保持原方向 */
+  transform: scaleX(-1);
+}
+
 @keyframes cbtEnemyImpact {
   0% { filter: brightness(1); transform: translate3d(0, 0, 0) scale(1); }
   14% { filter: brightness(2.9) contrast(1.25) saturate(0.4); transform: translate3d(24px, -10px, 0) rotate(3deg) scale(0.95); }
@@ -608,22 +614,22 @@
 }
 
 @keyframes cbtHeroIdle {
-  0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  0%, 100% { translate: 0 0; }
+  50% { translate: 0 -5px; }
 }
 
 @keyframes cbtHeroLungeRight {
-  0% { transform: translate3d(0, 0, 0) scale(1); }
-  18% { transform: translate3d(-18px, 4px, 0) scale(0.97); }
-  45% { transform: translate3d(130px, -14px, 0) scale(1.08); filter: drop-shadow(12px 8px 22px rgba(255, 224, 142, 0.75)) brightness(1.22); }
-  100% { transform: translate3d(0, 0, 0) scale(1); }
+  0% { translate: 0 0; scale: 1; }
+  18% { translate: -18px 4px; scale: 0.97; }
+  45% { translate: 130px -14px; scale: 1.08; filter: drop-shadow(12px 8px 22px rgba(255, 224, 142, 0.75)) brightness(1.22); }
+  100% { translate: 0 0; scale: 1; }
 }
 
 @keyframes cbtHeroHitBack {
-  0% { transform: translate3d(0, 0, 0); filter: none; }
-  16% { transform: translate3d(-28px, -6px, 0) rotate(-3deg); filter: brightness(2.4) drop-shadow(0 0 20px rgba(226, 46, 72, 0.92)); }
-  48% { transform: translate3d(8px, 2px, 0) rotate(1deg); }
-  100% { transform: translate3d(0, 0, 0); filter: none; }
+  0% { translate: 0 0; rotate: 0deg; filter: none; }
+  16% { translate: -28px -6px; rotate: -3deg; filter: brightness(2.4) drop-shadow(0 0 20px rgba(226, 46, 72, 0.92)); }
+  48% { translate: 8px 2px; rotate: 1deg; }
+  100% { translate: 0 0; rotate: 0deg; filter: none; }
 }
 
 /* 6. 无框意图与底栏布局 */

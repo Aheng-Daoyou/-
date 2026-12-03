@@ -13,7 +13,10 @@
     "validate-data": "tsx scripts/validate-data.ts",
     "build-index": "tsx scripts/build-index.ts",
     "build-manifest": "tsx scripts/build-asset-manifest.ts",
-    "gen-assets": "tsx scripts/generate-assets.ts"
+    "gen-assets": "tsx scripts/generate-assets.ts",
+    "calibrate-scenes": "node scripts/calibrate-scene-palette.mjs",
+    "upgrade-icons-vfx": "node scripts/upgrade-icons-and-vfx.mjs",
+    "gen-v22-art": "tsx scripts/gen-v22-moss-art-overhaul.ts"
   },
   "dependencies": {
     "dexie": "^4.0.11",

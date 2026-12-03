@@ -75,7 +75,12 @@ const VOICE_URL_MAP = import.meta.glob('./voices/*.mp3', {
   import: 'default',
 }) as Record<string, string>;
 
-const SFX_AND_AMBIENCE_ENABLED = false;
+/**
+ * 战斗音效与区域环境 BGM 总闸（默认开启）。
+ * 遵循浏览器自动播放策略：首次 click / keydown 才解锁 AudioContext，
+ * 因此这里打开闸门不会触发静音警告；若需要静音调试可临时设为 false。
+ */
+const SFX_AND_AMBIENCE_ENABLED = true;
 const SFX_SPACING = 0.095;
 const AMBIENCE_FADE = 0.28;
 const AMBIENCE_NOMINAL = 0.46;

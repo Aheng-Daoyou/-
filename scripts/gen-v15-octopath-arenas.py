@@ -15,7 +15,7 @@ import urllib.request
 from pathlib import Path
 
 API_URL = "https://foxbeeai.com/v1/images/generations"
-API_KEY = "sk-3d05627581a244adebd895b77e850e6abab567c8bc57d689ce464e36182af69f"
+API_KEY = os.environ.get("IMAGE_API_KEY", "")  # 严禁硬编码：见 .env / .env.example
 MODEL = "gpt-image-2.6-sunburst"
 
 ROOT = Path(r"d:\西幻冒险")
