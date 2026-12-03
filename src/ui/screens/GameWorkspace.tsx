@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   buildAllFactionStandings,
+  buildQuestViews,
   buildStoryChapterViews,
+  canCraftRecipe,
   computePlayerStats,
   CONSUMABLES_DATA,
   evaluatePromotionEligibility,
@@ -10,6 +12,8 @@ import {
   getClassById,
   getEquipmentById,
   getEquippedInstanceList,
+  getMaterialById,
+  getMaterialReverseInfo,
   getMonsterById,
   getNextLevelExpRequired,
   getNodeById,
@@ -18,7 +22,9 @@ import {
   getRegionPrimaryTradeEdgeId,
   isNightHour,
   NODES_DATA,
+  RECIPES_DATA,
   type EdgeStatus,
+  type FacilityId,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
 import bossLairUrl from '../art/scenes/boss_lair.webp';
@@ -33,11 +39,12 @@ import { CloseIcon } from '../components/Icons.tsx';
 import ProducerDebugDrawer from '../debug/ProducerDebugDrawer.tsx';
 import { SaveArchiveDrawer, SystemOptionsDrawer } from '../modals/SystemDrawers.tsx';
 import AmbientCanvasFX from '../motion/AmbientCanvasFX.tsx';
+import { useUiSettingsStore } from '../settings/uiSettingsStore.ts';
 import CharacterBagModal, { type CharacterBagTab } from '../workspace/CharacterBagModal.tsx';
 import ClassAscensionModal from '../workspace/ClassAscensionModal.tsx';
 import CombatModule from '../workspace/CombatModule.tsx';
 import DockModulesOverlay, { type DockModuleId } from '../workspace/DockModulesOverlay.tsx';
-import TownModule from '../workspace/TownModule.tsx';
+import TownModule, { type TownExternalOpenRequest } from '../workspace/TownModule.tsx';
 import WildernessModule from '../workspace/WildernessModule.tsx';
 
 const SCENE_URL_MAP = import.meta.glob('../art/scenes/*.webp', {
@@ -106,6 +113,8 @@ export default function GameWorkspace({
   const setShowDebugDrawer = useGameStore((s) => s.setShowDebugDrawer);
 
   const [activeDock, setActiveDock] = useState<DockModuleId | null>(null);
+  const [mapFocusNodeId, setMapFocusNodeId] = useState<string | null>(null);
+  const [townOpenReq, setTownOpenReq] = useState<TownExternalOpenRequest | null>(null);
   const [characterBagTab, setCharacterBagTab] = useState<CharacterBagTab | null>(null);
   const [ascensionOpen, setAscensionOpen] = useState(false);
   const [sysDrawer, setSysDrawer] = useState<'save' | 'options' | null>(null);
@@ -114,15 +123,28 @@ export default function GameWorkspace({
   const [travelFx, setTravelFx] = useState<TravelTransitionState | null>(null);
   const [arrivalBanner, setArrivalBanner] = useState<TravelTransitionState | null>(null);
 
+  const pinnedRecipeId = useUiSettingsStore((s) => s.pinnedRecipeId);
+  const setPinnedRecipeId = useUiSettingsStore((s) => s.setPinnedRecipeId);
+
   const prevNodeIdRef = useRef<string | null>(gameState?.world.currentNodeId ?? null);
   const sysMenuRef = useRef<HTMLDivElement>(null);
 
-  const openDock = (id: DockModuleId) => {
+  const openDock = (id: DockModuleId, focusNodeId?: string) => {
     setCharacterBagTab(null);
     setAscensionOpen(false);
     setSysDrawer(null);
     setSysMenuOpen(false);
+    setMapFocusNodeId(id === 'map' ? (focusNodeId ?? null) : null);
     setActiveDock(id);
+  };
+
+  const openFacilityAt = (facility: FacilityId, recipeId?: string) => {
+    setActiveDock(null);
+    setCharacterBagTab(null);
+    setAscensionOpen(false);
+    setSysDrawer(null);
+    setSysMenuOpen(false);
+    setTownOpenReq({ facility, recipeId, nonce: Date.now() });
   };
 
   const openCharacterBag = (tab: CharacterBagTab) => {
@@ -227,9 +249,9 @@ export default function GameWorkspace({
 
       if (key === 'b' || key === 'i') openCharacterBag('bag');
       else if (key === 'h') openCharacterBag('status');
-      else if (key === 'g') openDock('map');
+      else if (key === 'm' || key === 'g') openDock('map');
       else if (key === 'c') openDock('codex');
-      else if (key === 'm') openDock('market');
+      else if (key === 'k') openDock('market');
       else if (key === 'l') openDock('log');
       else if (key === 'p') openAscension();
       else if (key === 'n' && getNodeById(gameState.world.currentNodeId).type === 'TOWN') {
@@ -290,6 +312,34 @@ export default function GameWorkspace({
     ? NODES_DATA.filter((n) => n.regionId === currentNode.regionId)
     : [];
 
+  const trackedQuests = buildQuestViews(gameState)
+    .filter((q) => q.status === 'READY' || q.status === 'ACTIVE')
+    .sort((a, b) => (a.status === 'READY' ? 0 : 1) - (b.status === 'READY' ? 0 : 1))
+    .slice(0, 2);
+  const pinnedRecipe = pinnedRecipeId
+    ? RECIPES_DATA.find((r) => r.id === pinnedRecipeId) ?? null
+    : null;
+  const pinnedRecipeCraftable = pinnedRecipe
+    ? canCraftRecipe(gameState, pinnedRecipe.id).ok
+    : false;
+  const pinnedRecipeMissingNodeId = (() => {
+    if (!pinnedRecipe) return null;
+    for (const ing of pinnedRecipe.ingredients) {
+      if ((player.inventory.materials[ing.materialId] ?? 0) < ing.qty) {
+        const rev = getMaterialReverseInfo(ing.materialId);
+        if (rev?.sources.gatherNodes[0]?.nodeId) return rev.sources.gatherNodes[0].nodeId;
+        const monId = rev?.sources.monsters[0]?.monsterId;
+        if (monId) {
+          const matchNode = NODES_DATA.find((n) =>
+            n.encounterPool.some((ep) => ep.monsterId === monId),
+          );
+          if (matchNode) return matchNode.id;
+        }
+      }
+    }
+    return null;
+  })();
+
   const ambientPreset = inCombat
     ? 'combat'
     : isInTown
@@ -313,6 +363,111 @@ export default function GameWorkspace({
           <div className={inCombat ? 'v8-stage-scrim v14-octopath-scrim' : 'zen-stage-feather'} />
           <AmbientCanvasFX preset={ambientPreset} />
         </div>
+
+        {/* 左上常驻「开拓目标微缩追踪丝带」（最多 2 条委任 + 1 条已钉选蓝图缺口） */}
+        {!inCombat && (trackedQuests.length > 0 || pinnedRecipe) && (
+          <div
+            className={`v23-tracker-ribbon ${!isInTown && regionNodes.length > 1 ? 'has-stepper' : ''}`}
+            aria-label="开拓目标实时追踪"
+          >
+            {trackedQuests.map((q) => {
+              const progText = q.objectives
+                .map((o) => `${o.label} ${o.current}/${o.required}`)
+                .join(' · ');
+              const regionTargetNode = NODES_DATA.find(
+                (n) => n.regionId === q.regionId && n.type !== 'TOWN',
+              );
+              return (
+                <button
+                  key={q.questId}
+                  type="button"
+                  className={`v23-tracker-row ${q.status === 'READY' ? 'ready' : ''}`}
+                  title={
+                    isInTown
+                      ? '点击打开星环公会交付或查看委托进度'
+                      : `点击定位「${q.regionName}」舆图节点`
+                  }
+                  onClick={() => {
+                    if (isInTown) {
+                      openFacilityAt('guild');
+                    } else {
+                      openDock('map', regionTargetNode?.id);
+                    }
+                  }}
+                >
+                  <span className="v23-tracker-text">
+                    {q.status === 'READY' ? '✓ 可交付' : '✦'} {q.name.replace(/^[^：]+：/, '')}：{progText}
+                  </span>
+                </button>
+              );
+            })}
+
+            {pinnedRecipe && (
+              <div
+                className={`v23-tracker-row ${pinnedRecipeCraftable ? 'ready' : ''}`}
+                role="button"
+                tabIndex={0}
+                title={
+                  isInTown
+                    ? '点击前往霍尔格铁匠铺查看或开炉锻造'
+                    : '点击打开北境舆图定位缺失原料产地'
+                }
+                onClick={() => {
+                  if (isInTown) {
+                    openFacilityAt('blacksmith', pinnedRecipe.id);
+                  } else {
+                    openDock(
+                      'map',
+                      pinnedRecipeCraftable
+                        ? 'town_greythorn'
+                        : pinnedRecipeMissingNodeId ?? undefined,
+                    );
+                  }
+                }}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault();
+                    if (isInTown) {
+                      openFacilityAt('blacksmith', pinnedRecipe.id);
+                    } else {
+                      openDock(
+                        'map',
+                        pinnedRecipeCraftable
+                          ? 'town_greythorn'
+                          : pinnedRecipeMissingNodeId ?? undefined,
+                      );
+                    }
+                  }
+                }}
+              >
+                <span className="v23-tracker-text">
+                  ⚒ 追踪[{pinnedRecipe.name}]：
+                  {pinnedRecipeCraftable
+                    ? '原料齐备 · 可回城开炉!'
+                    : pinnedRecipe.ingredients
+                        .map((ing) => {
+                          const mat = getMaterialById(ing.materialId);
+                          const owned = player.inventory.materials[ing.materialId] ?? 0;
+                          return `${mat.name} ${owned}/${ing.qty}`;
+                        })
+                        .join(' · ')}
+                </span>
+                <button
+                  type="button"
+                  className="v23-tracker-unpin"
+                  aria-label="取消钉选蓝图"
+                  title="取消钉选追踪"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setPinnedRecipeId(null);
+                  }}
+                >
+                  ×
+                </button>
+              </div>
+            )}
+          </div>
+        )}
 
         {/* 野外区域古道三节点路线进度条（无框纯文字标示） */}
         {!inCombat && !isInTown && regionNodes.length > 1 && (
@@ -478,10 +633,11 @@ export default function GameWorkspace({
               {isInTown ? (
                 <TownModule
                   onOverlayStateChange={setFacilityOverlayOpen}
-                  onOpenMap={() => openDock('map')}
+                  onOpenMap={(nodeId) => openDock('map', nodeId)}
+                  externalOpenRequest={townOpenReq}
                 />
               ) : (
-                <WildernessModule onOpenMap={() => openDock('map')} />
+                <WildernessModule onOpenMap={(nodeId) => openDock('map', nodeId)} />
               )}
             </aside>
 
@@ -597,6 +753,7 @@ export default function GameWorkspace({
               >
                 <MedievalGlyph kind="sword" size={16} />
                 <span>角色</span>
+                <kbd className="v23-dock-kbd">H</kbd>
               </button>
               <button
                 type="button"
@@ -606,12 +763,13 @@ export default function GameWorkspace({
               >
                 <MedievalGlyph kind="bag" size={16} />
                 <span>行囊</span>
+                <kbd className="v23-dock-kbd">B</kbd>
               </button>
               {(
                 [
-                  ['map', '舆图', 'G'],
+                  ['map', '舆图', 'M'],
                   ['codex', '图鉴', 'C'],
-                  ['market', '行市', 'M'],
+                  ['market', '行市', 'K'],
                   ['log', '编年', 'L'],
                 ] as const
               ).map(([id, label, shortcut]) => {
@@ -628,6 +786,7 @@ export default function GameWorkspace({
                   >
                     <MedievalGlyph kind={id} size={16} />
                     <span>{label}</span>
+                    <kbd className="v23-dock-kbd">{shortcut}</kbd>
                     {hasStoryAlert && <span className="zen-nav-dot" aria-label="有新主线可抉择" />}
                   </button>
                 );
@@ -640,6 +799,7 @@ export default function GameWorkspace({
               >
                 <MedievalGlyph kind="guild" size={16} />
                 <span>转职</span>
+                <kbd className="v23-dock-kbd">P</kbd>
                 {canPromoteAny && <span className="zen-nav-dot" aria-label="可举行转职仪式" />}
               </button>
             </nav>
@@ -657,7 +817,14 @@ export default function GameWorkspace({
       )}
 
       {activeDock && (
-        <DockModulesOverlay moduleId={activeDock} onClose={() => setActiveDock(null)} />
+        <DockModulesOverlay
+          moduleId={activeDock}
+          initialFocusNodeId={mapFocusNodeId}
+          onClose={() => {
+            setActiveDock(null);
+            setMapFocusNodeId(null);
+          }}
+        />
       )}
 
       {characterBagTab && (

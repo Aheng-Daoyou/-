@@ -238,26 +238,43 @@ export function ArmorCrystalRow({
   stacks,
   maxDisplay = 4,
   brokenTurns = 0,
+  previewBreakCount = 0,
+  willTriggerBreak = false,
 }: {
   readonly stacks: number;
   readonly maxDisplay?: number;
   readonly brokenTurns?: number;
+  readonly previewBreakCount?: number;
+  readonly willTriggerBreak?: boolean;
 }) {
   const slots = Math.max(maxDisplay, stacks);
   if (slots <= 0 && brokenTurns <= 0) return null;
 
+  const crackStartIdx = Math.max(0, stacks - Math.max(0, previewBreakCount));
+
   return (
     <div className="armor-crystal-row" aria-label={`敌方岩甲 ${stacks} 层`}>
       <span style={{ fontSize: '0.72rem', fontFamily: 'var(--font-serif)', letterSpacing: '0.08em', color: 'var(--gold-accent)' }}>
-        {brokenTurns > 0 ? `破防受创（承伤+35% · 余${brokenTurns}回合）` : `重岩护甲 · ${stacks} 层`}
+        {brokenTurns > 0
+          ? `破防受创（承伤+35% · 余${brokenTurns}回合）`
+          : previewBreakCount > 0 && stacks > 0
+            ? `重岩护甲 · ${stacks} 层（预计削 -${Math.min(stacks, previewBreakCount)}${willTriggerBreak ? ' → 破防!' : ''}）`
+            : `重岩护甲 · ${stacks} 层`}
       </span>
       <div className="armor-crystal-pips">
-        {Array.from({ length: Math.max(slots, 1) }, (_, idx) => (
-          <span
-            key={idx}
-            className={`armor-crystal-pip ${idx >= stacks || brokenTurns > 0 ? 'broken' : ''}`}
-          />
-        ))}
+        {Array.from({ length: Math.max(slots, 1) }, (_, idx) => {
+          const isBroken = idx >= stacks || brokenTurns > 0;
+          const isPreviewCrack =
+            !isBroken && previewBreakCount > 0 && idx >= crackStartIdx && idx < stacks;
+          return (
+            <span
+              key={idx}
+              className={`armor-crystal-pip ${isBroken ? 'broken' : ''} ${
+                isPreviewCrack ? `is-preview-crack ${willTriggerBreak ? 'is-will-break' : ''}` : ''
+              }`}
+            />
+          );
+        })}
       </div>
     </div>
   );

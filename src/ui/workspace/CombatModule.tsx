@@ -1,16 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  buildEcologyMarketRipple,
   canExecuteAction,
+  computeEquipmentInstanceStats,
   CONSUMABLES_DATA,
+  estimatePlayerSkillOutcome,
   formatInstanceDisplayName,
   getClassSkills,
   getCompanionById,
   getEffectivePlayerDef,
   getEquipmentById,
+  getEquippedInstanceForSlot,
   getMaterialById,
   getMonsterById,
+  getMonsterRespawnCooldownDays,
   getNodeById,
+  getPlayerStamina,
   getRarityConfig,
+  getSkillById,
+  isEquipmentAllowedForClass,
   type CombatAction,
   type SkillData,
   type SkillTag,
@@ -25,11 +33,11 @@ import styles from './CombatStage.module.css';
 
 /**
  * 原画朝左、需要在战场左侧做水平镜像的职业立绘。
- * 判定依据：逐张核对立绘面孔/武器朝向（docs/art_audit/README.md 有对照记录）。
- * V22 已用 MOSS-Image 统一重绘见习剑士 / 林地游侠 / 星素学徒 / 魔导工匠，四者均为 3/4 朝右，
- * 因此当前仅「风行者」原画仍朝左需要镜像；若日后重绘导致朝向变化，必须同步修正此集合。
+ * 判定依据：逐张核对立绘面孔/武器朝向：
+ * 9 大职业中除重装破阵骑士（class_vanguard_knight）头部/护盾微朝左外，其余 8 职业均朝右，
+ * 仅对 class_vanguard_knight 的内层 <img> 做 scaleX(-1) 使其统一朝右直面魔物。
  */
-const HERO_PLATES_FACING_LEFT: ReadonlySet<string> = new Set(['class_verdant_warden']);
+const HERO_PLATES_FACING_LEFT: ReadonlySet<string> = new Set(['class_vanguard_knight']);
 
 const TAG_NAMES: Record<SkillTag, string> = {
   ARMOR_BREAK: '破甲',
@@ -222,10 +230,15 @@ export default function CombatModule() {
   const aiNarrative = useGameStore((s) => s.aiNarrative);
   const combatAction = useGameStore((s) => s.combatAction);
   const dismissCombat = useGameStore((s) => s.dismissCombat);
+  const reexploreCurrentNode = useGameStore((s) => s.reexploreCurrentNode);
+  const equip = useGameStore((s) => s.equip);
   const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
   const voiceEnabled = useUiSettingsStore((s) => s.voiceEnabled);
+  const quickCastSkill = useUiSettingsStore((s) => s.quickCastSkill);
+  const setQuickCastSkill = useUiSettingsStore((s) => s.setQuickCastSkill);
 
   const [selectedIdx, setSelectedIdx] = useState(0);
+  const [hoveredIdx, setHoveredIdx] = useState<number | null>(null);
   const [targetIdx, setTargetIdx] = useState(0);
   const [preferReagent, setPreferReagent] = useState(false);
   const [showLog, setShowLog] = useState(false);
@@ -286,14 +299,18 @@ export default function CombatModule() {
   useEffect(() => {
     if (!combat || combat.status === 'ONGOING' || !canConfirmSettlement) return;
     const onSettlementKey = (e: KeyboardEvent) => {
+      if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
       if (e.key === 'Enter' || e.key === ' ') {
         e.preventDefault();
         dismissCombat();
+      } else if ((e.key === 'r' || e.key === 'R') && combat.status === 'VICTORY') {
+        e.preventDefault();
+        reexploreCurrentNode();
       }
     };
     window.addEventListener('keydown', onSettlementKey);
     return () => window.removeEventListener('keydown', onSettlementKey);
-  }, [combat?.status, canConfirmSettlement, dismissCombat]);
+  }, [combat?.status, canConfirmSettlement, dismissCombat, reexploreCurrentNode]);
 
   useEffect(() => {
     return () => {
@@ -508,11 +525,36 @@ export default function CombatModule() {
   const effectiveDef = getEffectivePlayerDef(player);
 
   const activeSkill = classSkills[Math.min(selectedIdx, classSkills.length - 1)] ?? classSkills[0];
+  const previewSkill = player.chanting
+    ? getSkillById(player.chanting.skillId)
+    : classSkills[Math.min(hoveredIdx ?? selectedIdx, classSkills.length - 1)] ?? activeSkill;
   const canUseReagent = Boolean(
     preferReagent &&
       activeSkill?.optionalReagent &&
       (player.reagents[activeSkill.optionalReagent.materialId] ?? 0) >=
         activeSkill.optionalReagent.qty,
+  );
+  const canPreviewReagent = Boolean(
+    preferReagent &&
+      previewSkill?.optionalReagent &&
+      (player.reagents[previewSkill.optionalReagent.materialId] ?? 0) >=
+        previewSkill.optionalReagent.qty,
+  );
+  const skillPreview = previewSkill
+    ? estimatePlayerSkillOutcome(combat, previewSkill.id, canPreviewReagent, resolvedTargetIdx)
+    : null;
+  const showCombatPreview = Boolean(ongoing && !isTurnBusy && skillPreview);
+  const previewDamageRatioPct =
+    showCombatPreview &&
+    skillPreview &&
+    skillPreview.isDamageSkill &&
+    !skillPreview.isChantStart &&
+    skillPreview.maxDamage > 0
+      ? Math.min(enemy.hp, skillPreview.maxDamage) / Math.max(1, enemy.maxHp) * 100
+      : 0;
+  const enemyRemainingPctAfterPreview = Math.max(
+    0,
+    (enemy.hp / Math.max(1, enemy.maxHp)) * 100 - previewDamageRatioPct,
   );
 
   const pendingAction: CombatAction = player.chanting
@@ -696,6 +738,19 @@ export default function CombatModule() {
         <div className="v21-combat-top-controls">
           <button
             type="button"
+            className={`v23-quickcast-btn ${quickCastSkill ? 'active' : ''}`}
+            onClick={() => setQuickCastSkill(!quickCastSkill)}
+            title={
+              quickCastSkill
+                ? '当前为「单击速出」模式：悬停即预览伤害，单击可用技能直接出招'
+                : '当前为「双击稳妥」模式：单击选中预览，再次点击或 Enter 出招'
+            }
+          >
+            {quickCastSkill ? '⚡ 单击速出' : '◇ 双击稳妥'}
+          </button>
+
+          <button
+            type="button"
             className={`v21-speed-btn v10-num ${fastMode ? 'is-fast' : ''}`}
             onClick={() => setFastMode((v) => !v)}
             title={fastMode ? '当前 2x 疾速演算，点击切回 1x' : '点击切换 2x 疾速回合演算'}
@@ -771,9 +826,9 @@ export default function CombatModule() {
             />
           )}
 
-        {/* 左侧主角（原版人物立绘柔和羽化融入背景，与右侧魔物处于同一舞台层与环境光） */}
+        {/* 左侧主角（左前景英雄特写构图，无悬空脚底黑影） */}
         <div
-          className={`${styles.groundActor} ${styles.groundActorHero} v17-actor-sprite-wrap ${
+          className={`${styles.groundActor} ${styles.groundActorHero} v23-hero-ground-actor v17-actor-sprite-wrap ${
             playerPhase || counterPhase ? `${styles.heroLunging} v21-lunge-right` : ''
           } ${enemyPhase && hitFx && hitFx.enemyDmg > 0 ? `${styles.heroHit} v21-hit-flash-left` : ''} ${
             turnPhase === 'IDLE' ? styles.heroActiveTurn : ''
@@ -942,6 +997,16 @@ export default function CombatModule() {
               <div className={`v8-blade-track ${styles.trailTrack}`} style={{ width: '100%', height: 9 }}>
                 <div className={styles.hpGhost} style={{ width: `${enemyHpTrail}%` }} />
                 <div className="v8-blade-fill hp" style={{ width: `${enemyHpPct}%`, position: 'relative', zIndex: 2 }} />
+                {showCombatPreview && previewDamageRatioPct > 0 && (
+                  <div
+                    className={`v23-hp-preview-slice ${skillPreview?.willKillMax ? 'lethal' : ''}`}
+                    style={{
+                      left: `${enemyRemainingPctAfterPreview}%`,
+                      width: `${previewDamageRatioPct}%`,
+                    }}
+                    title={`预计伤害 ${skillPreview?.minDamage}~${skillPreview?.maxDamage}`}
+                  />
+                )}
               </div>
             </div>
 
@@ -950,6 +1015,14 @@ export default function CombatModule() {
                 stacks={enemy.armorStacks}
                 maxDisplay={Math.max(monsterData.initialArmorStacks, 4)}
                 brokenTurns={enemy.brokenTurns}
+                previewBreakCount={
+                  showCombatPreview && skillPreview && !skillPreview.isChantStart
+                    ? skillPreview.armorBreakDelta
+                    : 0
+                }
+                willTriggerBreak={Boolean(
+                  showCombatPreview && skillPreview && !skillPreview.isChantStart && skillPreview.willTriggerBreak,
+                )}
               />
               <div className="ledger-chips">
                 {monsterData.traits.includes('HIGH_SPEED') && <span className="v8-wax-chip">高敏易闪避</span>}
@@ -1028,34 +1101,81 @@ export default function CombatModule() {
 
         {ongoing && (
           <div className={`v18-gbf-deck ${styles.framelessDeck}`} aria-label="碧蓝雕金手绘战技铭牌">
-            {/* 选中技策 1 行限宽说明（带暗色护栏，绝不撞上右侧护甲菱形） */}
+            {/* 选中或悬停技策说明 + 实时伤害/破甲策略预判徽记 */}
             <div className={`v18-gbf-brief v17-skill-caption ${styles.framelessBrief}`}>
-              <div className="v18-brief-line">
-                <strong className="v18-brief-name">
-                  {player.chanting ? `✦ 咏唱就绪 · ${player.chanting.skillName}` : activeSkill.name}
-                </strong>
-                {!player.chanting && activeSkill.tags.length > 0 && (
-                  <span className={`v18-brief-tag ${getSkillToneClass(activeSkill)}`}>
-                    {activeSkill.tags.map((t) => TAG_NAMES[t]).join(' · ')}
-                  </span>
-                )}
-                <span className="v18-brief-desc">
-                  {player.chanting
-                    ? '星素已完成共鸣，点击施放或按 Enter 倾泻高阶破甲冲击！'
-                    : activeSkill.description}
-                </span>
-                {!player.chanting && activeSkill.optionalReagent && (
-                  <label className="v17-reagent-pill">
-                    <input
-                      type="checkbox"
-                      checked={preferReagent}
-                      onChange={(e) => setPreferReagent(e.target.checked)}
-                    />
-                    <span>
-                      催化 {getMaterialById(activeSkill.optionalReagent.materialId).name}×
-                      {activeSkill.optionalReagent.qty}（持{player.reagents[activeSkill.optionalReagent.materialId] ?? 0}）
+              <div className="v23-brief-wrap">
+                <div className="v18-brief-line">
+                  <strong className="v18-brief-name">
+                    {player.chanting
+                      ? `✦ 咏唱就绪 · ${player.chanting.skillName}`
+                      : previewSkill.name}
+                  </strong>
+                  {!player.chanting && previewSkill.tags.length > 0 && (
+                    <span className={`v18-brief-tag ${getSkillToneClass(previewSkill)}`}>
+                      {previewSkill.tags.map((t) => TAG_NAMES[t]).join(' · ')}
                     </span>
-                  </label>
+                  )}
+                  <span className="v18-brief-desc">
+                    {player.chanting
+                      ? '星素已完成共鸣，点击施放或按 Enter 倾泻高阶破甲冲击！'
+                      : previewSkill.description}
+                  </span>
+                  {!player.chanting && previewSkill.optionalReagent && (
+                    <label className="v17-reagent-pill">
+                      <input
+                        type="checkbox"
+                        checked={preferReagent}
+                        onChange={(e) => setPreferReagent(e.target.checked)}
+                      />
+                      <span>
+                        催化 {getMaterialById(previewSkill.optionalReagent.materialId).name}×
+                        {previewSkill.optionalReagent.qty}（持{player.reagents[previewSkill.optionalReagent.materialId] ?? 0}）
+                      </span>
+                    </label>
+                  )}
+                </div>
+
+                {showCombatPreview && skillPreview && (
+                  <div className="v23-preview-badges" aria-label="招式实时战术预判">
+                    {skillPreview.isDamageSkill && (
+                      <span className="v23-pv-badge dmg v10-num">
+                        {skillPreview.isChantStart ? '蓄力预计 ' : '预计伤害 '}
+                        {skillPreview.minDamage === skillPreview.maxDamage
+                          ? skillPreview.minDamage
+                          : `${skillPreview.minDamage}~${skillPreview.maxDamage}`}
+                        {skillPreview.hitCount > 1 ? ` (${skillPreview.hitCount}段)` : ''}
+                      </span>
+                    )}
+                    {skillPreview.willKillMax && (
+                      <span className="v23-pv-badge kill">
+                        {skillPreview.willKillMin ? '✦ 必杀斩落' : '可斩杀!'}
+                      </span>
+                    )}
+                    {skillPreview.armorBreakDelta > 0 && (
+                      <span className={`v23-pv-badge ${skillPreview.willTriggerBreak ? 'break' : 'dmg'}`}>
+                        削甲 -{skillPreview.armorBreakDelta}
+                        {skillPreview.willTriggerBreak ? ' → 触发破防!' : ''}
+                      </span>
+                    )}
+                    {skillPreview.willInterruptCharge && (
+                      <span className="v23-pv-badge break">⚡ 打断蓄力!</span>
+                    )}
+                    {skillPreview.shieldGain > 0 && (
+                      <span className="v23-pv-badge shield">护盾 +{skillPreview.shieldGain}</span>
+                    )}
+                    {skillPreview.countersBurrow && (
+                      <span className="v23-pv-badge hit">破除钻地</span>
+                    )}
+                    {skillPreview.guaranteedHit && (
+                      <span className="v23-pv-badge hit">必中</span>
+                    )}
+                    {skillPreview.canBeEvaded && (
+                      <span className="v23-pv-badge warn">目标高敏可闪避</span>
+                    )}
+                    {skillPreview.noteTag && (
+                      <span className="v23-pv-badge">{skillPreview.noteTag}</span>
+                    )}
+                  </div>
                 )}
               </div>
             </div>
@@ -1103,8 +1223,11 @@ export default function CombatModule() {
                         className={`v18-gbf-plate ${toneCls} ${isSel ? 'selected' : ''} ${!usable ? 'lacking' : ''} ${
                           counterHint ? `is-counter-match tone-${counterHint.tone}` : ''
                         }`}
+                        onMouseEnter={() => setHoveredIdx(idx)}
+                        onMouseLeave={() => setHoveredIdx((prev) => (prev === idx ? null : prev))}
                         onClick={() => {
-                          if (isSel && usable && !isTurnBusy) {
+                          if ((quickCastSkill || isSel) && usable && !isTurnBusy) {
+                            setSelectedIdx(idx);
                             executeTurn(testAct);
                           } else {
                             setSelectedIdx(idx);
@@ -1206,7 +1329,15 @@ export default function CombatModule() {
                             ? '释放咏唱'
                             : `施放「${activeSkill.name}」`}
                       </strong>
-                      <small>{isTurnBusy ? '请观战回合交锋' : actionCheck.ok ? '再次点击技能或 Enter 出招' : actionCheck.reason}</small>
+                      <small>
+                        {isTurnBusy
+                          ? '请观战回合交锋'
+                          : actionCheck.ok
+                            ? quickCastSkill
+                              ? '单击速出已开启 · 或按 Enter 出招'
+                              : '再次点击技能或 Enter 出招'
+                            : actionCheck.reason}
+                      </small>
                     </span>
                   </span>
                 </button>
@@ -1227,6 +1358,30 @@ export default function CombatModule() {
               l.type === 'ROAD_STATUS_CHANGED' ||
               l.type === 'ECOLOGY_EVENT_RESOLVED',
           );
+        const defeatedIds = (combat.enemies ?? [combat.enemy])
+          .filter((e) => !e.fled)
+          .map((e) => e.monsterId);
+        const ecoRipple =
+          combat.status === 'VICTORY'
+            ? buildEcologyMarketRipple(gameState, currentNode.regionId, {
+                kind: 'COMBAT',
+                defeatedMonsterIds: defeatedIds,
+              })
+            : null;
+        const staminaInfo = getPlayerStamina(gameState.player);
+        const availableNodeMonsters = currentNode.encounterPool.filter(
+          (entry) => getMonsterRespawnCooldownDays(gameState, entry.monsterId) === 0,
+        );
+        const canReexplore =
+          combat.status === 'VICTORY' &&
+          currentNode.encounterPool.length > 0 &&
+          availableNodeMonsters.length > 0;
+        const reexploreDisableReason =
+          currentNode.encounterPool.length === 0
+            ? '当前据点无野外巡查池'
+            : availableNodeMonsters.length === 0
+              ? '区域领主重生冷却中'
+              : null;
 
         return (
           <div className="v10-settlement-backdrop" role="dialog" aria-modal="true" aria-label="战斗结果与战利品结算">
@@ -1315,34 +1470,86 @@ export default function CombatModule() {
                   <div className="v10-loot-shelf">
                     <div className="v10-loot-shelf-label">战利品收获（已自动收入行囊）</div>
                     {lastLoot && lastLoot.equipmentDrops && lastLoot.equipmentDrops.length > 0 && (
-                      <div className="v10-loot-grid" style={{ marginBottom: 10 }}>
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: 8, marginBottom: 10 }}>
                         {lastLoot.equipmentDrops.map((inst) => {
                           const tpl = getEquipmentById(inst.templateId);
                           const rCfg = getRarityConfig(inst.rarity);
+                          const rarityColor = inst.rarity === 'COMMON' ? '#f4ead4' : rCfg.colorHex;
                           const ic = getItemIconUrl(inst.templateId);
                           const hasGreater = inst.rolledAffixes.some((a) => a.isGreater);
+                          const allowed = isEquipmentAllowedForClass(tpl, gameState.player.classId);
+                          const isEquippedNow =
+                            gameState.player.equippedInstances?.[tpl.slot] === inst.instanceId;
+                          const curSlotInst = getEquippedInstanceForSlot(gameState.player, tpl.slot);
+                          const newStats = computeEquipmentInstanceStats(inst);
+                          const curStats = curSlotInst
+                            ? computeEquipmentInstanceStats(curSlotInst)
+                            : null;
+                          const diffPairs = (
+                            [
+                              ['ATK', newStats.atk - (curStats?.atk ?? 0)],
+                              ['MATK', newStats.matk - (curStats?.matk ?? 0)],
+                              ['DEF', newStats.def - (curStats?.def ?? 0)],
+                              ['SPD', newStats.spd - (curStats?.spd ?? 0)],
+                              ['HP', newStats.maxHp - (curStats?.maxHp ?? 0)],
+                            ] as const
+                          ).filter(([, delta]) => delta !== 0);
+
                           return (
                             <div
                               key={inst.instanceId}
-                              className="v10-loot-tile rare"
+                              className="v23-drop-gear-card"
                               style={{
-                                borderColor: rCfg.colorHex,
-                                boxShadow: `0 0 12px ${rCfg.colorHex}33`,
+                                borderColor: `${rarityColor}88`,
+                                boxShadow: `0 0 12px ${rarityColor}26`,
                               }}
                             >
-                              {ic && <img src={ic} alt={tpl.name} />}
-                              <div style={{ minWidth: 0 }}>
-                                <strong style={{ color: rCfg.colorHex }}>
-                                  {formatInstanceDisplayName(inst)}
-                                </strong>
-                                <small>
-                                  {rCfg.label}装备
-                                  {inst.rolledAffixes.length > 0
-                                    ? ` · ${inst.rolledAffixes.map((a) => `${a.isGreater ? '★' : ''}${a.name}`).join('/')}`
-                                    : ' · 底材成品'}
-                                  {hasGreater ? ' · 太古!' : ''}
-                                </small>
+                              <div className="v23-drop-gear-top">
+                                {ic && <img src={ic} alt={tpl.name} />}
+                                <div style={{ flex: 1, minWidth: 0 }}>
+                                  <strong style={{ color: rarityColor, display: 'block', fontSize: '0.92rem' }}>
+                                    {formatInstanceDisplayName(inst)}
+                                  </strong>
+                                  <small style={{ color: '#cbbba0', fontSize: '0.75rem' }}>
+                                    {rCfg.label}装备
+                                    {inst.rolledAffixes.length > 0
+                                      ? ` · ${inst.rolledAffixes.map((a) => `${a.isGreater ? '★' : ''}${a.name}`).join('/')}`
+                                      : ' · 底材成品'}
+                                    {hasGreater ? ' · 太古!' : ''}
+                                  </small>
+                                </div>
+                                <button
+                                  type="button"
+                                  className={`v23-equip-now-btn ${isEquippedNow ? 'equipped' : ''}`}
+                                  disabled={isEquippedNow || !allowed}
+                                  onClick={() => equip(inst.instanceId)}
+                                >
+                                  {isEquippedNow
+                                    ? '✓ 已穿戴'
+                                    : !allowed
+                                      ? '他职装备'
+                                      : '立即换装'}
+                                </button>
                               </div>
+                              {!isEquippedNow && diffPairs.length > 0 && (
+                                <div className="v23-drop-gear-foot">
+                                  <div className="v23-diff-chips">
+                                    {diffPairs.map(([label, delta]) => (
+                                      <span
+                                        key={label}
+                                        className={`v23-diff-chip v10-num ${delta > 0 ? 'up' : 'down'}`}
+                                      >
+                                        {label} {delta > 0 ? `+${delta} ▲` : `${delta} ▼`}
+                                      </span>
+                                    ))}
+                                  </div>
+                                  <span style={{ fontSize: '0.7rem', color: '#9c8c72' }}>
+                                    {curSlotInst
+                                      ? `对比「${formatInstanceDisplayName(curSlotInst)}」`
+                                      : '当前槽位空置'}
+                                  </span>
+                                </div>
+                              )}
                             </div>
                           );
                         })}
@@ -1390,6 +1597,13 @@ export default function CombatModule() {
                       ))}
                     </div>
                   )}
+
+                  {ecoRipple && (
+                    <div className={`v23-eco-ripple-banner tone-${ecoRipple.tone}`}>
+                      <strong>北境生态与行市涟漪 · {ecoRipple.headline}</strong>
+                      <p>{ecoRipple.detail}</p>
+                    </div>
+                  )}
                 </>
               )}
 
@@ -1399,13 +1613,13 @@ export default function CombatModule() {
                   <div className="v10-reward-metrics">
                     <div className="v10-reward-box">
                       <span>救援队支出</span>
-                      <b className="v10-num" style={{ color: '#9b1c2e' }}>
+                      <b className="v10-num" style={{ color: '#ff9ea9' }}>
                         -{combat.defeatRescue.copperLost} 铜
                       </b>
                     </div>
                     <div className="v10-reward-box">
                       <span>装备与材料</span>
-                      <b style={{ color: '#1a633e' }}>零丢失</b>
+                      <b style={{ color: '#84eab3' }}>零丢失</b>
                     </div>
                   </div>
                 </>
@@ -1417,20 +1631,47 @@ export default function CombatModule() {
                 </p>
               )}
 
-              <button
-                type="button"
-                className="btn-wine"
-                style={{ width: '100%', padding: '11px 18px', fontSize: '0.94rem' }}
-                disabled={!canConfirmSettlement}
-                onClick={dismissCombat}
-              >
-                <span className="diamond-mark filled" />
-                <span>
-                  {combat.status === 'DEFEAT'
-                    ? '回到灰棘堡整顿行装 [Enter]'
-                    : '收下战利品 · 返回探索 [Enter]'}
-                </span>
-              </button>
+              {combat.status === 'VICTORY' ? (
+                <div className="v23-settlement-actions">
+                  <button
+                    type="button"
+                    className="btn-wine"
+                    disabled={!canConfirmSettlement || !canReexplore}
+                    title={reexploreDisableReason ?? '立即继续巡查当前地点并遭遇下一场战斗 [R]'}
+                    onClick={reexploreCurrentNode}
+                  >
+                    <span className="diamond-mark filled" />
+                    <span>
+                      {canReexplore
+                        ? `继续巡查遇敌（1时 · 余精力 ${staminaInfo.stamina}/${staminaInfo.maxStamina}）[R]`
+                        : reexploreDisableReason ?? '当前无法继续巡查'}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ink-line"
+                    disabled={!canConfirmSettlement}
+                    onClick={dismissCombat}
+                  >
+                    <span>收下战利品 · 返回营地 [Enter]</span>
+                  </button>
+                </div>
+              ) : (
+                <button
+                  type="button"
+                  className="btn-wine"
+                  style={{ width: '100%', padding: '11px 18px', fontSize: '0.94rem' }}
+                  disabled={!canConfirmSettlement}
+                  onClick={dismissCombat}
+                >
+                  <span className="diamond-mark filled" />
+                  <span>
+                    {combat.status === 'DEFEAT'
+                      ? '回到灰棘堡整顿行装 [Enter]'
+                      : '收下战利品 · 返回营地 [Enter]'}
+                  </span>
+                </button>
+              )}
             </div>
           </div>
         );

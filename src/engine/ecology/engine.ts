@@ -3,6 +3,7 @@ import {
   getMonsterById,
   getNodeById,
   getRegionById,
+  MATERIALS_DATA,
   QUESTS_DATA,
   REGIONS_DATA,
 } from '../data.ts';
@@ -12,6 +13,7 @@ import type { EdgeStatus, FactEvent, GameState } from '../types.ts';
 import type {
   EcologyBriefingItem,
   EcologyDensity,
+  EcologyMarketRipple,
   RegionActiveEvent,
   RegionEcologyState,
   RegionEcologySummaryView,
@@ -1101,4 +1103,115 @@ export function isPredatorSpilloverActive(state: GameState, regionId: string): b
     eco?.activeEvent?.type === 'PREDATOR_SPILLOVER' ||
     eco?.activeEvent?.type === 'ROAD_BLOCKADE'
   );
+}
+
+/**
+ * 构建战斗讨伐或野外采集后的「北境生态与行市涟漪」即时提示，
+ * 将后台四层生态密度变动对灰棘堡商行物价、商路与产出的联动外显给玩家。
+ */
+export function buildEcologyMarketRipple(
+  state: GameState,
+  regionId: string,
+  options?: {
+    readonly kind?: 'COMBAT' | 'GATHER';
+    readonly defeatedMonsterIds?: readonly string[];
+  },
+): EcologyMarketRipple | null {
+  const regionEco = state.ecology[regionId];
+  if (!regionEco) return null;
+
+  const region = getRegionById(regionId);
+  const regionalMatNames = MATERIALS_DATA.filter((m) => m.originRegionId === regionId && m.tradeGood)
+    .slice(0, 3)
+    .map((m) => m.name);
+  const fallbackMatNames = MATERIALS_DATA.filter((m) => m.originRegionId === regionId)
+    .slice(0, 3)
+    .map((m) => m.name);
+  const affectedMaterialNames =
+    regionalMatNames.length > 0 ? regionalMatNames : fallbackMatNames;
+  const matListText =
+    affectedMaterialNames.length > 0 ? affectedMaterialNames.join('、') : `${region.name}特产`;
+
+  const defeatedNiches = new Set(
+    (options?.defeatedMonsterIds ?? []).map((id) => getMonsterById(id).niche),
+  );
+
+  // 1. 领主讨伐触发丰饶期
+  if (defeatedNiches.has('LORD') || regionEco.bountifulDaysLeft > 0) {
+    const days = regionEco.bountifulDaysLeft || ECOLOGY_LORD_BOUNTIFUL_DAYS;
+    return {
+      regionId,
+      regionName: region.name,
+      tone: 'bountiful',
+      headline: `${region.name}进入丰饶期（余 ${days} 日）· 采集产出 +25%`,
+      detail: `领主压制解除后地脉趋稳，次日清晨金色天平商行的「${matListText}」供给将更充裕、收购与挂牌价趋向温和回落。`,
+      affectedMaterialNames,
+    };
+  }
+
+  // 2. 掠食者暴走或商路已封锁
+  if (
+    regionEco.activeEvent?.type === 'ROAD_BLOCKADE' ||
+    regionEco.density.predator >= ECOLOGY_PREDATOR_BLOCKADE_THRESHOLD
+  ) {
+    return {
+      regionId,
+      regionName: region.name,
+      tone: 'danger',
+      headline: `${region.name}掠食者密度达 ${regionEco.density.predator} · 商路受阻断货预警`,
+      detail: `「${matListText}」等特产运输线受阻，城内行市溢价上扬；继续清剿中层掠食者可逐步压低密度并疏通商路。`,
+      affectedMaterialNames,
+    };
+  }
+
+  // 3. 底层猎物跌破阈值引发外溢预警
+  if (
+    regionEco.activeEvent?.type === 'PREDATOR_SPILLOVER' ||
+    regionEco.density.prey <= ECOLOGY_PREY_SPILLOVER_THRESHOLD + 10
+  ) {
+    const isBelowTrigger = regionEco.density.prey <= ECOLOGY_PREY_SPILLOVER_THRESHOLD;
+    return {
+      regionId,
+      regionName: region.name,
+      tone: 'warning',
+      headline: isBelowTrigger
+        ? `${region.name}底层猎物密度跌至 ${regionEco.density.prey} · 掠食者饥饿外溢`
+        : `${region.name}底层猎物偏低（${regionEco.density.prey}）· 外溢临界预警`,
+      detail: isBelowTrigger
+        ? `猎物稀薄正迫使掠食者逼近商路边缘，主干道进入警戒状态，「${matListText}」行市预计看涨。`
+        : `若继续过度猎杀底层物种或高强度采伐，次日将触发掠食者外溢并推高「${matListText}」报价。`,
+      affectedMaterialNames,
+    };
+  }
+
+  // 4. 讨伐掠食者/精英或商路恢复期：生态趋稳
+  if (
+    defeatedNiches.has('PREDATOR') ||
+    defeatedNiches.has('APEX') ||
+    regionEco.roadRecoveryDaysLeft > 0
+  ) {
+    return {
+      regionId,
+      regionName: region.name,
+      tone: 'calm',
+      headline: `${region.name}掠食者受抑（密度 ${regionEco.density.predator}）· 生态与商路趋稳`,
+      detail: `中层掠食压力下降（猎物 ${regionEco.density.prey} / 掠食 ${regionEco.density.predator}），商队通行畅通，「${matListText}」城内行情维持平稳回落。`,
+      affectedMaterialNames,
+    };
+  }
+
+  // 5. 常规偏移提示（保证采集/狩猎后玩家总能看到后台生态密度偏移）
+  const defaultPrey = region.defaultEcology?.prey ?? 50;
+  if (regionEco.density.prey !== defaultPrey || options?.kind === 'GATHER') {
+    return {
+      regionId,
+      regionName: region.name,
+      tone: 'calm',
+      headline: `${region.name}生态脉动：猎物密度 ${regionEco.density.prey} · 掠食密度 ${regionEco.density.predator}`,
+      detail: `本次行动已记录入北境生态演算；若猎物密度低于 ${ECOLOGY_PREY_SPILLOVER_THRESHOLD} 将推高「${matListText}」行市报价。`,
+      affectedMaterialNames,
+    };
+  }
+
+  return null;
 }

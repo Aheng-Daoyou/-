@@ -199,3 +199,28 @@ export interface ActionValidationResult {
   readonly ok: boolean;
   readonly reason?: string;
 }
+
+export interface SkillOutcomePreview {
+  readonly skillId: string;
+  readonly isDamageSkill: boolean;
+  readonly isChantStart: boolean;
+  readonly isCounterStance: boolean;
+  readonly isSupportOnly: boolean;
+  readonly hitCount: number;
+  readonly minDamage: number;
+  readonly maxDamage: number;
+  readonly critMinDamage: number;
+  readonly critMaxDamage: number;
+  readonly guaranteedCrit: boolean;
+  readonly armorBreakDelta: number;
+  readonly willTriggerBreak: boolean;
+  readonly willInterruptCharge: boolean;
+  readonly guaranteedHit: boolean;
+  readonly canBeEvaded: boolean;
+  readonly countersBurrow: boolean;
+  readonly willKillMin: boolean;
+  readonly willKillMax: boolean;
+  readonly shieldGain: number;
+  readonly etherNetDelta: number;
+  readonly noteTag: string | null;
+}

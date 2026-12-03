@@ -44,3 +44,7 @@ assets_src/
 
 # Local MCP tooling
 .mcp/
+
+# Python bytecode
+__pycache__/
+*.pyc

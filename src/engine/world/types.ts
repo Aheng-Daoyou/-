@@ -48,3 +48,15 @@ export interface ReturnToTownResultMeta extends TravelResultMeta {
   readonly routeNodeIds: readonly string[];
   readonly steps: number;
 }
+
+export interface MultiHopTravelResultMeta {
+  readonly fromNodeId: string;
+  readonly targetNodeId: string;
+  readonly arrivedNodeId: string;
+  readonly routeNodeIds: readonly string[];
+  readonly traversedNodeIds: readonly string[];
+  readonly totalHoursSpent: number;
+  readonly completed: boolean;
+  readonly stoppedReason: 'ARRIVED' | 'BLOCKED' | 'AMBUSH' | 'WILD_EVENT' | 'FATIGUED' | null;
+  readonly summaryMessage: string;
+}

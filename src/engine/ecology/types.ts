@@ -63,3 +63,12 @@ export interface RegionEcologySummaryView {
   readonly roadRecoveryDaysLeft: number;
   readonly bountifulDaysLeft: number;
 }
+
+export interface EcologyMarketRipple {
+  readonly regionId: string;
+  readonly regionName: string;
+  readonly tone: 'bountiful' | 'warning' | 'danger' | 'calm';
+  readonly headline: string;
+  readonly detail: string;
+  readonly affectedMaterialNames: readonly string[];
+}

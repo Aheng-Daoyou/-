@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { createPortal } from 'react-dom';
 import {
+  buildEcologyMarketRipple,
   ECOLOGY_LORD_BOUNTIFUL_DAYS,
   findShortestPath,
   getAdjacentConnections,
@@ -23,7 +24,7 @@ import { EditorialDrawer, MedievalGlyph } from '../components/ChronicleOrnament.
 import { FramelessActionItem } from '../components/HeraldicRibbon.tsx';
 
 export interface WildernessModuleProps {
-  readonly onOpenMap?: () => void;
+  readonly onOpenMap?: (focusNodeId?: string) => void;
 }
 
 export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
@@ -69,6 +70,7 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
     : null;
 
   const exploreBlocked = Boolean(lordMonster && lordCooldown > 0 && node.encounterPool.length === 1);
+  const ecoRipple = buildEcologyMarketRipple(gameState, node.regionId, { kind: 'GATHER' });
 
   return (
     <>
@@ -81,6 +83,12 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
                 ? `丰饶余 ${bountifulDays}/${ECOLOGY_LORD_BOUNTIFUL_DAYS} 日`
                 : '生态异动'}
             </span>
+          </div>
+        )}
+        {ecoRipple && (
+          <div className="zen-eco-note" title={ecoRipple.detail}>
+            <strong>生态与行市涟漪</strong>
+            <span>{ecoRipple.headline}</span>
           </div>
         )}
 
@@ -169,7 +177,7 @@ export default function WildernessModule({ onOpenMap }: WildernessModuleProps) {
           <FramelessActionItem
             icon={<MedievalGlyph kind="map" size={17} />}
             title="展开北境舆图"
-            onClick={onOpenMap}
+            onClick={() => onOpenMap()}
           />
         )}
       </div>

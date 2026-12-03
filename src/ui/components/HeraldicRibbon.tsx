@@ -5,6 +5,7 @@ export interface FramelessActionItemProps {
   readonly title: string;
   readonly meta?: string;
   readonly metaTone?: 'gold' | 'crimson' | 'forest';
+  readonly highlightBadge?: string;
   readonly primary?: boolean;
   readonly disabled?: boolean;
   readonly onClick: () => void;
@@ -21,6 +22,7 @@ export function FramelessActionItem({
   title,
   meta,
   metaTone = 'gold',
+  highlightBadge,
   primary = false,
   disabled = false,
   onClick,
@@ -41,6 +43,7 @@ export function FramelessActionItem({
           </span>
         )}
       </span>
+      {highlightBadge && <span className="v23-action-guide-pill">{highlightBadge}</span>}
       {meta && (
         <span className={`zen-action-meta tone-${metaTone}`}>{meta}</span>
       )}

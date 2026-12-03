@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
   EDGES_DATA,
   findShortestPath,
@@ -63,20 +63,29 @@ function getTokenSprite(nodeId: string): string {
 }
 
 export default function AstralNodeMapCanvas({
+  initialFocusNodeId,
   onNavigated,
   onClose,
 }: {
+  readonly initialFocusNodeId?: string | null;
   readonly onNavigated?: () => void;
   readonly onClose?: () => void;
 }) {
   const gameState = useGameStore((s) => s.gameState);
   const travel = useGameStore((s) => s.travel);
+  const travelAlongPath = useGameStore((s) => s.travelAlongPath);
   const returnToTown = useGameStore((s) => s.returnToTown);
   const engageRoadBlockade = useGameStore((s) => s.engageRoadBlockade);
 
   const currentId = gameState?.world.currentNodeId ?? STARTING_NODE_ID;
-  const [selectedId, setSelectedId] = useState<string>(currentId);
+  const [selectedId, setSelectedId] = useState<string>(initialFocusNodeId || currentId);
   const [hoveredId, setHoveredId] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (initialFocusNodeId) {
+      setSelectedId(initialFocusNodeId);
+    }
+  }, [initialFocusNodeId]);
 
   if (!gameState) return null;
 
@@ -102,18 +111,33 @@ export default function AstralNodeMapCanvas({
     !focusedIsCurrent && !focusedConn
       ? findShortestPath(currentId, focusedNode.id, world.edgeStatuses)
       : null;
+  const highlightedEdgeIds = new Set<string>(
+    focusedPathPlan ? focusedPathPlan.edgeIds : focusedConn ? [focusedConn.edge.id] : [],
+  );
+  const focusedViaNames = focusedPathPlan
+    ? focusedPathPlan.nodeIds
+        .slice(1)
+        .map((id) => NODES_DATA.find((n) => n.id === id)?.name ?? id)
+    : [];
 
   const handleDepart = (nodeId: string) => {
     if (inCombat) return;
     const conn = adjMap.get(nodeId);
-    if (!conn) return;
-    const st: EdgeStatus = world.edgeStatuses[conn.edge.id] ?? conn.edge.defaultStatus;
-    if (st === 'BLOCKED') {
-      engageRoadBlockade(conn.edge.id);
-    } else {
-      travel(nodeId);
+    if (conn) {
+      const st: EdgeStatus = world.edgeStatuses[conn.edge.id] ?? conn.edge.defaultStatus;
+      if (st === 'BLOCKED') {
+        engageRoadBlockade(conn.edge.id);
+      } else {
+        travel(nodeId);
+      }
+      onNavigated?.();
+      return;
     }
-    onNavigated?.();
+    const multiPlan = findShortestPath(currentId, nodeId, world.edgeStatuses);
+    if (multiPlan && multiPlan.steps > 0) {
+      travelAlongPath(nodeId);
+      onNavigated?.();
+    }
   };
 
   return (
@@ -146,15 +170,13 @@ export default function AstralNodeMapCanvas({
             const status: EdgeStatus = world.edgeStatuses[edge.id] ?? edge.defaultStatus;
             const isFromCurrent =
               edge.fromNodeId === currentId || edge.toNodeId === currentId;
-            const isFocusedLeg =
-              isFromCurrent &&
-              (edge.fromNodeId === focusedNode.id || edge.toNodeId === focusedNode.id);
+            const isHighlightedLeg = highlightedEdgeIds.has(edge.id);
 
             const stroke =
               status === 'BLOCKED'
                 ? '#9e1c2e'
-                : isFocusedLeg
-                  ? '#a8293a'
+                : isHighlightedLeg
+                  ? '#b82538'
                   : isFromCurrent
                     ? 'rgba(136, 46, 36, 0.65)'
                     : 'rgba(92, 66, 38, 0.34)';
@@ -164,9 +186,10 @@ export default function AstralNodeMapCanvas({
                 key={edge.id}
                 d={`M ${from.x} ${from.y} Q ${ctrl.cx} ${ctrl.cy} ${to.x} ${to.y}`}
                 fill="none"
+                className={isHighlightedLeg && status !== 'BLOCKED' ? 'v23-map-path-active' : undefined}
                 stroke={stroke}
-                strokeWidth={isFocusedLeg ? 0.48 : status === 'BLOCKED' ? 0.38 : isFromCurrent ? 0.30 : 0.18}
-                strokeDasharray={status === 'BLOCKED' ? '0.8 0.6' : '1.1 0.85'}
+                strokeWidth={isHighlightedLeg ? 0.56 : status === 'BLOCKED' ? 0.38 : isFromCurrent ? 0.30 : 0.18}
+                strokeDasharray={status === 'BLOCKED' ? '0.8 0.6' : isHighlightedLeg ? '1.3 0.7' : '1.1 0.85'}
                 strokeLinecap="round"
               />
             );
@@ -195,6 +218,10 @@ export default function AstralNodeMapCanvas({
             ? (world.edgeStatuses[conn.edge.id] ?? conn.edge.defaultStatus)
             : null;
           const reachable = !inCombat && Boolean(conn);
+          const multiHopPlan = !inCombat && !conn && !isCurrent
+            ? findShortestPath(currentId, node.id, world.edgeStatuses)
+            : null;
+          const canDoubleClickDepart = reachable || Boolean(multiHopPlan);
           const isBlocked = edgeStatus === 'BLOCKED';
           const isBossNode = node.id === 'gorge_shaft';
           const tokenUrl = getTokenSprite(node.id);
@@ -212,7 +239,7 @@ export default function AstralNodeMapCanvas({
               onFocus={() => setSelectedId(node.id)}
               onClick={() => setSelectedId(node.id)}
               onDoubleClick={() => {
-                if (reachable) handleDepart(node.id);
+                if (canDoubleClickDepart) handleDepart(node.id);
               }}
             >
               <span className="v8-token-ground-ring" aria-hidden="true" />
@@ -326,6 +353,14 @@ export default function AstralNodeMapCanvas({
                 </div>
               </>
             )}
+            {!focusedIsCurrent && !focusedConn && focusedPathPlan && (
+              <div className="v10-map-intel-row">
+                <span className="v10-map-intel-label">古道行军</span>
+                <span className="v10-map-intel-val">
+                  途经：{focusedViaNames.join(' → ')}（共 {focusedPathPlan.totalHours} 小时）
+                </span>
+              </div>
+            )}
           </div>
 
           <div className="v10-map-dossier-actions">
@@ -344,23 +379,21 @@ export default function AstralNodeMapCanvas({
                   ? `强行突入清剿封锁 · ${focusedNode.name}`
                   : `启程前往「${focusedNode.name}」（耗时 ${focusedConn.edge.travelHours} 小时）`}
               </button>
-            ) : focusedNode.id === STARTING_NODE_ID && returnPlan && !inCombat ? (
+            ) : focusedPathPlan && !inCombat ? (
               <button
                 type="button"
                 className="btn-wine"
                 style={{ flex: 1, padding: '8px 14px', fontSize: '0.84rem' }}
                 onClick={() => {
-                  returnToTown();
+                  travelAlongPath(focusedNode.id);
                   onNavigated?.();
                 }}
               >
-                沿畅通路速返灰棘堡（共 {returnPlan.totalHours} 小时）
+                沿最短古道启程（{focusedPathPlan.totalHours} 小时）
               </button>
             ) : (
               <span className="v7-parchment-chip" style={{ flex: 1, textAlign: 'center', padding: '7px 10px' }}>
-                {focusedPathPlan
-                  ? `需先经由「${NODES_DATA.find((n) => n.id === focusedPathPlan.nodeIds[1])?.name ?? '相邻据点'}」逐步推进（全程 ${focusedPathPlan.totalHours}h）`
-                  : '与当前位置无直连畅通古道'}
+                与当前位置无直连畅通古道（请先清剿受阻路段）
               </span>
             )}
 

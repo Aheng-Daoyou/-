@@ -22,12 +22,14 @@ export function SystemOptionsDrawer({
   const particlesEnabled = useUiSettingsStore((s) => s.particlesEnabled);
   const parallaxEnabled = useUiSettingsStore((s) => s.parallaxEnabled);
   const combatShakeEnabled = useUiSettingsStore((s) => s.combatShakeEnabled);
+  const quickCastSkill = useUiSettingsStore((s) => s.quickCastSkill);
   const readingScale = useUiSettingsStore((s) => s.readingScale);
 
   const setMotionLevel = useUiSettingsStore((s) => s.setMotionLevel);
   const setParticlesEnabled = useUiSettingsStore((s) => s.setParticlesEnabled);
   const setParallaxEnabled = useUiSettingsStore((s) => s.setParallaxEnabled);
   const setCombatShakeEnabled = useUiSettingsStore((s) => s.setCombatShakeEnabled);
+  const setQuickCastSkill = useUiSettingsStore((s) => s.setQuickCastSkill);
   const setReadingScale = useUiSettingsStore((s) => s.setReadingScale);
   const resetDefaults = useUiSettingsStore((s) => s.resetDefaults);
 
@@ -167,6 +169,29 @@ export function SystemOptionsDrawer({
                 onClick={() => setCombatShakeEnabled(false)}
               >
                 仅保留数值跳字
+              </button>
+            </div>
+          </div>
+
+          <div className="option-group">
+            <div className="option-group-head">
+              <strong>战斗出招交互模式</strong>
+              <small>控制点击技能铭牌时先预览再施放，还是悬停预览后单击直接出手</small>
+            </div>
+            <div className="option-segmented">
+              <button
+                type="button"
+                className={`option-seg-btn ${!quickCastSkill ? 'active' : ''}`}
+                onClick={() => setQuickCastSkill(false)}
+              >
+                双击稳妥（先选中确认）
+              </button>
+              <button
+                type="button"
+                className={`option-seg-btn ${quickCastSkill ? 'active' : ''}`}
+                onClick={() => setQuickCastSkill(true)}
+              >
+                单击速出（悬停预览 · 单击即放）
               </button>
             </div>
           </div>

@@ -319,7 +319,7 @@ export function equipItem(state: GameState, idOrInstanceId: string): EngineActio
   if (state.pendingWildEvent) {
     return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
   }
-  if (state.activeCombat) {
+  if (state.activeCombat && state.activeCombat.status === 'ONGOING') {
     return { ok: false, reason: '战斗中无法更换装备。', state, events: [] };
   }
 

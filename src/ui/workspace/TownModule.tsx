@@ -28,6 +28,7 @@ import {
   getTavernRestCost,
   isEquipmentAllowedForClass,
   MARKET_RULES_DATA,
+  NODES_DATA,
   RARITY_RULES_DATA,
   RECIPES_DATA,
   resolveUnlockedEquipmentTier,
@@ -35,6 +36,7 @@ import {
   type EquipmentData,
   type EquipmentInstance,
   type FacilityId,
+  type QuestView,
   type RecipeCategory,
 } from '../../engine/index.ts';
 import { useGameStore } from '../../state/index.ts';
@@ -311,14 +313,50 @@ function getRecipeIconId(rec: (typeof RECIPES_DATA)[number]): string {
   return rec.output.materialId;
 }
 
+function getQuestRecommendedLevel(q: QuestView): number {
+  if (q.questId === 'quest_moss_jackal_cull') return 1;
+  if (q.questId === 'quest_clear_moss_road') return 2;
+  if (q.questId === 'quest_thorn_stag_hunt') return 3;
+  if (q.regionId === 'region_red_iron_gorge') {
+    return q.category === 'LORD_BOUNTY' ? 5 : 4;
+  }
+  if (q.regionId === 'region_froststar_rift') {
+    return q.category === 'LORD_BOUNTY' || q.category === 'ELITE_HUNT' ? 6 : 5;
+  }
+  return 1;
+}
+
+function getMaterialProducerNodeId(materialId: string): string | null {
+  const rev = getMaterialReverseInfo(materialId);
+  if (rev?.sources.gatherNodes[0]?.nodeId) {
+    return rev.sources.gatherNodes[0].nodeId;
+  }
+  const monId = rev?.sources.monsters[0]?.monsterId;
+  if (monId) {
+    const node = NODES_DATA.find((n) =>
+      n.encounterPool.some((ep) => ep.monsterId === monId),
+    );
+    if (node) return node.id;
+  }
+  return null;
+}
+
+export interface TownExternalOpenRequest {
+  readonly facility: FacilityId;
+  readonly recipeId?: string;
+  readonly nonce: number;
+}
+
 export interface TownModuleProps {
   readonly onOverlayStateChange?: (open: boolean) => void;
-  readonly onOpenMap?: () => void;
+  readonly onOpenMap?: (focusNodeId?: string) => void;
+  readonly externalOpenRequest?: TownExternalOpenRequest | null;
 }
 
 export default function TownModule({
   onOverlayStateChange,
   onOpenMap,
+  externalOpenRequest,
 }: TownModuleProps) {
   const gameState = useGameStore((s) => s.gameState);
   const aiNarrative = useGameStore((s) => s.aiNarrative);
@@ -343,6 +381,8 @@ export default function TownModule({
 
   const voiceEnabled = useUiSettingsStore((s) => s.voiceEnabled);
   const setVoiceEnabled = useUiSettingsStore((s) => s.setVoiceEnabled);
+  const pinnedRecipeId = useUiSettingsStore((s) => s.pinnedRecipeId);
+  const setPinnedRecipeId = useUiSettingsStore((s) => s.setPinnedRecipeId);
 
   const [overlay, setOverlay] = useState<TownOverlay>(null);
   const [guildFilter, setGuildFilter] = useState<'active' | 'available' | 'completed'>('available');
@@ -425,6 +465,20 @@ export default function TownModule({
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [overlay]);
+
+  useEffect(() => {
+    if (!externalOpenRequest || !externalOpenRequest.nonce) return;
+    const { facility, recipeId } = externalOpenRequest;
+    setActiveFacility(facility);
+    if (facility === 'blacksmith' && recipeId) {
+      setBlacksmithMode('forge');
+      setCraftFilter('ALL');
+      setOnlyMyClass(false);
+      setOnlyCraftable(false);
+      setSelectedRecipeId(recipeId);
+    }
+    setOverlay(facility);
+  }, [externalOpenRequest?.nonce]);
 
   if (!gameState) return null;
 
@@ -692,13 +746,15 @@ export default function TownModule({
                           ? '当前尚未接取悬赏委托，可切回「悬赏委托」挑选任务。'
                           : '暂无对应委托记录。'}
                       </div>
-                    ) : (
-                      shownQuests.map((q) => {
+                    ) : (() => {
+                      const renderQuestRow = (q: QuestView, recommendedLv?: number) => {
                         const stMeta = QUEST_STATE_META[q.status] ?? { label: q.status, tone: '' };
                         const progText = q.objectives
                           .map((o) => `${o.label} ${o.current}/${o.required}`)
                           .join(' · ');
                         const isPriority = q.category === 'ROAD_CLEARANCE' || q.category === 'LORD_BOUNTY';
+                        const isHighRisk =
+                          recommendedLv !== undefined && player.level < recommendedLv;
 
                         return (
                           <article
@@ -711,6 +767,11 @@ export default function TownModule({
                                 <span className={`zen-bounty-state tone-${stMeta.tone || 'gold'}`}>
                                   {stMeta.label}
                                 </span>
+                                {isHighRisk && (
+                                  <span className="zen-bounty-state tone-wine">
+                                    建议 Lv.{recommendedLv}+
+                                  </span>
+                                )}
                               </div>
                               <p className="zen-bounty-desc">{q.description}</p>
                               <div className="zen-bounty-meta">
@@ -760,8 +821,45 @@ export default function TownModule({
                             </div>
                           </article>
                         );
-                      })
-                    )}
+                      };
+
+                      if (guildFilter === 'available') {
+                        const recommendedQuests = shownQuests.filter(
+                          (q) => player.level >= getQuestRecommendedLevel(q),
+                        );
+                        const highRiskQuests = shownQuests.filter(
+                          (q) => player.level < getQuestRecommendedLevel(q),
+                        );
+                        return (
+                          <>
+                            {recommendedQuests.length > 0 && (
+                              <>
+                                <div className="v23-guild-group-head">
+                                  <span>✦ 当前战力推荐委任</span>
+                                  <span>Lv.{player.level} 适宜承接</span>
+                                </div>
+                                {recommendedQuests.map((q) =>
+                                  renderQuestRow(q, getQuestRecommendedLevel(q)),
+                                )}
+                              </>
+                            )}
+                            {highRiskQuests.length > 0 && (
+                              <>
+                                <div className="v23-guild-group-head highrisk">
+                                  <span>高危远征委任（建议晋升或强装后承接）</span>
+                                  <span>越级挑战</span>
+                                </div>
+                                {highRiskQuests.map((q) =>
+                                  renderQuestRow(q, getQuestRecommendedLevel(q)),
+                                )}
+                              </>
+                            )}
+                          </>
+                        );
+                      }
+
+                      return shownQuests.map((q) => renderQuestRow(q));
+                    })()}
                   </div>
                 </>
               );
@@ -1072,7 +1170,21 @@ export default function TownModule({
                               {' · '}产出 ×{activeRecipe.output.qty}
                               {isAlreadyEquipped ? ' · 已穿戴' : ownedInBagQty > 0 ? ` · 行囊已有 ×${ownedInBagQty}` : ''}
                             </span>
-                            <h3>{activeRecipe.name}</h3>
+                            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, flexWrap: 'wrap' }}>
+                              <h3 style={{ margin: 0 }}>{activeRecipe.name}</h3>
+                              <button
+                                type="button"
+                                className={`v10-filter-pill ${pinnedRecipeId === activeRecipe.id ? 'active' : ''}`}
+                                onClick={() =>
+                                  setPinnedRecipeId(
+                                    pinnedRecipeId === activeRecipe.id ? null : activeRecipe.id,
+                                  )
+                                }
+                                title="钉选后将在主界面左上角持续追踪所需原料进度"
+                              >
+                                {pinnedRecipeId === activeRecipe.id ? '★ 已钉选追踪' : '☆ 钉选追踪原料'}
+                              </button>
+                            </div>
                             <div className="v10-inspector-stats">
                               {activeEq && !activeEqAllowed && (
                                 <span className="status-tag wine">当前职业不可穿戴</span>
@@ -1155,14 +1267,48 @@ export default function TownModule({
                                   ).slice(0, 2)
                                 : [];
 
+                              const producerNodeId = !met
+                                ? getMaterialProducerNodeId(ing.materialId)
+                                : null;
+
                               return (
-                                <div key={ing.materialId} className={`v10-ing-row ${met ? 'met' : ''}`}>
+                                <div
+                                  key={ing.materialId}
+                                  className={`v10-ing-row ${met ? 'met' : ''} ${
+                                    producerNodeId && onOpenMap ? 'is-clickable' : ''
+                                  }`}
+                                  role={producerNodeId && onOpenMap ? 'button' : undefined}
+                                  tabIndex={producerNodeId && onOpenMap ? 0 : undefined}
+                                  title={
+                                    producerNodeId && onOpenMap
+                                      ? `点击打开北境舆图并定位「${mat.name}」产地`
+                                      : undefined
+                                  }
+                                  onClick={() => {
+                                    if (producerNodeId && onOpenMap) {
+                                      closeFacility();
+                                      onOpenMap(producerNodeId);
+                                    }
+                                  }}
+                                  onKeyDown={(e) => {
+                                    if (
+                                      producerNodeId &&
+                                      onOpenMap &&
+                                      (e.key === 'Enter' || e.key === ' ')
+                                    ) {
+                                      e.preventDefault();
+                                      closeFacility();
+                                      onOpenMap(producerNodeId);
+                                    }
+                                  }}
+                                >
                                   <span className="v10-ing-left">
                                     {ingIc && <img src={ingIc} alt={mat.name} />}
                                     <span className="v10-ing-name-wrap">
                                       <strong>{mat.name}</strong>
                                       <span className="v10-ing-source">
                                         来源：{originHints.join(' / ') || '北境探索'}
+                                        {producerNodeId && onOpenMap ? ' · 点击定位舆图 →' : ''}
                                       </span>
                                     </span>
                                   </span>
@@ -1855,11 +2001,17 @@ export default function TownModule({
         {(['guild', 'blacksmith', 'market', 'tavern'] as const).map((fid) => {
           const info = FACILITY_INFO[fid];
           const badge = getBadge(fid);
+          const hasAnyQuestProgress = quests.some(
+            (q) => q.status === 'ACTIVE' || q.status === 'READY' || q.status === 'COMPLETED',
+          );
+          const showNewbieGuide =
+            fid === 'guild' && world.day === 1 && !hasAnyQuestProgress;
           return (
             <FramelessActionItem
               key={fid}
               icon={<MedievalGlyph kind={fid} size={18} />}
               title={info.name}
+              highlightBadge={showNewbieGuide ? '新手首站 · 接取拓荒悬赏' : undefined}
               meta={badge ? badge.text : info.subtitle}
               metaTone={badge ? badge.tone : 'gold'}
               onClick={() => openFacility(fid)}

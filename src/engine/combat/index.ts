@@ -7,6 +7,7 @@ export {
 export {
   buildEnemyIntentPreview,
   estimateEnemyIntentDamage,
+  estimatePlayerSkillOutcome,
   getCurrentEnemyIntent,
   getEffectivePlayerDef,
   isFleeWarningActive,
@@ -28,4 +29,5 @@ export type {
   EnemyCombatState,
   EnemyIntentPreview,
   PlayerCombatState,
+  SkillOutcomePreview,
 } from './types.ts';

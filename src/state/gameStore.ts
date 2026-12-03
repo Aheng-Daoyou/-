@@ -47,6 +47,7 @@ import {
   sellEquipmentToShop,
   sellMaterialToShop,
   toggleEquipmentLock,
+  travelAlongShortestPath,
   travelShortestPathToTown,
   travelToNode,
   unequipSlot,
@@ -184,10 +185,12 @@ export interface GameStoreState {
   resetAiBreaker: () => void;
 
   travel: (targetNodeId: string) => void;
+  travelAlongPath: (targetNodeId: string) => void;
   returnToTown: () => void;
   engageRoadBlockade: (edgeId: string) => void;
   gather: () => void;
   explore: () => void;
+  reexploreCurrentNode: () => void;
   combatAction: (action: CombatAction) => void;
   dismissCombat: () => void;
   craft: (recipeId: string) => void;
@@ -541,6 +544,16 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (out) => out.events[out.events.length - 1]?.message ?? out.events[0]?.message ?? null,
       ),
 
+    travelAlongPath: (targetNodeId) =>
+      applyEngineAction(
+        (s) => travelAlongShortestPath(s, targetNodeId),
+        (out) =>
+          out.meta?.summaryMessage ??
+          out.events[out.events.length - 1]?.message ??
+          out.events[0]?.message ??
+          null,
+      ),
+
     returnToTown: () =>
       applyEngineAction(
         (s) => travelShortestPathToTown(s),
@@ -564,6 +577,42 @@ export const useGameStore = create<GameStoreState>((set, get) => {
         (s) => exploreEncounter(s),
         (out) => out.events[0]?.message ?? null,
       ),
+
+    reexploreCurrentNode: () => {
+      const current = get().gameState;
+      if (!current) return;
+      const dismissed = dismissFinishedCombat(current);
+      if (!dismissed.ok) {
+        set({
+          notice: {
+            type: 'error',
+            text: dismissed.reason ?? '当前战斗尚未结算完毕。',
+          },
+        });
+        return;
+      }
+
+      const next = exploreEncounter(dismissed.state);
+      if (next.ok) {
+        const noticeText = next.events[next.events.length - 1]?.message ?? next.events[0]?.message ?? null;
+        set((prev) => ({
+          gameState: next.state,
+          aiNarrative: { ...prev.aiNarrative, victoryNarrative: null },
+          notice: noticeText ? { type: 'info', text: noticeText } : null,
+        }));
+        void enqueuePersist(next.state, next.events, set);
+      } else {
+        set((prev) => ({
+          gameState: dismissed.state,
+          aiNarrative: { ...prev.aiNarrative, victoryNarrative: null },
+          notice: {
+            type: 'warning',
+            text: next.reason ?? '当前地点暂无可继续遭遇的魔物，已返回营地。',
+          },
+        }));
+        void enqueuePersist(dismissed.state, [], set);
+      }
+    },
 
     combatAction: (action) =>
       applyEngineAction(

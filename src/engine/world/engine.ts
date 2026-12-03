@@ -101,6 +101,7 @@ import type {
   CreateNewGameOptions,
   GatherDropSummary,
   GatherResultMeta,
+  MultiHopTravelResultMeta,
   ReturnToTownResultMeta,
   ShortestPathPlan,
   TavernGossipResultMeta,
@@ -748,6 +749,120 @@ export function travelShortestPathToTown(
       hour: nextWorld.hour,
       routeNodeIds: plan.nodeIds,
       steps: plan.steps,
+    },
+  };
+}
+
+/**
+ * 沿最短畅通古道自动跨多跳行军至目标节点：
+ * - 若途中遭遇道路封锁、警戒伏击、荒野奇遇或精力枯竭（非返城），则在对应中转据点优雅停驻并保留完整进度。
+ */
+export function travelAlongShortestPath(
+  state: GameState,
+  targetNodeId: string,
+): EngineActionOutcome<MultiHopTravelResultMeta> {
+  if (state.activeCombat) {
+    return { ok: false, reason: '战斗尚未结束，无法启程。', state, events: [] };
+  }
+  if (state.pendingWildEvent) {
+    return { ok: false, reason: '请先处理当前的荒野奇遇抉择。', state, events: [] };
+  }
+  if (state.world.currentNodeId === targetNodeId) {
+    return { ok: false, reason: '你已经驻足于该地点。', state, events: [] };
+  }
+
+  let targetNode;
+  try {
+    targetNode = getNodeById(targetNodeId);
+  } catch {
+    return { ok: false, reason: `未知目标节点：${targetNodeId}。`, state, events: [] };
+  }
+
+  const fromNodeId = state.world.currentNodeId;
+  const plan = findShortestPath(fromNodeId, targetNode.id, state.world.edgeStatuses);
+  if (!plan || plan.steps === 0) {
+    return {
+      ok: false,
+      reason: `通往「${targetNode.name}」的古道当前受阻，请先疏通商路或逐段清剿。`,
+      state,
+      events: [],
+    };
+  }
+
+  let workingState = state;
+  const allEvents: FactEvent[] = [];
+  const traversedNodeIds: string[] = [fromNodeId];
+  let totalHoursSpent = 0;
+  let stoppedReason: MultiHopTravelResultMeta['stoppedReason'] = 'ARRIVED';
+
+  const hops = plan.nodeIds.slice(1);
+  for (let i = 0; i < hops.length; i += 1) {
+    const nextNodeId = hops[i]!;
+    const conn = findConnectingEdge(workingState.world.currentNodeId, nextNodeId);
+    const edgeStatus = conn
+      ? (workingState.world.edgeStatuses[conn.id] ?? conn.defaultStatus)
+      : 'BLOCKED';
+    if (!conn || edgeStatus === 'BLOCKED') {
+      stoppedReason = 'BLOCKED';
+      break;
+    }
+
+    const hop = travelToNode(workingState, nextNodeId);
+    if (!hop.ok) {
+      stoppedReason = 'BLOCKED';
+      break;
+    }
+
+    workingState = hop.state;
+    allEvents.push(...hop.events);
+    traversedNodeIds.push(nextNodeId);
+    totalHoursSpent += hop.meta?.travelHours ?? conn.travelHours;
+
+    if (workingState.activeCombat) {
+      stoppedReason = 'AMBUSH';
+      break;
+    }
+    if (workingState.pendingWildEvent) {
+      stoppedReason = 'WILD_EVENT';
+      break;
+    }
+    const isLastHop = i === hops.length - 1;
+    if (!isLastHop && targetNodeId !== STARTING_NODE_ID && getPlayerStamina(workingState.player).fatigued) {
+      stoppedReason = 'FATIGUED';
+      break;
+    }
+  }
+
+  const arrivedNode = getNodeById(workingState.world.currentNodeId);
+  const completed = arrivedNode.id === targetNode.id && stoppedReason === 'ARRIVED';
+  const viaNames = traversedNodeIds.slice(1).map((id) => getNodeById(id).name);
+  const routeLabel = viaNames.join(' → ');
+
+  let summaryMessage = `沿最短古道启程（${routeLabel}，共耗时 ${totalHoursSpent} 小时），已抵达「${arrivedNode.name}」。`;
+  if (stoppedReason === 'AMBUSH') {
+    summaryMessage = `行军至「${arrivedNode.name}」时遭遇警戒路段掠食者伏击，被迫停驻迎敌！`;
+  } else if (stoppedReason === 'WILD_EVENT') {
+    summaryMessage = `行军途经「${arrivedNode.name}」时触发荒野奇遇，请在当前据点作出抉择。`;
+  } else if (stoppedReason === 'BLOCKED') {
+    summaryMessage = `前方古道突发魔物封锁，队伍已安全停驻于「${arrivedNode.name}」。`;
+  } else if (stoppedReason === 'FATIGUED') {
+    summaryMessage = `连续行军至「${arrivedNode.name}」时精力已近枯竭，建议先在此整休或使用补给后再继续深入。`;
+  }
+
+  return {
+    ok: true,
+    state: workingState,
+    events: allEvents,
+    meta: {
+      fromNodeId,
+      targetNodeId: targetNode.id,
+      arrivedNodeId: arrivedNode.id,
+      routeNodeIds: plan.nodeIds,
+      traversedNodeIds,
+      totalHoursSpent,
+      completed,
+      stoppedReason,
+      summaryMessage,
     },
   };
 }

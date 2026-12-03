@@ -76,9 +76,11 @@ function classifyLog(entry: GameLogEntry): string {
 
 export default function DockModulesOverlay({
   moduleId,
+  initialFocusNodeId,
   onClose,
 }: {
   readonly moduleId: DockModuleId;
+  readonly initialFocusNodeId?: string | null;
   readonly onClose: () => void;
 }) {
   const gameState = useGameStore((s) => s.gameState);
@@ -115,7 +117,11 @@ export default function DockModulesOverlay({
           if (e.target === e.currentTarget) onClose();
         }}
       >
-        <AstralNodeMapCanvas onNavigated={onClose} onClose={onClose} />
+        <AstralNodeMapCanvas
+          initialFocusNodeId={initialFocusNodeId}
+          onNavigated={onClose}
+          onClose={onClose}
+        />
       </div>
     );
   }

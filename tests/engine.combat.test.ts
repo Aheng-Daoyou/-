@@ -8,6 +8,7 @@ import {
   dispatchCombatAction,
   EMPTY_ROLLED_MODIFIERS,
   estimateEnemyIntentDamage,
+  estimatePlayerSkillOutcome,
   getCurrentEnemyIntent,
   getEffectivePlayerDef,
   getMonsterById,
@@ -711,5 +712,84 @@ describe('战斗结算审计回归', () => {
     expect(outcome.state.enemies?.[0]?.hp).toBe(fled.hp);
     expect(outcome.state.enemies?.[1]?.hp).toBeLessThan(beetle.hp);
     expect(outcome.state.selectedTargetIndex).toBe(1);
+  });
+
+  it('技能实时预览：普攻区间与真实回合伤害一致，且回复净星素', () => {
+    const start = createCombatState({
+      classId: 'class_squire',
+      level: 3,
+      monsterId: 'mon_grey_jackal',
+      equippedIds: ['equip_red_iron_longsword'],
+    });
+    const preview = estimatePlayerSkillOutcome(start, 'skill_diagonal_slash', false, 0);
+    expect(preview.isDamageSkill).toBe(true);
+    expect(preview.hitCount).toBe(1);
+    expect(preview.minDamage).toBeGreaterThan(0);
+    expect(preview.maxDamage).toBeGreaterThanOrEqual(preview.minDamage);
+    expect(preview.etherNetDelta).toBe(3);
+
+    const step = resolveCombatTurn(
+      start,
+      { type: 'USE_SKILL', skillId: 'skill_diagonal_slash', targetIndex: 0 },
+      createRngState(42),
+    );
+    const dmgEv = step.events.find((e) => e.type === 'DAMAGE_DEALT' && e.actor === 'PLAYER');
+    const actualDmg = dmgEv?.payload['damage'] as number;
+    const isCrit = Boolean(dmgEv?.payload['isCrit']);
+    if (isCrit) {
+      expect(actualDmg).toBeGreaterThanOrEqual(preview.critMinDamage);
+      expect(actualDmg).toBeLessThanOrEqual(preview.critMaxDamage);
+    } else {
+      expect(actualDmg).toBeGreaterThanOrEqual(preview.minDamage);
+      expect(actualDmg).toBeLessThanOrEqual(preview.maxDamage);
+    }
+  });
+
+  it('技能实时预览：破甲技精准预判击穿护甲触发 BREAK 与打断蓄力', () => {
+    const start = createCombatState({
+      classId: 'class_squire',
+      level: 4,
+      monsterId: 'mon_thorn_stag',
+    });
+    // Turn 1 后棘角古鹿处于 2 层岩甲 + 蓄力回血状态
+    const t1 = resolveCombatTurn(
+      start,
+      { type: 'USE_SKILL', skillId: 'skill_diagonal_slash' },
+      createRngState(1001),
+    );
+    const preview = estimatePlayerSkillOutcome(t1.state, 'skill_shield_breaker', false, 0);
+    expect(preview.armorBreakDelta).toBe(2);
+    expect(preview.willTriggerBreak).toBe(true);
+    expect(preview.willInterruptCharge).toBe(true);
+  });
+
+  it('技能实时预览：重装破阵骑士「铁壁突进」消耗护盾转真实伤害与 2 层削甲', () => {
+    const start = createCombatState({
+      classId: 'class_vanguard_knight',
+      level: 5,
+      monsterId: 'mon_ironclad_bear',
+    });
+    expect(start.player.shield).toBeGreaterThan(0);
+    const preview = estimatePlayerSkillOutcome(start, 'skill_ironwall_charge', false, 0);
+    expect(preview.minDamage).toBe(start.player.shield);
+    expect(preview.maxDamage).toBe(start.player.shield);
+    expect(preview.armorBreakDelta).toBe(2);
+    expect(preview.willTriggerBreak).toBe(false);
+    expect(preview.etherNetDelta).toBe(-5);
+  });
+
+  it('技能实时预览：附魔技能开启试剂催化时正确豁免星素消耗', () => {
+    const start = createCombatState({
+      classId: 'class_squire',
+      level: 2,
+      monsterId: 'mon_moss_beetle',
+      reagents: { mat_lizard_acid_sac: 2 },
+    });
+    const withoutReagent = estimatePlayerSkillOutcome(start, 'skill_acid_blade', false, 0);
+    const withReagent = estimatePlayerSkillOutcome(start, 'skill_acid_blade', true, 0);
+    expect(withoutReagent.isDamageSkill).toBe(false);
+    expect(withoutReagent.etherNetDelta).toBe(-4);
+    expect(withReagent.etherNetDelta).toBe(0);
+    expect(withReagent.noteTag).toContain('试剂催化');
   });
 });

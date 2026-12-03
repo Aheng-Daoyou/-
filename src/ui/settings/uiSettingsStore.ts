@@ -12,6 +12,8 @@ export interface UiSettingsState {
   readonly readingScale: ReadingScale;
   readonly centerStageMode: CenterStageMode;
   readonly voiceEnabled: boolean;
+  readonly quickCastSkill: boolean;
+  readonly pinnedRecipeId: string | null;
 
   setMotionLevel: (level: MotionLevel) => void;
   setParticlesEnabled: (enabled: boolean) => void;
@@ -20,6 +22,8 @@ export interface UiSettingsState {
   setReadingScale: (scale: ReadingScale) => void;
   setCenterStageMode: (mode: CenterStageMode) => void;
   setVoiceEnabled: (enabled: boolean) => void;
+  setQuickCastSkill: (enabled: boolean) => void;
+  setPinnedRecipeId: (recipeId: string | null) => void;
   resetDefaults: () => void;
 }
 
@@ -33,6 +37,8 @@ interface PersistedUiPrefs {
   readingScale: ReadingScale;
   centerStageMode: CenterStageMode;
   voiceEnabled: boolean;
+  quickCastSkill: boolean;
+  pinnedRecipeId: string | null;
 }
 
 const DEFAULT_PREFS: PersistedUiPrefs = {
@@ -43,6 +49,8 @@ const DEFAULT_PREFS: PersistedUiPrefs = {
   readingScale: 'standard',
   centerStageMode: 'scene',
   voiceEnabled: true,
+  quickCastSkill: false,
+  pinnedRecipeId: null,
 };
 
 function readInitialPrefs(): PersistedUiPrefs {
@@ -74,6 +82,14 @@ function readInitialPrefs(): PersistedUiPrefs {
         parsed.centerStageMode === 'map' ? 'map' : 'scene',
       voiceEnabled:
         typeof parsed.voiceEnabled === 'boolean' ? parsed.voiceEnabled : DEFAULT_PREFS.voiceEnabled,
+      quickCastSkill:
+        typeof parsed.quickCastSkill === 'boolean'
+          ? parsed.quickCastSkill
+          : DEFAULT_PREFS.quickCastSkill,
+      pinnedRecipeId:
+        typeof parsed.pinnedRecipeId === 'string' && parsed.pinnedRecipeId.length > 0
+          ? parsed.pinnedRecipeId
+          : null,
     };
   } catch {
     return DEFAULT_PREFS;
@@ -102,6 +118,8 @@ export const useUiSettingsStore = create<UiSettingsState>((set, get) => {
       readingScale: patch.readingScale ?? cur.readingScale,
       centerStageMode: patch.centerStageMode ?? cur.centerStageMode,
       voiceEnabled: patch.voiceEnabled ?? cur.voiceEnabled,
+      quickCastSkill: patch.quickCastSkill ?? cur.quickCastSkill,
+      pinnedRecipeId: patch.pinnedRecipeId !== undefined ? patch.pinnedRecipeId : cur.pinnedRecipeId,
     };
     writePrefs(next);
     set(next);
@@ -116,6 +134,8 @@ export const useUiSettingsStore = create<UiSettingsState>((set, get) => {
     setReadingScale: (readingScale) => update({ readingScale }),
     setCenterStageMode: (centerStageMode) => update({ centerStageMode }),
     setVoiceEnabled: (voiceEnabled) => update({ voiceEnabled }),
+    setQuickCastSkill: (quickCastSkill) => update({ quickCastSkill }),
+    setPinnedRecipeId: (pinnedRecipeId) => update({ pinnedRecipeId }),
     resetDefaults: () => {
       writePrefs(DEFAULT_PREFS);
       set(DEFAULT_PREFS);
